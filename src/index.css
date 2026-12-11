@@ -1,0 +1,120 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Bricolage Grotesque', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #060911;
+    color: #f1f5f9;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-mono, .tabular-nums {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.pixel-canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+@keyframes shutterCloseTop {
+  0% {
+    transform: translateY(-105%);
+  }
+  100% {
+    transform: translateY(0%);
+  }
+}
+
+@keyframes shutterOpenTop {
+  0% {
+    transform: translateY(0%);
+  }
+  100% {
+    transform: translateY(-105%);
+  }
+}
+
+@keyframes shutterCloseBottom {
+  0% {
+    transform: translateY(105%);
+  }
+  100% {
+    transform: translateY(0%);
+  }
+}
+
+@keyframes shutterOpenBottom {
+  0% {
+    transform: translateY(0%);
+  }
+  100% {
+    transform: translateY(105%);
+  }
+}
+
+@keyframes transitionBadgePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.75);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes transitionBadgeFade {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.16);
+  }
+}
+
+.level-shutter-close-top {
+  animation: shutterCloseTop 210ms cubic-bezier(0.7, 0, 0.3, 1) forwards;
+}
+
+.level-shutter-open-top {
+  animation: shutterOpenTop 250ms cubic-bezier(0.25, 0.9, 0.3, 1) forwards;
+}
+
+.level-shutter-close-bottom {
+  animation: shutterCloseBottom 210ms cubic-bezier(0.7, 0, 0.3, 1) forwards;
+}
+
+.level-shutter-open-bottom {
+  animation: shutterOpenBottom 250ms cubic-bezier(0.25, 0.9, 0.3, 1) forwards;
+}
+
+.level-badge-in {
+  animation: transitionBadgePop 200ms ease-out forwards;
+}
+
+.level-badge-out {
+  animation: transitionBadgeFade 210ms ease-in forwards;
+}
+

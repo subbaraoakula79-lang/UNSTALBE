@@ -1,0 +1,91 @@
+[gd_scene load_steps=2 format=3 uid="uid://unstable_game_room"]
+
+[ext_resource type="Script" path="res://scripts/gameplay/GameRoomController.gd" id="1_ctrl"]
+
+[node name="GameRoom" type="Node2D"]
+script = ExtResource("1_ctrl")
+
+[node name="FixedCamera2D" type="Camera2D" parent="."]
+position = Vector2(320, 180)
+enabled = true
+
+[node name="OverlayLayer" type="CanvasLayer" parent="."]
+
+[node name="PauseOverlay" type="PanelContainer" parent="OverlayLayer"]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -110.0
+offset_top = -96.0
+offset_right = 110.0
+offset_bottom = 96.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="OverlayLayer/PauseOverlay"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="OverlayLayer/PauseOverlay/VBox"]
+layout_mode = 2
+text = "PAUSED"
+horizontal_alignment = 1
+
+[node name="ResumeButton" type="Button" parent="OverlayLayer/PauseOverlay/VBox"]
+layout_mode = 2
+text = "RESUME"
+
+[node name="RestartButton" type="Button" parent="OverlayLayer/PauseOverlay/VBox"]
+layout_mode = 2
+text = "RESTART ROOM"
+
+[node name="MenuButton" type="Button" parent="OverlayLayer/PauseOverlay/VBox"]
+layout_mode = 2
+text = "MAIN MENU"
+
+[node name="ClearOverlay" type="PanelContainer" parent="OverlayLayer"]
+visible = false
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -120.0
+offset_top = -96.0
+offset_right = 120.0
+offset_bottom = 96.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="OverlayLayer/ClearOverlay"]
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="OverlayLayer/ClearOverlay/VBox"]
+layout_mode = 2
+text = "DOOR CLEARED!"
+horizontal_alignment = 1
+
+[node name="NextButton" type="Button" parent="OverlayLayer/ClearOverlay/VBox"]
+layout_mode = 2
+text = "NEXT ROOM"
+
+[node name="ReplayButton" type="Button" parent="OverlayLayer/ClearOverlay/VBox"]
+layout_mode = 2
+text = "REPLAY"
+
+[node name="MenuButton" type="Button" parent="OverlayLayer/ClearOverlay/VBox"]
+layout_mode = 2
+text = "MAIN MENU"
+
+[connection signal="pressed" from="OverlayLayer/PauseOverlay/VBox/ResumeButton" to="." method="_on_resume_pressed"]
+[connection signal="pressed" from="OverlayLayer/PauseOverlay/VBox/RestartButton" to="." method="_on_restart_pressed"]
+[connection signal="pressed" from="OverlayLayer/PauseOverlay/VBox/MenuButton" to="." method="_on_menu_pressed"]
+[connection signal="pressed" from="OverlayLayer/ClearOverlay/VBox/NextButton" to="." method="_on_next_level_pressed"]
+[connection signal="pressed" from="OverlayLayer/ClearOverlay/VBox/ReplayButton" to="." method="_on_restart_pressed"]
+[connection signal="pressed" from="OverlayLayer/ClearOverlay/VBox/MenuButton" to="." method="_on_menu_pressed"]

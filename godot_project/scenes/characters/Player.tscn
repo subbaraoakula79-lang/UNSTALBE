@@ -1,0 +1,17 @@
+[gd_scene load_steps=3 format=3 uid="uid://unstable_player_niko"]
+
+[ext_resource type="Script" path="res://scripts/player/PlayerController.gd" id="1_player"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_niko"]
+size = Vector2(18, 26)
+
+[node name="Player" type="CharacterBody2D"]
+collision_layer = 2
+collision_mask = 1
+script = ExtResource("1_player")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_niko")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+texture_filter = 1

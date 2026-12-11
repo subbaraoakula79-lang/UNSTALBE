@@ -1,0 +1,207 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/MainMenu.gd" id="1_menu"]
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu")
+
+[node name="OchreBackdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.847059, 0.603922, 0.294118, 1)
+
+[node name="FrameBorderTop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 10.0
+color = Color(0.141176, 0.0784314, 0.0431373, 1)
+
+[node name="FrameBorderBottom" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -10.0
+color = Color(0.141176, 0.0784314, 0.0431373, 1)
+
+[node name="SafeAreaMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 16
+
+[node name="RootVBox" type="VBoxContainer" parent="SafeAreaMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[node name="TopBar" type="HBoxContainer" parent="SafeAreaMargin/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 0
+
+[node name="StatusBadge" type="Label" parent="SafeAreaMargin/RootVBox/TopBar"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.141176, 0.0784314, 0.0431373, 1)
+theme_override_font_sizes/font_size = 11
+text = "DOORS CLEARED: 0 / 100"
+vertical_alignment = 1
+
+[node name="ExitButton" type="Button" parent="SafeAreaMargin/RootVBox/TopBar"]
+custom_minimum_size = Vector2(72, 26)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "EXIT"
+
+[node name="CenterHBox" type="HBoxContainer" parent="SafeAreaMargin/RootVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 28
+alignment = 1
+
+[node name="BrandColumn" type="VBoxContainer" parent="SafeAreaMargin/RootVBox/CenterHBox"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 6
+alignment = 1
+
+[node name="TitleLabel" type="Label" parent="SafeAreaMargin/RootVBox/CenterHBox/BrandColumn"]
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.968627, 0.901961, 1)
+theme_override_colors/font_shadow_color = Color(0.141176, 0.0784314, 0.0431373, 1)
+theme_override_constants/shadow_offset_x = 4
+theme_override_constants/shadow_offset_y = 4
+theme_override_font_sizes/font_size = 42
+text = "UNSTABLE"
+horizontal_alignment = 1
+
+[node name="TaglineLabel" type="Label" parent="SafeAreaMargin/RootVBox/CenterHBox/BrandColumn"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.141176, 0.0784314, 0.0431373, 1)
+theme_override_font_sizes/font_size = 11
+text = "10 WORLDS · 100 DOORS OF DECEPTION"
+horizontal_alignment = 1
+
+[node name="CharacterChip" type="Label" parent="SafeAreaMargin/RootVBox/CenterHBox/BrandColumn"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.24, 0.13, 0.07, 1)
+theme_override_font_sizes/font_size = 10
+text = "RUNNER: NIKO"
+horizontal_alignment = 1
+
+[node name="MenuButtons" type="VBoxContainer" parent="SafeAreaMargin/RootVBox/CenterHBox"]
+layout_mode = 2
+size_flags_vertical = 4
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="PlayButton" type="Button" parent="SafeAreaMargin/RootVBox/CenterHBox/MenuButtons"]
+custom_minimum_size = Vector2(196, 40)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "PLAY (1-1)"
+
+[node name="RoadMapButton" type="Button" parent="SafeAreaMargin/RootVBox/CenterHBox/MenuButtons"]
+custom_minimum_size = Vector2(196, 30)
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "ROAD MAP (100 DOORS)"
+
+[node name="SecondaryRow" type="HBoxContainer" parent="SafeAreaMargin/RootVBox/CenterHBox/MenuButtons"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CharactersButton" type="Button" parent="SafeAreaMargin/RootVBox/CenterHBox/MenuButtons/SecondaryRow"]
+custom_minimum_size = Vector2(94, 28)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "CHARACTERS"
+
+[node name="SettingsButton" type="Button" parent="SafeAreaMargin/RootVBox/CenterHBox/MenuButtons/SecondaryRow"]
+custom_minimum_size = Vector2(94, 28)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "SETTINGS"
+
+[node name="BottomBar" type="HBoxContainer" parent="SafeAreaMargin/RootVBox"]
+layout_mode = 2
+size_flags_vertical = 8
+alignment = 1
+
+[node name="ProgressLabel" type="Label" parent="SafeAreaMargin/RootVBox/BottomBar"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.141176, 0.0784314, 0.0431373, 1)
+theme_override_font_sizes/font_size = 10
+text = "10 WORLDS · 100 DOORS · OFFLINE ANDROID"
+
+[node name="ModalBackdrop" type="ColorRect" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.09, 0.05, 0.025, 0.86)
+
+[node name="ModalMargin" type="MarginContainer" parent="ModalBackdrop"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 18
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 18
+
+[node name="ModalPanel" type="PanelContainer" parent="ModalBackdrop/ModalMargin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="ModalVBox" type="VBoxContainer" parent="ModalBackdrop/ModalMargin/ModalPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ModalHeader" type="HBoxContainer" parent="ModalBackdrop/ModalMargin/ModalPanel/ModalVBox"]
+layout_mode = 2
+
+[node name="ModalTitle" type="Label" parent="ModalBackdrop/ModalMargin/ModalPanel/ModalVBox/ModalHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.980392, 0.8, 0.0823529, 1)
+theme_override_font_sizes/font_size = 16
+text = "ROAD MAP"
+
+[node name="CloseModalButton" type="Button" parent="ModalBackdrop/ModalMargin/ModalPanel/ModalVBox/ModalHeader"]
+custom_minimum_size = Vector2(68, 26)
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+text = "CLOSE"
+
+[node name="ModalContent" type="VBoxContainer" parent="ModalBackdrop/ModalMargin/ModalPanel/ModalVBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 8
+
+[connection signal="pressed" from="SafeAreaMargin/RootVBox/TopBar/ExitButton" to="." method="_on_exit_pressed"]
+[connection signal="pressed" from="SafeAreaMargin/RootVBox/CenterHBox/MenuButtons/PlayButton" to="." method="_on_play_pressed"]
+[connection signal="pressed" from="SafeAreaMargin/RootVBox/CenterHBox/MenuButtons/RoadMapButton" to="." method="_on_roadmap_pressed"]
+[connection signal="pressed" from="SafeAreaMargin/RootVBox/CenterHBox/MenuButtons/SecondaryRow/CharactersButton" to="." method="_on_characters_pressed"]
+[connection signal="pressed" from="SafeAreaMargin/RootVBox/CenterHBox/MenuButtons/SecondaryRow/SettingsButton" to="." method="_on_settings_pressed"]
+[connection signal="pressed" from="ModalBackdrop/ModalMargin/ModalPanel/ModalVBox/ModalHeader/CloseModalButton" to="." method="_on_close_modal_pressed"]

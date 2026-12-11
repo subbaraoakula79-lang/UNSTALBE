@@ -1,0 +1,6 @@
+{
+  "name": "UNSTABLE — Reality-Bending 2D Pixel Platformer",
+  "description": "A production-grade 2D room-based pixel platformer with 20 authored levels across 4 worlds, 5 playable characters, reality-shifting mechanics, and complete Godot 4.x GDScript architecture.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
