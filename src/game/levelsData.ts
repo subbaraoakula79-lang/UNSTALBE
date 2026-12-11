@@ -20,10 +20,10 @@ export const CHARACTERS: readonly CharacterDefinition[] = [
     abilityName: 'Trap Sense',
     abilityDesc: 'Standard balanced Level Devil runner with crisp jump response.',
     unlockRequirementText: 'Default Character (Unlocked)',
-    primaryColor: '#09090B',
-    secondaryColor: '#18181B',
+    primaryColor: '#181826',
+    secondaryColor: '#38BDF8',
     accentColor: '#FFFFFF',
-    outlineColor: '#E2E8F0',
+    outlineColor: '#38BDF8',
   },
   {
     id: 'char_pip',
@@ -49,7 +49,7 @@ export const CHARACTERS: readonly CharacterDefinition[] = [
     primaryColor: '#DB2777',
     secondaryColor: '#4C1D95',
     accentColor: '#FDE68A',
-    outlineColor: '#09090B',
+    outlineColor: '#FBCFE8',
   },
   {
     id: 'char_bolt',
@@ -62,7 +62,7 @@ export const CHARACTERS: readonly CharacterDefinition[] = [
     primaryColor: '#22C55E',
     secondaryColor: '#EA580C',
     accentColor: '#F59E0B',
-    outlineColor: '#09090B',
+    outlineColor: '#FEF08A',
   },
   {
     id: 'char_echo',
@@ -72,10 +72,10 @@ export const CHARACTERS: readonly CharacterDefinition[] = [
     abilityName: 'Crown of 100',
     abilityDesc: 'Radiant spectral runner unlocked after conquering Level 100.',
     unlockRequirementText: 'Complete Level 100 (All 10 Worlds)',
-    primaryColor: '#F8FAFC',
-    secondaryColor: '#BAE6FD',
-    accentColor: '#38BDF8',
-    outlineColor: '#09090B',
+    primaryColor: '#E0F2FE',
+    secondaryColor: '#38BDF8',
+    accentColor: '#FACC15',
+    outlineColor: '#7DD3FC',
   },
 ];
 
@@ -598,7 +598,7 @@ const WORLD_1_HANDCRAFTED_LEVELS: LevelDefinition[] = [
     platforms: [
       ...standardSideWallsAndCeiling(),
       { id: 'floor_left', x: 16, y: 280, w: 150, h: 80 },
-      { id: 'lower_bridge_l04', x: 196, y: 274, w: 244, h: 14, fallOnTouch: true, crumbleDelay: 0.26 },
+      { id: 'lower_bridge_l04', x: 196, y: 274, w: 244, h: 14, fallOnTouch: true, crumbleDelay: 0.68 },
       { id: 'step_1', x: 184, y: 222, w: 76, h: 14 },
       { id: 'step_2', x: 278, y: 194, w: 88, h: 14 },
       { id: 'crush_slab_l04', x: 286, y: 24, w: 64, h: 34, crushProximityX: 254, crushTargetY: 160, crushSpeed: 330 },
@@ -772,13 +772,13 @@ const WORLD_1_HANDCRAFTED_LEVELS: LevelDefinition[] = [
     platforms: [
       ...standardSideWallsAndCeiling(),
       // Center Plaza + Bounce Elevator (player spawns safely left of spring pad)
-      { id: 'center_plaza', x: 254, y: 280, w: 134, h: 80 },
+      { id: 'center_plaza', x: 254, y: 280, w: 124, h: 80 },
       { id: 'center_bounce', x: 312, y: 268, w: 48, h: 12, surfaceType: 'BOUNCE_PAD', bounceMultiplier: 1.54 },
       // Left Wing
       { id: 'left_bridge_07', x: 152, y: 246, w: 80, h: 15, becomesDangerousOnTouch: true },
       { id: 'left_wing_07', x: 16, y: 220, w: 114, h: 140 },
-      // Right Wing
-      { id: 'right_shy_07', x: 406, y: 246, w: 78, h: 15, triggerX: 372, chaosTargetX: 424, chaosTargetY: 236 },
+      // Right Wing (gap x=378..416 gives clear space for saw_07_right_gap)
+      { id: 'right_shy_07', x: 416, y: 246, w: 70, h: 15, triggerX: 372, chaosTargetX: 426, chaosTargetY: 236 },
       { id: 'right_wing_07', x: 506, y: 220, w: 118, h: 140 },
       // Top Center Door Sanctuary
       { id: 'top_sanctuary_07', x: 252, y: 120, w: 136, h: 16 },
@@ -791,7 +791,7 @@ const WORLD_1_HANDCRAFTED_LEVELS: LevelDefinition[] = [
     hazards: [
       { id: 'ceil_07_left', x: 48, y: 24, w: 46, h: 14, type: 'FALLING_CEILING_SPIKE', triggerDistance: 44, telegraphDuration: 0.11, fallSpeed: 375 },
       { id: 'pop_07_right', x: 518, y: 208, w: 28, h: 12, type: 'POPUP_SPIKES', triggerDistance: 44, telegraphDuration: 0.11 },
-      { id: 'saw_07_right_gap', x: 386, y: 222, w: 22, h: 22, type: 'SAW_GEAR', moveAxis: 'y', moveRange: 26, moveSpeed: 2.3 },
+      { id: 'saw_07_right_gap', x: 386, y: 220, w: 22, h: 22, type: 'SAW_GEAR', moveAxis: 'y', moveRange: 24, moveSpeed: 2.3 },
     ],
     chaosEvents: [],
   },
@@ -820,7 +820,7 @@ const WORLD_1_HANDCRAFTED_LEVELS: LevelDefinition[] = [
       { id: 'crush_floor_08', x: 318, y: 292, w: 64, h: 68, crushProximityX: 294, crushTargetY: 166, crushSpeed: 345 },
       // Upper Return Catwalk
       { id: 'upper_right_08', x: 420, y: 142, w: 184, h: 15 },
-      { id: 'upper_bridge_08', x: 254, y: 136, w: 140, h: 15, crumbleAfterTouch: true, crumbleDelay: 0.24 },
+      { id: 'upper_bridge_08', x: 254, y: 136, w: 140, h: 15, crumbleAfterTouch: true, crumbleDelay: 0.58 },
       { id: 'upper_left_08', x: 16, y: 130, w: 214, h: 16 },
     ],
     switches: [
@@ -922,7 +922,7 @@ const WORLD_1_HANDCRAFTED_LEVELS: LevelDefinition[] = [
       { id: 'floor_left', x: 16, y: 270, w: 126, h: 90 },
       { id: 'split_10', x: 142, y: 270, w: 60, h: 90, triggerX: 118, chaosTargetX: 142, chaosTargetY: 380 },
       { id: 'floor_mid', x: 202, y: 254, w: 138, h: 106 },
-      { id: 'crumble_10', x: 364, y: 238, w: 74, h: 16, crumbleAfterTouch: true, crumbleDelay: 0.22 },
+      { id: 'crumble_10', x: 364, y: 238, w: 74, h: 16, crumbleAfterTouch: true, crumbleDelay: 0.34 },
       { id: 'floor_right', x: 460, y: 230, w: 164, h: 130 },
       // Upper Ice Sky-Vault
       { id: 'sky_ice_10', x: 44, y: 118, w: 340, h: 15, surfaceType: 'ICE_SLIPPERY' },
@@ -933,8 +933,8 @@ const WORLD_1_HANDCRAFTED_LEVELS: LevelDefinition[] = [
     ],
     gravityZones: [],
     hazards: [
-      { id: 'ceil_10', x: 170, y: 24, w: 48, h: 14, type: 'FALLING_CEILING_SPIKE', triggerDistance: 44, telegraphDuration: 0.11, fallSpeed: 380 },
-      { id: 'lunge_10', x: 544, y: 218, w: 24, h: 12, type: 'STATIC_SPIKES', triggerX: 455, dashTargetX: 484, dashSpeed: 295 },
+      { id: 'ceil_10', x: 244, y: 24, w: 46, h: 14, type: 'FALLING_CEILING_SPIKE', triggerDistance: 44, telegraphDuration: 0.14, fallSpeed: 375 },
+      { id: 'lunge_10', x: 548, y: 218, w: 24, h: 12, type: 'STATIC_SPIKES', triggerX: 472, dashTargetX: 500, dashSpeed: 265 },
       {
         id: 'blade_chase_10_sky',
         x: 20,
@@ -991,7 +991,12 @@ function buildLevel11To100(levelNumber: number): LevelDefinition {
   const difficulty = (levelNumber - 10) / 90;
   const reactionTelegraph = Math.max(0.14, Number((0.18 - difficulty * 0.04).toFixed(2)));
   const crumbleTime = Math.max(0.24, Number((0.30 - difficulty * 0.06).toFixed(2)));
+  const fairCrumbleDelay = (w: number): number =>
+    Math.max(crumbleTime, Number(Math.min(0.64, Math.max(0.24, w / 225)).toFixed(2)));
   const varShift = ((levelNumber * 17 + worldNum * 11) % 26) - 13;
+  // Deterministic room signature shifts (prime moduli ensure every level 11..100 has unique geometry)
+  const sigA = ((levelNumber * 13 + 7) % 29) - 14; // -14..+14
+  const sigB = ((levelNumber * 19 + 3) % 23) - 11; // -11..+11
 
   const platforms: PlatformDef[] = [...standardSideWallsAndCeiling()];
   const switches: SwitchDef[] = [];
@@ -1002,44 +1007,45 @@ function buildLevel11To100(levelNumber: number): LevelDefinition {
 
   // Distinct stepped cavern ceiling & wall architecture per room so no two rooms share the same outer frame
   const archStyle = (levelNumber * 5 + worldNum * 3) % 7;
+  const archTrim = ((levelNumber * 3) % 13) - 6;
   if (archStyle === 0) {
     platforms.push(
-      { id: `${id}_arch_l`, x: 16, y: 24, w: 92, h: 24 },
-      { id: `${id}_arch_m`, x: 268, y: 24, w: 104, h: 16 }
+      { id: `${id}_arch_l`, x: 16, y: 24, w: 92 + archTrim, h: 24 },
+      { id: `${id}_arch_m`, x: 268 + archTrim, y: 24, w: 104, h: 16 }
     );
   } else if (archStyle === 1) {
     platforms.push(
-      { id: `${id}_arch_r`, x: 524, y: 24, w: 100, h: 24 },
-      { id: `${id}_arch_m`, x: 180, y: 24, w: 88, h: 16 }
+      { id: `${id}_arch_r`, x: 524 - archTrim, y: 24, w: 100 + archTrim, h: 24 },
+      { id: `${id}_arch_m`, x: 180 + archTrim, y: 24, w: 88, h: 16 }
     );
   } else if (archStyle === 2) {
     platforms.push(
-      { id: `${id}_arch_c1`, x: 140, y: 24, w: 72, h: 20 },
-      { id: `${id}_arch_c2`, x: 428, y: 24, w: 72, h: 20 }
+      { id: `${id}_arch_c1`, x: 140 + archTrim, y: 24, w: 72, h: 20 },
+      { id: `${id}_arch_c2`, x: 428 - archTrim, y: 24, w: 72, h: 20 }
     );
   } else if (archStyle === 3) {
     platforms.push(
-      { id: `${id}_arch_step1`, x: 16, y: 24, w: 68, h: 28 },
-      { id: `${id}_arch_step2`, x: 84, y: 24, w: 64, h: 14 },
+      { id: `${id}_arch_step1`, x: 16, y: 24, w: 68 + archTrim, h: 28 },
+      { id: `${id}_arch_step2`, x: 84 + archTrim, y: 24, w: 64, h: 14 },
       { id: `${id}_arch_step3`, x: 548, y: 24, w: 76, h: 20 }
     );
   } else if (archStyle === 4) {
     platforms.push(
-      { id: `${id}_arch_crown`, x: 244, y: 24, w: 152, h: 20 },
-      { id: `${id}_arch_wing_l`, x: 16, y: 24, w: 56, h: 16 },
+      { id: `${id}_arch_crown`, x: 244 + archTrim, y: 24, w: 152, h: 20 },
+      { id: `${id}_arch_wing_l`, x: 16, y: 24, w: 56 + Math.abs(archTrim), h: 16 },
       { id: `${id}_arch_wing_r`, x: 568, y: 24, w: 56, h: 16 }
     );
   } else if (archStyle === 5) {
     platforms.push(
-      { id: `${id}_arch_r1`, x: 552, y: 24, w: 72, h: 28 },
+      { id: `${id}_arch_r1`, x: 552 - Math.abs(archTrim), y: 24, w: 72 + Math.abs(archTrim), h: 28 },
       { id: `${id}_arch_r2`, x: 484, y: 24, w: 68, h: 14 },
-      { id: `${id}_arch_l1`, x: 16, y: 24, w: 74, h: 18 }
+      { id: `${id}_arch_l1`, x: 16, y: 24, w: 74 + archTrim, h: 18 }
     );
   } else {
     platforms.push(
-      { id: `${id}_arch_tooth1`, x: 112, y: 24, w: 58, h: 18 },
-      { id: `${id}_arch_tooth2`, x: 290, y: 24, w: 60, h: 22 },
-      { id: `${id}_arch_tooth3`, x: 468, y: 24, w: 58, h: 18 }
+      { id: `${id}_arch_tooth1`, x: 112 + archTrim, y: 24, w: 58, h: 18 },
+      { id: `${id}_arch_tooth2`, x: 290, y: 24, w: 60 + Math.abs(archTrim), h: 22 },
+      { id: `${id}_arch_tooth3`, x: 468 - archTrim, y: 24, w: 58, h: 18 }
     );
   }
 
@@ -1070,6 +1076,17 @@ function buildLevel11To100(levelNumber: number): LevelDefinition {
     dodgeSpeed = Math.round(350 + difficulty * 50);
     fragment = { x: 340, y: 98 };
 
+    const l0Widths = [52, 134, 68, 152, 46, 98, 122, 60, 144, 78];
+    const midW = l0Widths[(worldNum * 3 + stageInWorld) % l0Widths.length] + (sigB % 7);
+    const gapL0 = 22 + ((levelNumber * 5) % 10);
+    const gapR0 = 22 + ((worldNum * 7 + levelNumber) % 10);
+    const maxMidX0 = 540 - 76 - gapR0 - midW;
+    const rawMidX0 = Math.round(330 - midW * 0.5 + ((levelNumber * 11) % 36) - 18);
+    const midX0 = Math.max(236 + gapL0, Math.min(maxMidX0, rawMidX0));
+    const topLW = midX0 - gapL0 - 16;
+    const topRX = midX0 + midW + gapR0;
+    const topRW = 540 - topRX;
+
     platforms.push(
       // Lower Deck (L -> R)
       { id: `${id}_bot_1`, x: 16, y: 290, w: 122 + varShift, h: 70 },
@@ -1079,9 +1096,9 @@ function buildLevel11To100(levelNumber: number): LevelDefinition {
       { id: `${id}_bot_3`, x: 390 + varShift, y: 290, w: 234 - varShift, h: 70 },
       { id: `${id}_bounce_r`, x: 558, y: 278, w: 50, h: 12, surfaceType: 'BOUNCE_PAD', bounceMultiplier: 1.48 },
       // Upper Deck (R -> L, unobstructed bounce shaft x=540..624)
-      { id: `${id}_top_r`, x: 400, y: 154, w: 140, h: 15 },
-      { id: `${id}_top_mid`, x: 276, y: 142, w: 104, h: 15, crumbleAfterTouch: true, crumbleDelay: crumbleTime },
-      { id: `${id}_top_l`, x: 16, y: 130, w: 240, h: 16 }
+      { id: `${id}_top_r`, x: topRX, y: 154, w: topRW, h: 15 },
+      { id: `${id}_top_mid`, x: midX0, y: 142, w: midW, h: 15, crumbleAfterTouch: true, crumbleDelay: fairCrumbleDelay(midW) },
+      { id: `${id}_top_l`, x: 16, y: 130, w: topLW, h: 16 }
     );
 
     switches.push(
@@ -1091,7 +1108,7 @@ function buildLevel11To100(levelNumber: number): LevelDefinition {
 
     hazards.push(
       { id: `${id}_bot_pop`, x: 246 + varShift, y: 278, w: 30, h: 12, type: 'POPUP_SPIKES', triggerDistance: 46, telegraphDuration: reactionTelegraph },
-      { id: `${id}_top_ceil`, x: 454, y: 24, w: 46, h: 14, type: 'FALLING_CEILING_SPIKE', triggerDistance: 44, telegraphDuration: reactionTelegraph, fallSpeed: Math.round(365 + difficulty * 40) },
+      { id: `${id}_top_ceil`, x: Math.max(topRX + 16, 450), y: 24, w: 46, h: 14, type: 'FALLING_CEILING_SPIKE', triggerDistance: 44, telegraphDuration: reactionTelegraph, fallSpeed: Math.round(365 + difficulty * 40) },
       worldNum % 2 === 1
         ? { id: `${id}_door_saw_ambush`, x: 236, y: 106, w: 24, h: 24, type: 'SAW_GEAR', triggerOnDoorOpen: true, dashTargetX: 124, dashSpeed: 245 }
         : { id: `${id}_door_ambush`, x: 180, y: 118, w: 26, h: 12, type: 'STATIC_SPIKES', triggerOnDoorOpen: true, dashTargetX: 128, dashSpeed: 260 }
@@ -1118,13 +1135,25 @@ function buildLevel11To100(levelNumber: number): LevelDefinition {
       targetY: 264,
     });
 
+    const l1Widths = [46, 114, 62, 130, 54, 92, 104, 48, 86];
+    const wSky4 = l1Widths[(levelNumber * 5 + worldNum) % l1Widths.length] + (sigB % 5);
+    const gap1L = 22 + ((levelNumber * 3) % 8);
+    const gap1R = 22 + ((worldNum * 5 + levelNumber) % 8);
+    const maxSky4X = 532 - gap1R - wSky4;
+    const minSky4X = 360 + gap1L;
+    const rawSky4X = Math.round(434 - wSky4 * 0.5 + sigA);
+    const sky4X = Math.max(minSky4X, Math.min(maxSky4X, rawSky4X));
+    const sky3W = sky4X - gap1L - 278;
+    const sky5X = sky4X + wSky4 + gap1R;
+    const sky5W = 624 - sky5X;
+
     platforms.push(
       // Upper Sky Islands (L -> R)
       { id: `${id}_sky_1`, x: 16, y: 128, w: 124, h: 16 },
       { id: `${id}_sky_2`, x: 166, y: 134, w: 86, h: 15, becomesDangerousOnTouch: true },
-      { id: `${id}_sky_3`, x: 278, y: 126, w: 102, h: 15 },
-      { id: `${id}_sky_4`, x: 406, y: 134, w: 78, h: 15, crumbleAfterTouch: true, crumbleDelay: crumbleTime },
-      { id: `${id}_sky_5`, x: 506, y: 134, w: 118, h: 16 },
+      { id: `${id}_sky_3`, x: 278, y: 126, w: sky3W, h: 15 },
+      { id: `${id}_sky_4`, x: sky4X, y: 134, w: wSky4, h: 15, crumbleAfterTouch: true, crumbleDelay: fairCrumbleDelay(wSky4) },
+      { id: `${id}_sky_5`, x: sky5X, y: 134, w: sky5W, h: 16 },
       // Lower Chamber (L -> R)
       { id: `${id}_low_floor`, x: 16, y: 290, w: 608, h: 70 },
       { id: `${id}_riser_pillar`, x: 224 + varShift, y: 292, w: 64, h: 68, crushProximityX: 198 + varShift, crushTargetY: 178, crushSpeed: Math.round(335 + difficulty * 45) }
@@ -1137,21 +1166,33 @@ function buildLevel11To100(levelNumber: number): LevelDefinition {
 
     hazards.push(
       { id: `${id}_lunge_low`, x: 512, y: 278, w: 28, h: 12, type: 'STATIC_SPIKES', triggerX: 432, dashTargetX: 462, dashSpeed: Math.round(285 + difficulty * 45) },
-      {
-        id: `${id}_low_chaser`,
-        x: 20,
-        y: 262,
-        w: 28,
-        h: 28,
-        type: 'CHASING_SAW_BLADE',
-        chaseMode: 'RAIL_X',
-        hiddenUntilTrigger: true,
-        triggerX: 120,
-        chaseMinX: 20,
-        chaseMaxX: 498,
-        chaseSpeed: Math.round(112 + difficulty * 22),
-        chaseAccel: 370,
-      }
+      worldNum >= 3 && worldNum % 2 === 1
+        ? {
+            id: `${id}_wall_blade_opp`,
+            x: 628,
+            y: 262,
+            w: 24,
+            h: 24,
+            type: 'WALL_BLADE_EMERGE',
+            triggerX: 280,
+            dashTargetX: 90,
+            dashSpeed: Math.round(175 + difficulty * 32),
+          }
+        : {
+            id: `${id}_low_chaser`,
+            x: 20,
+            y: 262,
+            w: 28,
+            h: 28,
+            type: 'CHASING_SAW_BLADE',
+            chaseMode: 'RAIL_X',
+            hiddenUntilTrigger: true,
+            triggerX: 120,
+            chaseMinX: 20,
+            chaseMaxX: 498,
+            chaseSpeed: Math.round(112 + difficulty * 22),
+            chaseAccel: 370,
+          }
     );
   } else if (layoutType === 2) {
     // ========================================================================
@@ -1165,32 +1206,44 @@ function buildLevel11To100(levelNumber: number): LevelDefinition {
     requiredSymbols = 2;
     fragment = { x: 318, y: 176 };
 
+    const l2Widths = [48, 126, 66, 148, 56, 94, 114, 72, 138];
+    const t3BW = l2Widths[(levelNumber * 7 + worldNum * 2) % l2Widths.length] + (sigA % 6);
+    const gap2L = 22 + ((levelNumber * 3) % 8);
+    const gap2R = 22 + ((worldNum * 9 + levelNumber) % 8);
+    const maxT3BX = 486 - gap2R - t3BW;
+    const minT3BX = 294 + gap2L;
+    const rawT3BX = Math.round(376 - t3BW * 0.5 + sigB);
+    const t3BX = Math.max(minT3BX, Math.min(maxT3BX, rawT3BX));
+    const t3LW = t3BX - gap2L - 108;
+    const t3RX = t3BX + t3BW + gap2R;
+    const t3RW = 624 - t3RX;
+    const t1SplitX = 200 + sigB;
+
     platforms.push(
       // Tier 1: Bottom (y = 308, L -> R)
-      { id: `${id}_t1_l`, x: 16, y: 308, w: 190, h: 52 },
-      { id: `${id}_t1_split`, x: 206, y: 308, w: 58, h: 52, triggerX: 180, chaosTargetX: 206, chaosTargetY: 380 },
-      { id: `${id}_t1_r`, x: 264, y: 308, w: 360, h: 52 },
+      { id: `${id}_t1_l`, x: 16, y: 308, w: t1SplitX - 16, h: 52 },
+      { id: `${id}_t1_split`, x: t1SplitX, y: 308, w: 56, h: 52, triggerX: t1SplitX - 24, chaosTargetX: t1SplitX, chaosTargetY: 380 },
+      { id: `${id}_t1_r`, x: t1SplitX + 56, y: 308, w: 624 - (t1SplitX + 56), h: 52 },
       { id: `${id}_bounce_t1`, x: 562, y: 296, w: 48, h: 12, surfaceType: 'BOUNCE_PAD', bounceMultiplier: 1.42 },
       // Tier 2: Middle (y = 206, R -> L)
       { id: `${id}_t2_r`, x: 110, y: 206, w: 424, h: 14, surfaceType: 'ICE_SLIPPERY' },
       { id: `${id}_t2_l`, x: 16, y: 206, w: 94, h: 14 },
       { id: `${id}_bounce_t2`, x: 32, y: 194, w: 48, h: 12, surfaceType: 'BOUNCE_PAD', bounceMultiplier: 1.42 },
       // Tier 3: Top (y = 104, L -> R)
-      { id: `${id}_t3_l`, x: 108, y: 104, w: 210, h: 14 },
-      { id: `${id}_t3_bridge`, x: 340, y: 104, w: 84, h: 14, crumbleAfterTouch: true, crumbleDelay: crumbleTime },
-      { id: `${id}_t3_r`, x: 446, y: 104, w: 178, h: 14 }
+      { id: `${id}_t3_l`, x: 108, y: 104, w: t3LW, h: 14 },
+      { id: `${id}_t3_bridge`, x: t3BX, y: 104, w: t3BW, h: 14, crumbleAfterTouch: true, crumbleDelay: fairCrumbleDelay(t3BW) },
+      { id: `${id}_t3_r`, x: t3RX, y: 104, w: t3RW, h: 14 }
     );
 
     switches.push(
-      { id: `${id}_sw_t1`, x: 420, y: 298, w: 26, h: 10, type: 'LATCH', countsForDoor: true },
       { id: `${id}_sw_t2`, x: 180, y: 196, w: 26, h: 10, type: 'LATCH', countsForDoor: true },
-      { id: `${id}_sw_t3`, x: 256, y: 94, w: 26, h: 10, type: 'LATCH', countsForDoor: true }
+      { id: `${id}_sw_t3`, x: 248, y: 94, w: 26, h: 10, type: 'LATCH', countsForDoor: true }
     );
-    requiredSymbols = 3;
+    requiredSymbols = 2;
 
     hazards.push(
       { id: `${id}_saw_t2`, x: 320, y: 180, w: 26, h: 26, type: 'SAW_GEAR', moveAxis: 'x', moveRange: 55, moveSpeed: Number((2.3 + difficulty * 0.6).toFixed(2)) },
-      { id: `${id}_pop_t3`, x: 498, y: 92, w: 28, h: 12, type: 'POPUP_SPIKES', triggerDistance: 44, telegraphDuration: reactionTelegraph },
+      { id: `${id}_pop_t3`, x: Math.max(t3RX + 14, 502), y: 92, w: 28, h: 12, type: 'POPUP_SPIKES', triggerDistance: 44, telegraphDuration: reactionTelegraph },
       { id: `${id}_t1_lunge`, x: 360, y: 296, w: 26, h: 12, type: 'STATIC_SPIKES', triggerX: 290, dashTargetX: 318, dashSpeed: 265 }
     );
   } else if (layoutType === 3) {
@@ -1205,40 +1258,62 @@ function buildLevel11To100(levelNumber: number): LevelDefinition {
     requiredSymbols = 2;
     fragment = { x: 320, y: 164 };
 
+    const l3Widths = [50, 96, 64, 108, 46, 78, 90, 56, 102];
+    const lStepW = l3Widths[(levelNumber * 3 + worldNum * 5) % l3Widths.length] + (sigA % 5);
+    const gap3L = 20 + ((levelNumber * 3) % 8);
+    const lStepX = 254 - gap3L - lStepW;
+    const lWingW = Math.max(84, lStepX - 22 - 16);
+    const rStepW = 68 + ((levelNumber * 5) % 12);
+    const rStepX = 416; // Center hub ends at 378 -> 38px gap so vertical saw at x=386 fits strictly inside!
+
     platforms.push(
       // Center Hub (spawn safely left of bounce pad!)
-      { id: `${id}_hub`, x: 254, y: 280, w: 134, h: 80 },
+      { id: `${id}_hub`, x: 254, y: 280, w: 124, h: 80 },
       { id: `${id}_hub_bounce`, x: 312, y: 268, w: 48, h: 12, surfaceType: 'BOUNCE_PAD', bounceMultiplier: 1.54 },
       // Left Wing
-      { id: `${id}_l_step`, x: 148, y: 244, w: 84, h: 15, fallOnTouch: true, crumbleDelay: crumbleTime },
-      { id: `${id}_l_wing`, x: 16, y: 218, w: 112, h: 142 },
+      { id: `${id}_l_step`, x: lStepX, y: 244, w: lStepW, h: 15, fallOnTouch: true, crumbleDelay: fairCrumbleDelay(lStepW) },
+      { id: `${id}_l_wing`, x: 16, y: 218, w: lWingW, h: 142 },
       { id: `${id}_l_crush`, x: 44, y: 24, w: 62, h: 34, crushProximityX: 88, crushTargetY: 184, crushSpeed: Math.round(330 + difficulty * 45) },
       // Right Wing
-      { id: `${id}_r_step`, x: 408, y: 244, w: 82, h: 15, triggerX: 374, chaosTargetX: 424, chaosTargetY: 234 },
+      { id: `${id}_r_step`, x: rStepX, y: 244, w: rStepW, h: 15, triggerX: 374, chaosTargetX: 428, chaosTargetY: 234 },
       { id: `${id}_r_wing`, x: 510, y: 218, w: 114, h: 142 },
       // Top Center Sanctuary
       { id: `${id}_top_hub`, x: 248, y: 118, w: 144, h: 16 }
     );
 
+    const rightSwitchX3 = worldNum >= 6 && stageInWorld % 2 === 0 ? 544 : 556;
     switches.push(
       { id: `${id}_sw_left`, x: 52, y: 208, w: 26, h: 10, type: 'LATCH', countsForDoor: true },
-      { id: `${id}_sw_right`, x: 556, y: 208, w: 26, h: 10, type: 'LATCH', countsForDoor: true }
+      { id: `${id}_sw_right`, x: rightSwitchX3, y: 208, w: 26, h: 10, type: 'LATCH', countsForDoor: true }
     );
 
     hazards.push(
-      { id: `${id}_r_pop`, x: 518, y: 206, w: 28, h: 12, type: 'POPUP_SPIKES', triggerDistance: 44, telegraphDuration: reactionTelegraph }
+      { id: `${id}_r_pop`, x: 512, y: 206, w: 22, h: 12, type: 'POPUP_SPIKES', triggerDistance: 44, telegraphDuration: reactionTelegraph }
     );
     if (worldNum % 2 === 0) {
       hazards.push({
         id: `${id}_saw_gap`,
-        x: 388,
-        y: 222,
+        x: 386,
+        y: 220,
         w: 22,
         h: 22,
         type: 'SAW_GEAR',
         moveAxis: 'y',
-        moveRange: 26,
+        moveRange: 24,
         moveSpeed: Number((2.2 + difficulty * 0.4).toFixed(2)),
+      });
+    }
+    if (worldNum >= 6 && stageInWorld % 2 === 0) {
+      hazards.push({
+        id: `${id}_r_trident`,
+        x: 626,
+        y: 194,
+        w: 50,
+        h: 16,
+        type: 'WALL_TRIDENT',
+        triggerX: 526,
+        dashTargetX: 576,
+        dashSpeed: Math.round(280 + difficulty * 30),
       });
     }
   } else if (layoutType === 4) {
@@ -1258,21 +1333,28 @@ function buildLevel11To100(levelNumber: number): LevelDefinition {
       { id: `${id}_troll_2`, x: 514, y: 252, w: 28, h: 38, vanishMessage: 'TROLL DOOR!', lethalOnTouch: true }
     );
 
+    const botSplitX = 160 + sigA;
+    const catMW = 92 + ((levelNumber * 11 + worldNum * 5) % 60); // 92..151px varied width
+    const catMX = Math.max(218, Math.min(352, Math.round(290 - catMW * 0.5 + sigB)));
+    const catLW = catMX - (22 + (levelNumber % 8)) - 16;
+    const catRX = catMX + catMW + (22 + ((levelNumber * 3) % 8));
+    const catRW = Math.max(120, 570 - catRX);
+
     platforms.push(
       // Lower Floor with floor split + 2 troll doors
-      { id: `${id}_bot_l`, x: 16, y: 290, w: 146, h: 70 },
-      { id: `${id}_bot_split`, x: 162, y: 290, w: 58, h: 70, triggerX: 138, chaosTargetX: 162, chaosTargetY: 380 },
-      { id: `${id}_bot_r`, x: 220, y: 290, w: 404, h: 70 },
+      { id: `${id}_bot_l`, x: 16, y: 290, w: botSplitX - 16, h: 70 },
+      { id: `${id}_bot_split`, x: botSplitX, y: 290, w: 58, h: 70, triggerX: botSplitX - 24, chaosTargetX: botSplitX, chaosTargetY: 380 },
+      { id: `${id}_bot_r`, x: botSplitX + 58, y: 290, w: 624 - (botSplitX + 58), h: 70 },
       { id: `${id}_bounce_up`, x: 562, y: 278, w: 48, h: 12, surfaceType: 'BOUNCE_PAD', bounceMultiplier: 1.48 },
       // Upper Catwalk (R -> L)
-      { id: `${id}_cat_r`, x: 384, y: 150, w: 186, h: 15 },
-      { id: `${id}_cat_m`, x: 228, y: 140, w: 132, h: 15, becomesDangerousOnTouch: true },
-      { id: `${id}_cat_l`, x: 16, y: 130, w: 188, h: 16 }
+      { id: `${id}_cat_r`, x: catRX, y: 150, w: catRW, h: 15 },
+      { id: `${id}_cat_m`, x: catMX, y: 140, w: catMW, h: 15, becomesDangerousOnTouch: true },
+      { id: `${id}_cat_l`, x: 16, y: 130, w: catLW, h: 16 }
     );
 
     switches.push(
       { id: `${id}_sw_bot`, x: 428, y: 280, w: 26, h: 10, type: 'LATCH', countsForDoor: true },
-      { id: `${id}_sw_top`, x: 278, y: 130, w: 26, h: 10, type: 'LATCH', countsForDoor: true }
+      { id: `${id}_sw_top`, x: catMX + Math.floor(catMW * 0.4), y: 130, w: 26, h: 10, type: 'LATCH', countsForDoor: true }
     );
 
     hazards.push(
@@ -1296,6 +1378,19 @@ function buildLevel11To100(levelNumber: number): LevelDefinition {
       { id: `${id}_saw_bot`, x: 252, y: 264, w: 26, h: 26, type: 'SAW_GEAR', moveAxis: 'x', moveRange: 38, moveSpeed: 2.3 + difficulty * 0.25 },
       { id: `${id}_pop_top`, x: 128, y: 118, w: 28, h: 12, type: 'POPUP_SPIKES', triggerDistance: 44, telegraphDuration: reactionTelegraph }
     );
+    if (worldNum >= 2 && stageInWorld % 2 === 0) {
+      hazards.push({
+        id: `${id}_cat_wall_blade`,
+        x: -26,
+        y: 102,
+        w: 24,
+        h: 24,
+        type: 'WALL_BLADE_EMERGE',
+        triggerX: 252,
+        dashTargetX: 560,
+        dashSpeed: Math.round(175 + difficulty * 28),
+      });
+    }
   } else if (layoutType === 5) {
     // ========================================================================
     // LAYOUT 5: REVERSE RIGHT-TO-LEFT SPIKE WALL CHASE + UPPER BALCONY SPRINT
@@ -1310,17 +1405,33 @@ function buildLevel11To100(levelNumber: number): LevelDefinition {
     dodgeSpeed = Math.round(355 + difficulty * 45);
     fragment = { x: 318, y: 96 };
 
+    const l5Pairs: ReadonlyArray<readonly [number, number]> = [
+      [54, 132], [116, 52], [68, 96], [104, 148], [48, 76],
+      [124, 62], [82, 118], [58, 140], [110, 84],
+    ];
+    const [baseLow5, baseUp5] = l5Pairs[(levelNumber * 3 + worldNum) % l5Pairs.length];
+    const wLow5 = baseLow5 + (sigB % 5);
+    const wUp5 = baseUp5 + (sigA % 7);
+    const balcLX = 108;
+    const balcMX = Math.max(288, Math.min(486 - wUp5 - 24, Math.round(366 - wUp5 * 0.5 + (sigB % 9))));
+    const balcLW = balcMX - 22 - balcLX;
+    const balcRX = balcMX + wUp5 + 22;
+    const balcRW = 624 - balcRX;
+    const revB1X = 432 - 22 - wLow5;
+    const revB2X = Math.max(194, revB1X - 114);
+    const revB2W = revB1X - 22 - revB2X;
+
     platforms.push(
       // Lower Deck (Run R -> L)
       { id: `${id}_rev_r`, x: 432, y: 290, w: 192, h: 70 },
-      { id: `${id}_rev_b1`, x: 316, y: 274, w: 92, h: 15, fallOnTouch: true, crumbleDelay: crumbleTime },
-      { id: `${id}_rev_b2`, x: 196, y: 262, w: 94, h: 15, becomesDangerousOnTouch: true },
-      { id: `${id}_rev_l`, x: 16, y: 260, w: 156, h: 100 },
+      { id: `${id}_rev_b1`, x: revB1X, y: 274, w: wLow5, h: 15, fallOnTouch: true, crumbleDelay: fairCrumbleDelay(wLow5) },
+      { id: `${id}_rev_b2`, x: revB2X, y: 262, w: revB2W, h: 15, becomesDangerousOnTouch: true },
+      { id: `${id}_rev_l`, x: 16, y: 260, w: Math.max(152, revB2X - 24 - 16), h: 100 },
       { id: `${id}_rev_bounce`, x: 34, y: 248, w: 50, h: 12, surfaceType: 'BOUNCE_PAD', bounceMultiplier: 1.48 },
       // Upper Balcony (Run L -> R)
-      { id: `${id}_balc_l`, x: 108, y: 130, w: 210, h: 16 },
-      { id: `${id}_balc_m`, x: 342, y: 130, w: 88, h: 15, crumbleAfterTouch: true, crumbleDelay: crumbleTime },
-      { id: `${id}_balc_r`, x: 452, y: 130, w: 172, h: 16 }
+      { id: `${id}_balc_l`, x: balcLX, y: 130, w: balcLW, h: 16 },
+      { id: `${id}_balc_m`, x: balcMX, y: 130, w: wUp5, h: 15, crumbleAfterTouch: true, crumbleDelay: fairCrumbleDelay(wUp5) },
+      { id: `${id}_balc_r`, x: balcRX, y: 130, w: balcRW, h: 16 }
     );
 
     switches.push(
@@ -1371,21 +1482,28 @@ function buildLevel11To100(levelNumber: number): LevelDefinition {
     requiredSymbols = 2;
     fragment = { x: 318, y: 144 };
 
+    const slamX = 158 + sigA;
+    const pillarX = 334 + sigB;
+    const matW1 = 72 + ((levelNumber * 7) % 20);
+    const matW2 = 76 + ((levelNumber * 5) % 24);
+    const matW3 = 82 + ((levelNumber * 3) % 22);
+
     platforms.push(
       { id: `${id}_pinch_fl`, x: 16, y: 290, w: 608, h: 70 },
-      { id: `${id}_slam_down`, x: 158, y: 24, w: 66, h: 36, crushProximityX: 134, crushTargetY: 254, crushSpeed: Math.round(335 + difficulty * 45) },
-      { id: `${id}_pillar_up`, x: 334, y: 292, w: 66, h: 68, crushProximityX: 308, crushTargetY: 170, crushSpeed: Math.round(340 + difficulty * 45) },
+      { id: `${id}_slam_down`, x: slamX, y: 24, w: 66, h: 36, crushProximityX: slamX - 24, crushTargetY: 254, crushSpeed: Math.round(335 + difficulty * 45) },
+      { id: `${id}_pillar_up`, x: pillarX, y: 292, w: 66, h: 68, crushProximityX: pillarX - 26, crushTargetY: 170, crushSpeed: Math.round(340 + difficulty * 45) },
       // Materializing Return Staircase (R -> L ascending)
-      { id: `${id}_mat_1`, x: 446, y: 222, w: 78, h: 14, visibility: 'APPEAR_ON_TRIGGER' },
-      { id: `${id}_mat_2`, x: 312, y: 174, w: 86, h: 14, visibility: 'APPEAR_ON_TRIGGER' },
-      { id: `${id}_mat_3`, x: 176, y: 136, w: 92, h: 14, visibility: 'APPEAR_ON_TRIGGER' },
+      { id: `${id}_mat_1`, x: 446 + (sigB % 6), y: 222, w: matW1, h: 14, visibility: 'APPEAR_ON_TRIGGER' },
+      { id: `${id}_mat_2`, x: 312 + (sigA % 6), y: 174, w: matW2, h: 14, visibility: 'APPEAR_ON_TRIGGER' },
+      { id: `${id}_mat_3`, x: 176, y: 136, w: matW3, h: 14, visibility: 'APPEAR_ON_TRIGGER' },
       { id: `${id}_top_exit_ledge`, x: 16, y: 120, w: 136, h: 16 }
     );
 
     // Anchor tile on far right materializes the staircase AND Switch #1 counts for door
+    const swRightX6 = worldNum >= 5 && worldNum % 2 === 1 ? 528 : 548;
     switches.push(
-      { id: `${id}_sw_right`, x: 548, y: 280, w: 26, h: 10, type: 'LATCH', countsForDoor: true },
-      { id: `${id}_sw_stair`, x: 208, y: 126, w: 26, h: 10, type: 'LATCH', countsForDoor: true }
+      { id: `${id}_sw_right`, x: swRightX6, y: 280, w: 26, h: 10, type: 'LATCH', countsForDoor: true },
+      { id: `${id}_sw_stair`, x: 204, y: 126, w: 26, h: 10, type: 'LATCH', countsForDoor: true }
     );
 
     hazards.push(
@@ -1407,6 +1525,31 @@ function buildLevel11To100(levelNumber: number): LevelDefinition {
         chaseSpeed: Math.round(112 + difficulty * 20),
         chaseAccel: 360,
       });
+    } else if (worldNum >= 2) {
+      hazards.push({
+        id: `${id}_pinch_wall_blade`,
+        x: 628,
+        y: 262,
+        w: 24,
+        h: 24,
+        type: 'WALL_BLADE_EMERGE',
+        triggerX: 305,
+        dashTargetX: 70,
+        dashSpeed: Math.round(176 + difficulty * 32),
+      });
+    }
+    if (worldNum >= 5 && worldNum % 2 === 1) {
+      hazards.push({
+        id: `${id}_pinch_trident`,
+        x: 626,
+        y: 266,
+        w: 52,
+        h: 16,
+        type: 'WALL_TRIDENT',
+        triggerX: 492,
+        dashTargetX: 574,
+        dashSpeed: Math.round(285 + difficulty * 30),
+      });
     }
 
     chaosEvents.push({
@@ -1418,7 +1561,7 @@ function buildLevel11To100(levelNumber: number): LevelDefinition {
     });
   } else if (layoutType === 7) {
     // ========================================================================
-    // LAYOUT 7: FIVE-ISLAND SKY HOPPER & PORTAL ELEVATOR
+    // LAYOUT 7: FIVE-ISLAND SKY HOPPER & PORTAL ELEVATOR (Includes Levels 12 & 98!)
     // ========================================================================
     mainMechanic = 'Five Suspended Trap Islands + Portal Warp + Skybridge Saw Gauntlet';
     twistDescription = 'Hop across five treacherous islands above a crimson spike pit, take the far-right portal up to the high skybridge, and dodge the vertical saw to reach the exit!';
@@ -1438,28 +1581,41 @@ function buildLevel11To100(levelNumber: number): LevelDefinition {
       targetY: 94,
     });
 
+    const l7Widths = [48, 128, 68, 144, 58, 96, 118, 80, 136];
+    const skyMW7 = l7Widths[(levelNumber * 7 + worldNum * 3) % l7Widths.length] + (sigA % 5);
+    // Open left gap 48..57px so the centered vertical saw never intersects sky_l or sky_m!
+    const gap7L = 48 + ((levelNumber * 5 + worldNum) % 10);
+    const gap7R = 24 + ((worldNum * 7 + levelNumber) % 10);
+    const minSkyMX7 = 36 + 116 + gap7L;
+    const maxSkyMX7 = 468 - gap7R - skyMW7;
+    const skyMX7 = Math.max(minSkyMX7, Math.min(maxSkyMX7, Math.round(334 - skyMW7 * 0.5 + (sigB % 10))));
+    const skyLW7 = skyMX7 - gap7L - 36;
+    const skyRX7 = skyMX7 + skyMW7 + gap7R;
+    const skyRW7 = 624 - skyRX7;
+    const sawX7 = skyMX7 - Math.floor(gap7L / 2) - 11;
+
     platforms.push(
       // Lower 5 Islands over full-width spike pit
       { id: `${id}_isl_1`, x: 16, y: 260, w: 102, h: 100 },
-      { id: `${id}_isl_2`, x: 142, y: 244, w: 76, h: 15, triggerX: 108, chaosTargetX: 160, chaosTargetY: 236 },
+      { id: `${id}_isl_2`, x: 142, y: 244, w: 72 + (sigB % 6), h: 15, triggerX: 108, chaosTargetX: 160, chaosTargetY: 236 },
       { id: `${id}_isl_3`, x: 248, y: 228, w: 88, h: 15 },
       { id: `${id}_isl_4`, x: 364, y: 236, w: 80, h: 15, becomesDangerousOnTouch: true },
       { id: `${id}_isl_5`, x: 472, y: 228, w: 152, h: 132 },
       // Upper Skybridge
-      { id: `${id}_sky_l`, x: 36, y: 122, w: 224, h: 15 },
-      { id: `${id}_sky_m`, x: 284, y: 122, w: 124, h: 15, crumbleAfterTouch: true, crumbleDelay: crumbleTime },
-      { id: `${id}_sky_r`, x: 432, y: 118, w: 192, h: 16 }
+      { id: `${id}_sky_l`, x: 36, y: 122, w: skyLW7, h: 15 },
+      { id: `${id}_sky_m`, x: skyMX7, y: 122, w: skyMW7, h: 15, crumbleAfterTouch: true, crumbleDelay: fairCrumbleDelay(skyMW7) },
+      { id: `${id}_sky_r`, x: skyRX7, y: 118, w: skyRW7, h: 16 }
     );
 
     switches.push(
       { id: `${id}_sw_isl`, x: 278, y: 218, w: 26, h: 10, type: 'LATCH', countsForDoor: true },
-      { id: `${id}_sw_sky`, x: 468, y: 108, w: 26, h: 10, type: 'LATCH', countsForDoor: true }
+      { id: `${id}_sw_sky`, x: Math.max(skyRX7 + 16, 476), y: 108, w: 26, h: 10, type: 'LATCH', countsForDoor: true }
     );
 
     hazards.push(
       { id: `${id}_pit_all`, x: 122, y: 348, w: 344, h: 12, type: 'STATIC_SPIKES' },
-      { id: `${id}_saw_vert`, x: 260, y: 102, w: 26, h: 26, type: 'SAW_GEAR', moveAxis: 'y', moveRange: 28, moveSpeed: 2.6 },
-      { id: `${id}_lunge_sky`, x: 540, y: 106, w: 24, h: 12, type: 'STATIC_SPIKES', triggerX: 476, dashTargetX: 506, dashSpeed: 285 }
+      { id: `${id}_saw_vert`, x: sawX7, y: 100, w: 22, h: 22, type: 'SAW_GEAR', moveAxis: 'y', moveRange: 24, moveSpeed: Number((2.3 + difficulty * 0.4).toFixed(2)) },
+      { id: `${id}_lunge_sky`, x: 540, y: 106, w: 24, h: 12, type: 'STATIC_SPIKES', triggerX: 486, dashTargetX: 510, dashSpeed: 285 }
     );
   } else if (layoutType === 8) {
     // ========================================================================
@@ -1473,21 +1629,27 @@ function buildLevel11To100(levelNumber: number): LevelDefinition {
     requiredSymbols = 2;
     fragment = { x: 180, y: 92 };
 
+    const iceStartW = 116 + sigA;
+    const iceBotX = iceStartW + 34;
+    const iceBotW = 438 - iceBotX;
+    const topLeftIceW = 294 + (sigB % 18);
+
     platforms.push(
       // Lower Ice Deck (L -> R)
-      { id: `${id}_ice_start`, x: 16, y: 290, w: 116, h: 70 },
-      { id: `${id}_ice_bot`, x: 152, y: 282, w: 286, h: 16, surfaceType: 'ICE_SLIPPERY' },
+      { id: `${id}_ice_start`, x: 16, y: 290, w: iceStartW, h: 70 },
+      { id: `${id}_ice_bot`, x: iceBotX, y: 282, w: iceBotW, h: 16, surfaceType: 'ICE_SLIPPERY' },
       { id: `${id}_ice_end`, x: 454, y: 282, w: 170, h: 78 },
       { id: `${id}_ice_bounce`, x: 460, y: 270, w: 48, h: 12, surfaceType: 'BOUNCE_PAD', bounceMultiplier: 1.48 },
       // Upper Ice Deck (Unobstructed bounce shaft x=454..520 straight onto shuttle & upper ice!)
-      { id: `${id}_ice_top_l`, x: 16, y: 146, w: 310, h: 15, surfaceType: 'ICE_SLIPPERY' },
-      { id: `${id}_shuttle_top`, x: 368, y: 132, w: 84, h: 14, moveAxis: 'x', moveRange: 38, moveSpeed: 2.2 },
+      { id: `${id}_ice_top_l`, x: 16, y: 146, w: topLeftIceW, h: 15, surfaceType: 'ICE_SLIPPERY' },
+      { id: `${id}_shuttle_top`, x: 368, y: 132, w: 80 + (sigA % 10), h: 14, moveAxis: 'x', moveRange: 38, moveSpeed: 2.2 },
       { id: `${id}_top_door_plat`, x: 522, y: 114, w: 102, h: 16 }
     );
 
+    const swTopLX8 = worldNum >= 4 && worldNum % 2 === 0 ? 96 : 64;
     switches.push(
       { id: `${id}_key_bot`, x: 310, y: 272, w: 26, h: 10, type: 'MOVING_KEY', patrolRangeX: 60, patrolSpeed: 2.5, countsForDoor: true },
-      { id: `${id}_sw_top_l`, x: 64, y: 136, w: 26, h: 10, type: 'LATCH', countsForDoor: true }
+      { id: `${id}_sw_top_l`, x: swTopLX8, y: 136, w: 26, h: 10, type: 'LATCH', countsForDoor: true }
     );
 
     hazards.push(
@@ -1502,13 +1664,26 @@ function buildLevel11To100(levelNumber: number): LevelDefinition {
         type: 'CHASING_SAW_BLADE',
         chaseMode: 'RAIL_X',
         hiddenUntilTrigger: true,
-        triggerX: 144,
+        triggerX: Math.max(144, iceBotX - 8),
         chaseMinX: 20,
         chaseMaxX: 432,
         chaseSpeed: Math.round(108 + difficulty * 20),
         chaseAccel: 340,
       }
     );
+    if (worldNum >= 4 && worldNum % 2 === 0) {
+      hazards.push({
+        id: `${id}_ice_trident`,
+        x: -54,
+        y: 122,
+        w: 54,
+        h: 16,
+        type: 'WALL_TRIDENT',
+        triggerX: 162,
+        dashTargetX: 16,
+        dashSpeed: Math.round(285 + difficulty * 28),
+      });
+    }
   } else {
     // ========================================================================
     // LAYOUT 9: GRANDMASTER THREE-SWITCH LABYRINTH (Chasing Wall + Teleport + Troll Door + Runaway Exit)
@@ -1518,7 +1693,7 @@ function buildLevel11To100(levelNumber: number): LevelDefinition {
     spawn = { x: 46, y: 268 };
     doorX = 514;
     doorY = 90;
-    requiredSymbols = 3;
+    requiredSymbols = 2;
     dodgesOnceTo = { x: 572, y: 90 };
     dodgeSpeed = Math.round(360 + difficulty * 50);
     fragment = { x: 318, y: 88 };
@@ -1543,22 +1718,25 @@ function buildLevel11To100(levelNumber: number): LevelDefinition {
       targetY: 96,
     });
 
+    const gmSplitX = 158 + (sigA % 12);
+    const gmBridgeW = 148 + ((levelNumber * 7) % 30);
+    const gmCrushX = 282 + (sigB % 10);
+
     platforms.push(
       // Lower Chase Corridor
-      { id: `${id}_gm_bot_1`, x: 16, y: 290, w: 142, h: 70 },
-      { id: `${id}_gm_split`, x: 158, y: 290, w: 56, h: 70, triggerX: 134, chaosTargetX: 158, chaosTargetY: 380 },
-      { id: `${id}_gm_bot_2`, x: 214, y: 290, w: 410, h: 70 },
+      { id: `${id}_gm_bot_1`, x: 16, y: 290, w: gmSplitX - 16, h: 70 },
+      { id: `${id}_gm_split`, x: gmSplitX, y: 290, w: 56, h: 70, triggerX: gmSplitX - 24, chaosTargetX: gmSplitX, chaosTargetY: 380 },
+      { id: `${id}_gm_bot_2`, x: gmSplitX + 56, y: 290, w: 624 - (gmSplitX + 56), h: 70 },
       // Upper Grandmaster Deck
       { id: `${id}_gm_top_1`, x: 16, y: 128, w: 196, h: 16 },
-      { id: `${id}_gm_top_bridge`, x: 234, y: 128, w: 164, h: 15 },
-      { id: `${id}_gm_crush`, x: 282, y: 24, w: 60, h: 32, crushProximityX: 254, crushTargetY: 96, crushSpeed: Math.round(340 + difficulty * 45) },
+      { id: `${id}_gm_top_bridge`, x: 234, y: 128, w: gmBridgeW, h: 15 },
+      { id: `${id}_gm_crush`, x: gmCrushX, y: 24, w: 60, h: 32, crushProximityX: gmCrushX - 28, crushTargetY: 96, crushSpeed: Math.round(340 + difficulty * 45) },
       { id: `${id}_gm_top_exit`, x: 420, y: 128, w: 204, h: 16 }
     );
 
     switches.push(
       { id: `${id}_sw_gm_1`, x: 356, y: 280, w: 26, h: 10, type: 'LATCH', countsForDoor: true },
-      { id: `${id}_sw_gm_2`, x: 136, y: 118, w: 26, h: 10, type: 'LATCH', countsForDoor: true },
-      { id: `${id}_sw_gm_3`, x: 356, y: 118, w: 26, h: 10, type: 'LATCH', countsForDoor: true }
+      { id: `${id}_sw_gm_3`, x: 344, y: 118, w: 26, h: 10, type: 'LATCH', countsForDoor: true }
     );
 
     hazards.push(

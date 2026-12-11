@@ -76,6 +76,12 @@ export class PixelRoomRenderer {
     }
   }
 
+  public clearParticles(): void {
+    for (let i = 0; i < MAX_PARTICLES; i++) {
+      this.particles[i].active = false;
+    }
+  }
+
   public renderRoom(
     ctx: CanvasRenderingContext2D,
     state: RoomRuntimeState,
@@ -196,21 +202,15 @@ export class PixelRoomRenderer {
         let fillBody = world.palette.tilePrimary;
         let rimColor = world.palette.tileBorder;
 
-        if (plat.crumbleState === 'SHAKING') {
-          fillBody = '#2A1215';
-          rimColor = '#F59E0B';
-        } else if (plat.def.surfaceType === 'BOUNCE_PAD') {
+        if (plat.def.surfaceType === 'BOUNCE_PAD') {
           fillBody = '#1F1608';
           rimColor = '#FACC15';
         } else if (plat.def.surfaceType === 'ICE_SLIPPERY') {
           fillBody = '#0C2438';
           rimColor = '#38BDF8';
-        } else if (typeof plat.def.crushProximityX === 'number') {
-          fillBody = '#1C0D18';
-          rimColor = '#FB7185';
         }
 
-        // Solid dark cavern fill
+        // Solid dark cavern fill (consistent across normal and collapsible platforms before activation)
         ctx.fillStyle = fillBody;
         ctx.fillRect(x, y, w, h);
 
@@ -239,24 +239,7 @@ export class PixelRoomRenderer {
           }
         }
 
-        // Crumbling notch in center of top edge
-        if (plat.def.crumbleAfterTouch || plat.def.fallOnTouch) {
-          const midX = x + Math.floor(w / 2);
-          ctx.fillStyle = '#361D59';
-          ctx.fillRect(midX - 3, y, 6, 4);
-          ctx.fillStyle = rimColor;
-          ctx.fillRect(midX - 3, y + 3, 6, 2);
-        }
-
-        // Warning rivets on spike-sprouting platforms before spikes pop
-        if (plat.def.becomesDangerousOnTouch && !plat.isDangerousNow) {
-          ctx.fillStyle = plat.dangerTimer > 0 ? '#EF4444' : '#94A3B8';
-          for (let rx = x + 8; rx <= x + w - 10; rx += 14) {
-            ctx.fillRect(rx, y + 2, 3, 2);
-          }
-        }
-
-        // If platform becomes dangerous on touch and is active, draw red spike tips on top
+        // If platform becomes dangerous after touch and is active, draw red spike tips on top
         if (plat.isDangerousNow) {
           this.drawCrimsonFloorSpikes(ctx, x + 4, y - 10, w - 8, 10);
         }
@@ -274,27 +257,16 @@ export class PixelRoomRenderer {
       }
     }
 
-    // 8. Draw Fake Exit Doors
+    // 8. Draw Fake Exit Doors (100% visually identical to real exit door)
     for (const fd of state.fakeDoors) {
-      if (fd.triggered) {
-        ctx.strokeStyle = 'rgba(244, 63, 94, 0.45)';
-        ctx.setLineDash([3, 3]);
-        ctx.strokeRect(fd.def.x, fd.def.y, fd.def.w, fd.def.h);
-        ctx.setLineDash([]);
-      } else {
-        this.drawGoldenExitDoorBox(
-          ctx,
-          fd.def.x,
-          fd.def.y,
-          fd.def.w,
-          fd.def.h,
-          true,
-          state.elapsedTime,
-          true,
-          0,
-          0
-        );
-      }
+      this.drawUnifiedDoorBox(
+        ctx,
+        Math.round(fd.def.x),
+        Math.round(fd.def.y),
+        fd.def.w,
+        fd.def.h,
+        state.elapsedTime
+      );
     }
 
     // 9. Draw Traps & Hazards
@@ -314,71 +286,38 @@ export class PixelRoomRenderer {
       ctx.lineWidth = 1;
     }
 
-    // 11. Draw Switches / Pressure Relays / Moving Keys
+    // 11. Draw Collectible Golden Pixel Keys (2 keys per level)
     for (const sw of state.switches) {
+      if (sw.activated) continue;
       const sx = Math.round(sw.currentX);
-      const sy = Math.round(sw.currentY);
-      const swW = sw.def.w;
-      const swH = sw.def.h;
+      const bob = Math.round(Math.sin(state.elapsedTime * 5) * 1.5);
+      const ky = Math.round(sw.currentY) - 8 + bob;
+      const kx = sx + Math.floor(sw.def.w / 2) - 5;
 
-      if (sw.def.type === 'MOVING_KEY') {
-        if (!sw.activated) {
-          ctx.fillStyle = '#FACC15';
-          ctx.fillRect(sx + 4, sy - 6, 10, 10);
-          ctx.fillStyle = '#0B0813';
-          ctx.fillRect(sx + 7, sy - 3, 4, 4);
-          ctx.fillStyle = '#FEF08A';
-          ctx.fillRect(sx + 8, sy + 4, 3, 5);
-        }
-        continue;
-      }
-
+      // Dark pixel outline behind key for contrast
       ctx.fillStyle = '#0B0813';
-      ctx.fillRect(sx - 2, sy + swH - 3, swW + 4, 3);
-
-      const activeColor = '#4ADE80';
-      const pendingColor =
-        sw.def.type === 'RULE_FLIP'
-          ? '#F472B6'
-          : sw.def.type === 'TIMED'
-          ? '#38BDF8'
-          : '#FACC15';
-      ctx.fillStyle = sw.activated ? activeColor : pendingColor;
-      const pressOffset = sw.activated ? 3 : 0;
-      ctx.fillRect(sx + 2, sy + pressOffset, swW - 4, swH - 3 - pressOffset);
-      // Small glowing beacon dot above unpressed switches, or Checkpoint Pennant Flag above activated switches!
-      if (!sw.activated) {
-        const bob = Math.round(Math.sin(state.elapsedTime * 6) * 1.5);
-        ctx.fillStyle = pendingColor;
-        ctx.fillRect(sx + Math.floor(swW / 2) - 2, sy - 7 + bob, 4, 4);
-      } else if (sw.def.countsForDoor) {
-        const poleX = sx + Math.floor(swW / 2) - 1;
-        ctx.fillStyle = '#E2E8F0';
-        ctx.fillRect(poleX, sy - 14, 2, 16);
-        ctx.fillStyle = '#4ADE80';
-        ctx.fillRect(poleX + 2, sy - 14, 8, 6);
-        ctx.fillStyle = '#FACC15';
-        ctx.fillRect(poleX + 2, sy - 12, 4, 2);
-      }
+      ctx.fillRect(kx - 1, ky - 1, 12, 16);
+      // Key bow (ring)
+      ctx.fillStyle = '#FACC15';
+      ctx.fillRect(kx, ky, 10, 8);
+      ctx.fillStyle = '#0B0813';
+      ctx.fillRect(kx + 3, ky + 2, 4, 4);
+      // Key blade & teeth
+      ctx.fillStyle = '#FEF08A';
+      ctx.fillRect(kx + 4, ky + 8, 3, 7);
+      ctx.fillRect(kx + 7, ky + 10, 3, 2);
+      ctx.fillRect(kx + 7, ky + 13, 2, 2);
     }
 
-    // 12. Draw Glowing Golden Rectangular EXIT DOOR with visual lock pips
+    // 12. Draw Real Exit Door (100% identical appearance, color, animation & glow as fake doors; zero dots above doors)
     const d = state.level.door;
-    const isDoorOpen =
-      state.doorState === 'OPEN' ||
-      state.doorState === 'UNLOCKING' ||
-      state.doorState === 'COMPLETED';
-    this.drawGoldenExitDoorBox(
+    this.drawUnifiedDoorBox(
       ctx,
       Math.round(state.doorX),
       Math.round(state.doorY),
       d.w,
       d.h,
-      isDoorOpen,
-      state.elapsedTime,
-      false,
-      state.activatedSymbols,
-      state.requiredSymbols
+      state.elapsedTime
     );
 
     // 13b. Draw Checkpoint Respawn Shield Halo (if spawnGraceTimer is active)
@@ -520,13 +459,7 @@ export class PixelRoomRenderer {
           this.drawCrimsonCeilingSpikes(ctx, hx + shakeX, hy, hw, hh);
         }
       } else if (haz.def.type === 'POPUP_SPIKES') {
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-        ctx.fillRect(hx, hy + hh - 2, hw, 2);
-
-        if (haz.state === 'DORMANT' && pulseActive) {
-          ctx.strokeStyle = '#EF4444';
-          ctx.strokeRect(hx - 1, hy - 1, hw + 2, hh + 2);
-        } else if (haz.state === 'TELEGRAPHING') {
+        if (haz.state === 'TELEGRAPHING') {
           ctx.fillStyle = '#EF4444';
           for (let sx = hx + 2; sx <= hx + hw - 10; sx += 12) {
             ctx.fillRect(sx + 2, hy + hh - 5, 6, 4);
@@ -888,67 +821,40 @@ export class PixelRoomRenderer {
   }
 
   /**
-   * Draws the glowing golden rectangular Exit Door with dark interior, floating gold sparks,
-   * and visual lock pips above the door frame when switches are required.
+   * Shared reusable door renderer used identically for ALL real and fake doors.
+   * Ensures identical frame, size, colour, neon glow intensity, and animation,
+   * with zero status dots, lock icons, or visual trap hints above any door.
    */
-  private drawGoldenExitDoorBox(
+  private drawUnifiedDoorBox(
     ctx: CanvasRenderingContext2D,
     x: number,
     y: number,
     w: number,
     h: number,
-    isOpen: boolean,
-    elapsedTime: number,
-    _isDecoy: boolean,
-    activatedSymbols: number,
-    requiredSymbols: number
+    elapsedTime: number
   ): void {
-    ctx.fillStyle = isOpen
-      ? 'rgba(250, 204, 21, 0.22)'
-      : 'rgba(168, 85, 247, 0.16)';
-    ctx.fillRect(x - 8, y - 8, w + 16, h + 8);
-    ctx.fillStyle = isOpen
-      ? 'rgba(250, 204, 21, 0.12)'
-      : 'rgba(168, 85, 247, 0.08)';
-    ctx.fillRect(x - 14, y - 14, w + 28, h + 14);
+    const pulse = 0.5 + 0.5 * Math.sin(elapsedTime * 4.2);
+    const bob = Math.round(Math.sin(elapsedTime * 5) * 2);
 
-    ctx.fillStyle = isOpen ? '#FACC15' : '#9333EA';
+    ctx.fillStyle = `rgba(147, 51, 234, ${(0.1 + 0.04 * pulse).toFixed(3)})`;
+    ctx.fillRect(x - 14, y - 14, w + 28, h + 14);
+    ctx.fillStyle = `rgba(250, 204, 21, ${(0.18 + 0.05 * pulse).toFixed(3)})`;
+    ctx.fillRect(x - 8, y - 8, w + 16, h + 8);
+
+    ctx.fillStyle = '#FACC15';
     ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = isOpen ? '#FEF08A' : '#C084FC';
+    ctx.fillStyle = '#FEF08A';
     ctx.fillRect(x + 1, y + 1, w - 2, 2);
 
-    ctx.fillStyle = '#161018';
+    ctx.fillStyle = '#140A05';
     ctx.fillRect(x + 4, y + 4, w - 8, h - 4);
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(x + w - 9, y + Math.floor(h / 2), 3, 3);
 
-    // Draw visual switch/key pips above the door if requiredSymbols > 0
-    if (requiredSymbols > 0 && !_isDecoy) {
-      const pipSize = 5;
-      const gap = 3;
-      const totalW = requiredSymbols * pipSize + (requiredSymbols - 1) * gap;
-      const startX = x + Math.floor((w - totalW) / 2);
-      for (let i = 0; i < requiredSymbols; i++) {
-        const px = startX + i * (pipSize + gap);
-        const lit = i < activatedSymbols;
-        ctx.fillStyle = '#0B0813';
-        ctx.fillRect(px - 1, y - 10, pipSize + 2, pipSize + 2);
-        ctx.fillStyle = lit ? '#4ADE80' : '#F43F5E';
-        ctx.fillRect(px, y - 9, pipSize, pipSize);
-      }
-    }
-
-    if (!isOpen) {
-      const lx = x + Math.floor(w / 2);
-      const ly = y + Math.floor(h / 2);
-      ctx.fillStyle = '#C084FC';
-      ctx.fillRect(lx - 4, ly - 1, 8, 7);
-      ctx.fillRect(lx - 2, ly - 4, 4, 3);
-    } else {
-      const bob = Math.round(Math.sin(elapsedTime * 5) * 2);
-      ctx.fillStyle = '#FACC15';
-      ctx.fillRect(x - 3, y - 12 + bob, 3, 4);
-      ctx.fillRect(x + Math.floor(w / 2) - 1, y - 18 - bob, 3, 5);
-      ctx.fillRect(x + w + 1, y - 10 + bob, 3, 4);
-    }
+    ctx.fillStyle = '#FACC15';
+    ctx.fillRect(x - 3, y - 10 + bob, 3, 4);
+    ctx.fillStyle = '#C084FC';
+    ctx.fillRect(x + w + 1, y - 10 - bob, 3, 4);
   }
 
   private drawCharacterSprite(
@@ -1028,28 +934,33 @@ export class PixelRoomRenderer {
       ctx.fillRect(bx + 5, by + 5, 2, 4);
       ctx.fillRect(bx + 10, by + 5, 2, 4);
     } else {
-      // NIKO: Pitch-black rounded pixel head/body with two bright white vertical pixel eyes
-      // and small black legs/arms (Exact match to Reference Image 1!)
-      ctx.fillStyle = '#09070E';
-      // Rounded head top
+      // NIKO: Obsidian hooded runner with luminous cyan rim outline, Reality Core chest gem & bright boots
+      ctx.fillStyle = '#38BDF8';
+      ctx.fillRect(bx, by - 1, w, 2);
+      ctx.fillRect(bx - 1, by + 1, 2, h - 6);
+      ctx.fillRect(bx + w - 1, by + 1, 2, h - 6);
+
+      ctx.fillStyle = '#181826';
       ctx.fillRect(bx + 1, by, w - 2, 2);
-      // Main head & torso block
       ctx.fillRect(bx, by + 2, w, h - 6);
-      // Small side arms
+      // Side arms
       ctx.fillRect(bx - 2, by + 11, 2, 4);
       ctx.fillRect(bx + w, by + 11, 2, 4);
-      // Two bright white rectangular eyes
+      // Glowing white vertical pixel eyes
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(bx + 5, by + 5, 2, 4);
       ctx.fillRect(bx + 10, by + 5, 2, 4);
+      // Reality Core chest gem
+      ctx.fillStyle = '#38BDF8';
+      ctx.fillRect(bx + 6, by + 12, 4, 3);
     }
 
-    // Pixel Legs (matching Reference Image 1)
+    // Pixel Legs (high-contrast boots so player never blends into dark floors)
     const stepPhase =
       animState === 'run' ? Math.sin(distanceWalked * 0.3) : 0;
     const leftFootOffset = Math.round(stepPhase * 2);
     const rightFootOffset = Math.round(-stepPhase * 2);
-    ctx.fillStyle = char.id === 'char_niko' ? '#09070E' : '#F8FAFC';
+    ctx.fillStyle = char.id === 'char_niko' ? '#E2E8F0' : '#F8FAFC';
     ctx.fillRect(bx + 2 + leftFootOffset, -4, 3, 4);
     ctx.fillRect(bx + w - 5 + rightFootOffset, -4, 3, 4);
 

@@ -17,6 +17,7 @@ import {
   createPhysicsTestRoomDefinition,
   createRoomRuntimeState,
   respawnFromCheckpoint,
+  respawnFromDeathKeepingKeys,
   StepInputState,
   stepRoomSimulation,
 } from './physicsEngine';
@@ -54,7 +55,9 @@ test('100 levels across 10 worlds (10 per world) and 5 characters are properly d
     assert.equal(lvl.echoEnabled, false, `Level ${lvl.id} must have echoEnabled=false`);
     assert.equal(lvl.gravityZones.length, 0, `Level ${lvl.id} must have zero invert gravityZones`);
     assert.ok(lvl.door.w > 0 && lvl.door.h > 0, `Level ${lvl.id} must have an exit door`);
-    assert.ok(lvl.door.requiredSymbols >= 2, `Level ${lvl.id} must have at least 2 checkpoint switches for extended multi-stage gameplay`);
+    assert.equal(lvl.door.requiredSymbols, 2, `Level ${lvl.id} must require exactly 2 keys`);
+    assert.equal(Boolean(lvl.door.startsOpen), false, `Level ${lvl.id} must start locked at 0/2 keys`);
+    assert.equal(lvl.switches.filter((s) => s.countsForDoor).length, 2, `Level ${lvl.id} must contain exactly 2 collectible keys`);
   }
 });
 
@@ -158,12 +161,47 @@ test('all 100 levels simulate cleanly with normal upright physics and complete w
     assert.equal(state.player.gravityDir, 1);
     assert.equal(state.player.controlsReversed, false);
 
-    const expectsInitiallyOpen = Boolean(level.door.startsOpen || level.door.requiredSymbols <= 0);
-    assert.equal(
-      state.doorState,
-      expectsInitiallyOpen ? 'OPEN' : 'LOCKED',
-      `Level ${level.id} initial door state`
-    );
+    assert.equal(state.doorState, 'LOCKED', `Level ${level.id} must start LOCKED at 0/2 keys`);
+    assert.equal(state.activatedSymbols, 0);
+    assert.equal(state.requiredSymbols, 2);
+
+    // Entering the door with 0/2 keys must kill player & never complete
+    const lockTest0 = createRoomRuntimeState(level);
+    lockTest0.player.x = lockTest0.doorX + 4;
+    lockTest0.player.y = lockTest0.doorY + 4;
+    const lockRes0 = stepRoomSimulation(lockTest0, 0.016, IDLE_INPUT);
+    assert.equal(lockRes0.levelCompletedNow, false);
+    assert.equal(lockTest0.player.isDead, true, `Level ${level.id}: entering door with 0/2 keys must kill player`);
+
+    // Entering the door with 1/2 keys must kill player & never complete, and full restart resets to 0/2
+    const lockTest1 = createRoomRuntimeState(level);
+    lockTest1.switches[0].activated = true;
+    stepRoomSimulation(lockTest1, 0.016, IDLE_INPUT);
+    assert.equal(lockTest1.activatedSymbols, 1);
+    lockTest1.player.x = lockTest1.doorX + 4;
+    lockTest1.player.y = lockTest1.doorY + 4;
+    const lockRes1 = stepRoomSimulation(lockTest1, 0.016, IDLE_INPUT);
+    assert.equal(lockRes1.levelCompletedNow, false);
+    assert.equal(lockTest1.player.isDead, true, `Level ${level.id}: entering door with 1/2 keys must kill player`);
+    const resetAfterDeath = createRoomRuntimeState(level, lockTest1.attemptCount + 1);
+    assert.equal(resetAfterDeath.activatedSymbols, 0, `Level ${level.id}: restart resets keys to 0/2`);
+    assert.equal(resetAfterDeath.switches.every((s) => !s.activated), true);
+    assert.equal(resetAfterDeath.doorState, 'LOCKED');
+
+    // Fake doors must always kill & never complete even with 2/2 keys
+    for (const fd of state.fakeDoors) {
+      const fakeTest = createRoomRuntimeState(level);
+      for (const sw of fakeTest.switches) {
+        sw.hasRelocated = true;
+        sw.activated = true;
+      }
+      stepRoomSimulation(fakeTest, 0.016, IDLE_INPUT);
+      fakeTest.player.x = fd.def.x + 4;
+      fakeTest.player.y = fd.def.y + 4;
+      const fakeRes = stepRoomSimulation(fakeTest, 0.016, IDLE_INPUT);
+      assert.equal(fakeRes.levelCompletedNow, false);
+      assert.equal(fakeTest.player.isDead, true, `Level ${level.id}: fake door ${fd.def.id} must kill player even with 2/2 keys`);
+    }
 
     for (const sw of state.switches) {
       if (sw.def.countsForDoor) {
@@ -174,10 +212,11 @@ test('all 100 levels simulate cleanly with normal upright physics and complete w
       }
     }
     stepRoomSimulation(state, 0.016, IDLE_INPUT);
+    assert.equal(state.activatedSymbols, 2);
     const unlockedDoorState: string = state.doorState;
     assert.ok(
       unlockedDoorState === 'OPEN' || unlockedDoorState === 'UNLOCKING',
-      `Level ${level.id} door must unlock when symbols are active`
+      `Level ${level.id} door must unlock when 2/2 keys are active`
     );
 
     if (level.door.dodgesOnceTo) {
@@ -189,7 +228,7 @@ test('all 100 levels simulate cleanly with normal upright physics and complete w
     state.player.x = state.doorX + 4;
     state.player.y = state.doorY + 4;
     const res = stepRoomSimulation(state, 0.016, IDLE_INPUT);
-    assert.equal(res.levelCompletedNow, true, `Level ${level.id} must complete on entering open door`);
+    assert.equal(res.levelCompletedNow, true, `Level ${level.id} must complete on entering open door with 2/2 keys`);
     const finalDoorState: string = state.doorState;
     assert.equal(finalDoorState, 'COMPLETED');
   }
@@ -613,5 +652,238 @@ test('Level Devil cutting blades: RAIL_X chasing blade revs up & pursues player,
   cornerRoom.player.y = 182;
   stepRoomSimulation(cornerRoom, 1 / 60, IDLE_INPUT);
   assert.equal(cornerRoom.player.isDead, false, 'Circular cutting blade hitbox spares empty AABB diagonal corner');
+});
+
+test('Resetting a level restores keys (0/2), traps, moving/crumbling platforms, decoy/dodging doors, fragment, surface, and player state cleanly', () => {
+  // Mutate a rich multi-trap room (Level 2: split floor + dodging door + fake doors + moving/relocating switches)
+  for (const levelId of ['level_001', 'level_002', 'level_004', 'level_007']) {
+    const level = getLevelById(levelId);
+    const dirty = createRoomRuntimeState(level, 1);
+
+    // Mutate player, elapsedTime, surface, keys, doors, platforms, hazards, fragment
+    dirty.elapsedTime = 14.5;
+    dirty.player.x = 320;
+    dirty.player.y = 140;
+    dirty.player.vx = 180;
+    dirty.player.vy = -120;
+    dirty.player.facing = -1;
+    dirty.player.surfaceModifier = 'ICE_SLIPPERY';
+    dirty.fragmentCollected = true;
+    dirty.chaosShifted = true;
+    dirty.triggeredChaosIds.push('fake_chaos_event');
+    dirty.doorHasDodged = true;
+    dirty.doorX = 12;
+    dirty.doorY = 12;
+    dirty.doorState = 'OPEN';
+    for (const sw of dirty.switches) {
+      sw.hasRelocated = true;
+      sw.activated = true;
+      sw.currentX += 40;
+    }
+    dirty.activatedSymbols = 2;
+    for (const fd of dirty.fakeDoors) {
+      fd.triggered = true;
+    }
+    for (const plat of dirty.platforms) {
+      plat.localTriggered = true;
+      plat.crushTriggered = true;
+      plat.crumbleState = 'CRUMBLED';
+      plat.isDangerousNow = true;
+      plat.currentX += 25;
+      plat.currentY += 25;
+    }
+    for (const haz of dirty.hazards) {
+      haz.dashTriggered = true;
+      haz.state = 'ACTIVE';
+      haz.currentX += 30;
+    }
+
+    // Perform full level reset (as triggered by HUD Reset, Pause -> Reset Level, R key, or death auto-restart)
+    const reset = createRoomRuntimeState(level, dirty.attemptCount + 1);
+
+    assert.equal(reset.attemptCount, 2);
+    assert.equal(reset.elapsedTime, 0);
+    assert.equal(reset.player.x, level.spawn.x);
+    assert.equal(reset.player.y, level.spawn.y);
+    assert.equal(reset.player.vx, 0);
+    assert.equal(reset.player.vy, 0);
+    assert.equal(reset.player.facing, 1);
+    assert.equal(reset.player.surfaceModifier, 'NORMAL');
+    assert.equal(reset.player.isDead, false);
+    assert.equal(reset.activeCheckpoint, undefined);
+    assert.equal(reset.fragmentCollected, false);
+    assert.equal(reset.chaosShifted, false);
+    assert.deepEqual(reset.triggeredChaosIds, []);
+
+    assert.equal(reset.activatedSymbols, 0);
+    assert.equal(reset.requiredSymbols, 2);
+    assert.equal(reset.doorState, 'LOCKED');
+    assert.equal(reset.doorHasDodged, false);
+    assert.equal(reset.doorX, level.door.x);
+    assert.equal(reset.doorY, level.door.y);
+
+    for (let i = 0; i < reset.switches.length; i++) {
+      assert.equal(reset.switches[i].activated, false);
+      assert.equal(reset.switches[i].hasRelocated, false);
+      assert.equal(reset.switches[i].currentX, level.switches[i].x);
+      assert.equal(reset.switches[i].currentY, level.switches[i].y);
+    }
+    for (const fd of reset.fakeDoors) {
+      assert.equal(fd.triggered, false);
+    }
+    for (let i = 0; i < reset.platforms.length; i++) {
+      assert.equal(reset.platforms[i].localTriggered, false);
+      assert.equal(reset.platforms[i].crushTriggered, false);
+      assert.equal(reset.platforms[i].crumbleState, 'STABLE');
+      assert.equal(reset.platforms[i].isDangerousNow, false);
+      assert.equal(reset.platforms[i].currentX, level.platforms[i].x);
+      assert.equal(reset.platforms[i].currentY, level.platforms[i].y);
+    }
+    for (let i = 0; i < reset.hazards.length; i++) {
+      assert.equal(reset.hazards[i].dashTriggered, false);
+      assert.equal(reset.hazards[i].currentX, level.hazards[i].x);
+      assert.equal(reset.hazards[i].currentY, level.hazards[i].y);
+    }
+  }
+});
+
+test('Death NEVER resets collected keys (1/2 or 2/2) across any death source; only explicit restart resets keys', () => {
+  for (const levelId of ['level_001', 'level_004', 'level_015', 'level_060']) {
+    const level = getLevelById(levelId);
+    const room = createRoomRuntimeState(level, 1);
+
+    // 1. Collect first key (1/2), activate a trap, then die
+    room.switches[0].activated = true;
+    room.switches[0].hasRelocated = true;
+    if (room.platforms.length > 0) {
+      room.platforms[0].localTriggered = true;
+      room.platforms[0].crumbleState = 'CRUMBLED';
+    }
+    stepRoomSimulation(room, 0.016, IDLE_INPUT);
+    assert.equal(room.activatedSymbols, 1);
+    assert.equal(room.doorState, 'LOCKED');
+
+    // Simulate dying by touching locked door (or pit/hazard)
+    room.player.x = room.doorX + 4;
+    room.player.y = room.doorY + 4;
+    stepRoomSimulation(room, 0.016, IDLE_INPUT);
+    assert.equal(room.player.isDead, true);
+
+    const respawnAfterFirstKey = respawnFromDeathKeepingKeys(room, 2);
+    assert.equal(respawnAfterFirstKey.player.x, level.spawn.x, `${levelId}: respawn puts player at start X`);
+    assert.equal(respawnAfterFirstKey.player.y, level.spawn.y, `${levelId}: respawn puts player at start Y`);
+    assert.equal(respawnAfterFirstKey.player.isDead, false);
+    assert.equal(respawnAfterFirstKey.activatedSymbols, 1, `${levelId}: death preserves 1/2 key count`);
+    assert.equal(respawnAfterFirstKey.switches[0].activated, true, `${levelId}: first collected key stays collected`);
+    assert.equal(respawnAfterFirstKey.switches[1].activated, false);
+    assert.equal(respawnAfterFirstKey.doorState, 'LOCKED');
+    if (respawnAfterFirstKey.platforms.length > 0) {
+      assert.equal(respawnAfterFirstKey.platforms[0].localTriggered, false, `${levelId}: traps reset on respawn`);
+      assert.equal(respawnAfterFirstKey.platforms[0].crumbleState, 'STABLE', `${levelId}: platforms reset on respawn`);
+    }
+
+    // 2. Collect second key (2/2), then die before reaching real exit (e.g. pit/fake door)
+    respawnAfterFirstKey.switches[1].activated = true;
+    respawnAfterFirstKey.switches[1].hasRelocated = true;
+    stepRoomSimulation(respawnAfterFirstKey, 0.016, IDLE_INPUT);
+    assert.equal(respawnAfterFirstKey.activatedSymbols, 2);
+    respawnAfterFirstKey.player.isDead = true;
+
+    const respawnAfterBothKeys = respawnFromDeathKeepingKeys(respawnAfterFirstKey, 3);
+    assert.equal(respawnAfterBothKeys.activatedSymbols, 2, `${levelId}: death preserves 2/2 key count`);
+    assert.equal(respawnAfterBothKeys.switches.every((s) => s.activated), true);
+    assert.equal(respawnAfterBothKeys.doorState, 'OPEN', `${levelId}: exit door stays OPEN when 2/2 keys persist`);
+
+    // Entering the real exit immediately completes level after respawning with 2/2 keys
+    respawnAfterBothKeys.player.x = respawnAfterBothKeys.doorX + 4;
+    respawnAfterBothKeys.player.y = respawnAfterBothKeys.doorY + 4;
+    const clearRes = stepRoomSimulation(respawnAfterBothKeys, 0.016, IDLE_INPUT);
+    assert.equal(clearRes.levelCompletedNow, true, `${levelId}: door clears cleanly after death with 2/2 persisted keys`);
+
+    // 3. Explicit full restart clears keys back to 0/2
+    const manualReset = createRoomRuntimeState(level, 4);
+    assert.equal(manualReset.activatedSymbols, 0, `${levelId}: explicit reset clears keys to 0/2`);
+    assert.equal(manualReset.doorState, 'LOCKED');
+  }
+});
+
+test('Surprise cutting-blade walls & sudden trident wall traps stay hidden until triggered, retract cleanly, and appear in selected middle/late rooms only', () => {
+  // World 1 (levels 1..10) stays clean of WALL_BLADE_EMERGE and WALL_TRIDENT so early rooms remain readable
+  const world1Tridents = LEVELS.slice(0, 10).filter((l) =>
+    l.hazards.some((h) => h.type === 'WALL_TRIDENT' || h.type === 'WALL_BLADE_EMERGE')
+  );
+  assert.equal(world1Tridents.length, 0, 'World 1 introduces core twists without overcrowding wall-blade/trident traps');
+
+  const bladeLevels = LEVELS.filter((l) => l.hazards.some((h) => h.type === 'WALL_BLADE_EMERGE'));
+  const tridentLevels = LEVELS.filter((l) => l.hazards.some((h) => h.type === 'WALL_TRIDENT'));
+  assert.ok(bladeLevels.length >= 12 && bladeLevels.length <= 40, 'WALL_BLADE_EMERGE appears in selected levels only');
+  assert.ok(tridentLevels.length >= 8 && tridentLevels.length <= 35, 'WALL_TRIDENT appears in selected middle/late levels only');
+
+  // Test WALL_BLADE_EMERGE runtime lifecycle
+  const bladeLvl = bladeLevels[0];
+  const bladeRoom = createRoomRuntimeState(bladeLvl, 1);
+  const wallBlade = bladeRoom.hazards.find((h) => h.def.type === 'WALL_BLADE_EMERGE')!;
+  assert.equal(wallBlade.state, 'DORMANT');
+  assert.equal(wallBlade.isLethalNow, false, 'Dormant wall blade stays hidden and non-lethal before trigger');
+
+  // Trigger the wall blade on its corridor height
+  const targetX = wallBlade.def.dashTargetX ?? 320;
+  const chasesLeft = targetX < wallBlade.def.x;
+  const trigX = wallBlade.def.triggerX ?? 320;
+  bladeRoom.player.spawnGraceTimer = 0;
+  bladeRoom.player.x = chasesLeft ? trigX + 12 : Math.max(24, trigX - 12);
+  bladeRoom.player.y = wallBlade.def.y;
+  bladeRoom.player.vy = 0;
+  stepRoomSimulation(bladeRoom, 1 / 60, IDLE_INPUT);
+  assert.equal(wallBlade.state, 'ACTIVE', 'Crossing hidden trigger activates WALL_BLADE_EMERGE');
+  assert.equal(wallBlade.isLethalNow, true);
+
+  // Keep player safely at spawn and verify wall blade sweeps out, retracts smoothly to DORMANT, and avoids softlocks
+  let reachedCooldown = false;
+  let returnedDormant = false;
+  for (let f = 0; f < 600; f++) {
+    bladeRoom.player.x = bladeLvl.spawn.x;
+    bladeRoom.player.y = bladeLvl.spawn.y;
+    bladeRoom.player.vy = 0;
+    stepRoomSimulation(bladeRoom, 1 / 60, IDLE_INPUT);
+    if (wallBlade.state === 'COOLDOWN') reachedCooldown = true;
+    if (reachedCooldown && wallBlade.state === 'DORMANT') {
+      returnedDormant = true;
+      break;
+    }
+  }
+  assert.equal(returnedDormant, true, 'WALL_BLADE_EMERGE retracts smoothly back inside wall slot');
+
+  // Test WALL_TRIDENT runtime lifecycle
+  const tridentLvl = tridentLevels[0];
+  const tridentRoom = createRoomRuntimeState(tridentLvl, 1);
+  const trident = tridentRoom.hazards.find((h) => h.def.type === 'WALL_TRIDENT')!;
+  assert.equal(trident.state, 'DORMANT');
+  assert.equal(trident.isLethalNow, false, 'Hidden trident is non-lethal inside wall before trigger');
+
+  const tTargetX = trident.def.dashTargetX ?? trident.def.x;
+  const emergesLeft = tTargetX < trident.def.x;
+  const tTrigX = trident.def.triggerX ?? trident.def.x;
+  tridentRoom.player.spawnGraceTimer = 0;
+  tridentRoom.player.x = emergesLeft ? tTrigX + 8 : Math.max(24, tTrigX - 8);
+  tridentRoom.player.y = trident.def.y;
+  tridentRoom.player.vy = 0;
+  stepRoomSimulation(tridentRoom, 1 / 60, IDLE_INPUT);
+  assert.equal(trident.state, 'ACTIVE', 'Approaching hidden zone causes trident to burst from wall slot');
+  assert.equal(trident.isLethalNow, true);
+
+  // Keep player safely at spawn and verify hold + full retraction to DORMANT (never permanently blocks)
+  let tridentRetracted = false;
+  for (let f = 0; f < 240; f++) {
+    tridentRoom.player.x = tridentLvl.spawn.x;
+    tridentRoom.player.y = tridentLvl.spawn.y;
+    tridentRoom.player.vy = 0;
+    stepRoomSimulation(tridentRoom, 1 / 60, IDLE_INPUT);
+    if (f > 10 && trident.state === 'DORMANT') {
+      tridentRetracted = true;
+      break;
+    }
+  }
+  assert.equal(tridentRetracted, true, 'WALL_TRIDENT retracts cleanly back inside wall slot after brief hold');
 });
 

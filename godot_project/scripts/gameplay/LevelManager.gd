@@ -17,7 +17,7 @@ var is_room_paused: bool = false
 
 func _ready() -> void:
 	get_tree().auto_accept_quit = false
-	DisplayServer.screen_set_orientation(DisplayServer.SCREEN_LANDSCAPE)
+	DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
 
 func _notification(what: int) -> void:
 	match what:
@@ -32,12 +32,12 @@ func _notification(what: int) -> void:
 			set_paused(true)
 			ProgressManager._commit_to_save()
 		NOTIFICATION_APPLICATION_RESUMED:
-			DisplayServer.screen_set_orientation(DisplayServer.SCREEN_LANDSCAPE)
+			DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
 
 func load_level(level_id: String) -> void:
 	var meta: Dictionary = LevelDatabase.get_level_by_id(level_id)
 	current_level_id = str(meta.get("id", "level_001"))
-	current_world_id = str(meta.get("world_id", "world_01"))
+	current_world_id = str(meta.get("worldId", meta.get("world_id", "world_01")))
 	attempt_count = 1
 	is_room_paused = false
 	get_tree().paused = false

@@ -38,6 +38,8 @@ var _selected_world_index: int = 0
 var _confirming_reset: bool = false
 
 func _ready() -> void:
+	DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
+	get_window().mode = Window.MODE_FULLSCREEN
 	_apply_level_devil_theme()
 	_apply_android_safe_area()
 	get_tree().root.size_changed.connect(_apply_android_safe_area)
@@ -50,6 +52,8 @@ func _notification(what: int) -> void:
 		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
 			SaveManager.save_game()
 		NOTIFICATION_APPLICATION_RESUMED:
+			DisplayServer.screen_set_orientation(DisplayServer.SCREEN_SENSOR_LANDSCAPE)
+			get_window().mode = Window.MODE_FULLSCREEN
 			_apply_android_safe_area()
 			_refresh_labels()
 		NOTIFICATION_WM_GO_BACK_REQUEST:
@@ -58,7 +62,7 @@ func _notification(what: int) -> void:
 			else:
 				_on_exit_pressed()
 
-func _make_box(bg: Color, border: Color, border_w: int = 3, pad_x: int = 10, pad_y: int = 6) -> StyleBoxFlat:
+func _make_box(bg: Color, border: Color, border_w: int = 6, pad_x: int = 24, pad_y: int = 14) -> StyleBoxFlat:
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = bg
 	sb.border_color = border
@@ -68,7 +72,7 @@ func _make_box(bg: Color, border: Color, border_w: int = 3, pad_x: int = 10, pad
 	sb.content_margin_right = pad_x
 	sb.shadow_color = COL_ESPRESSO
 	sb.shadow_size = 0
-	sb.shadow_offset = Vector2(2, 2)
+	sb.shadow_offset = Vector2(6, 6)
 	return sb
 
 func _style_button(btn: Button, bg: Color, hover_bg: Color, fg: Color, border: Color = COL_ESPRESSO) -> void:
@@ -89,7 +93,7 @@ func _apply_level_devil_theme() -> void:
 	_style_button(settings_button, COL_ESPRESSO, COL_ESPRESSO_LIGHT, COL_CREAM)
 	_style_button(exit_button, COL_DANGER, COL_DANGER.lightened(0.1), COL_CREAM)
 	_style_button(close_modal_button, COL_DANGER, COL_DANGER.lightened(0.1), COL_CREAM)
-	modal_panel.add_theme_stylebox_override("panel", _make_box(COL_ESPRESSO, COL_GOLD, 3, 12, 10))
+	modal_panel.add_theme_stylebox_override("panel", _make_box(COL_ESPRESSO, COL_GOLD, 6, 36, 28))
 
 func _apply_android_safe_area() -> void:
 	var safe_rect: Rect2i = DisplayServer.get_display_safe_area()
@@ -99,10 +103,10 @@ func _apply_android_safe_area() -> void:
 	var vp_size: Vector2 = get_viewport_rect().size
 	var scale_x: float = vp_size.x / float(screen_size.x)
 	var scale_y: float = vp_size.y / float(screen_size.y)
-	var left_pad: int = maxi(16, int(round(safe_rect.position.x * scale_x)))
-	var top_pad: int = maxi(14, int(round(safe_rect.position.y * scale_y)))
-	var right_pad: int = maxi(16, int(round((screen_size.x - safe_rect.end.x) * scale_x)))
-	var bottom_pad: int = maxi(14, int(round((screen_size.y - safe_rect.end.y) * scale_y)))
+	var left_pad: int = maxi(48, int(round(safe_rect.position.x * scale_x)))
+	var top_pad: int = maxi(40, int(round(safe_rect.position.y * scale_y)))
+	var right_pad: int = maxi(48, int(round((screen_size.x - safe_rect.end.x) * scale_x)))
+	var bottom_pad: int = maxi(40, int(round((screen_size.y - safe_rect.end.y) * scale_y)))
 
 	for margin in [safe_margin, modal_margin]:
 		if margin != null:
@@ -193,15 +197,15 @@ func _build_roadmap_ui() -> void:
 
 	# Row of 10 World tabs (W1..W10)
 	var tabs_row := HBoxContainer.new()
-	tabs_row.add_theme_constant_override("separation", 4)
+	tabs_row.add_theme_constant_override("separation", 12)
 	tabs_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	modal_content.add_child(tabs_row)
 
 	for i in range(worlds.size()):
 		var w_btn := Button.new()
 		w_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		w_btn.custom_minimum_size = Vector2(0, 26)
-		w_btn.add_theme_font_size_override("font_size", 10)
+		w_btn.custom_minimum_size = Vector2(0, 72)
+		w_btn.add_theme_font_size_override("font_size", 28)
 		w_btn.text = "W%d" % (i + 1)
 		if i == _selected_world_index:
 			_style_button(w_btn, COL_GOLD, COL_GOLD_PRESSED, COL_ESPRESSO, COL_CREAM)
@@ -221,7 +225,7 @@ func _build_roadmap_ui() -> void:
 	var w_done: int = ProgressManager.get_world_completed_count(w_num)
 	var header_lbl := Label.new()
 	header_lbl.add_theme_color_override("font_color", COL_CREAM)
-	header_lbl.add_theme_font_size_override("font_size", 12)
+	header_lbl.add_theme_font_size_override("font_size", 34)
 	header_lbl.text = "WORLD %d: %s  (%d / 10 CLEARED)" % [
 		w_num,
 		String(world_dict.get("title", "")).to_upper(),
@@ -234,8 +238,8 @@ func _build_roadmap_ui() -> void:
 	grid.columns = 5
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
+	grid.add_theme_constant_override("h_separation", 20)
+	grid.add_theme_constant_override("v_separation", 20)
 	modal_content.add_child(grid)
 
 	var level_ids: Array = world_dict.get("levelIds", [])
@@ -249,7 +253,7 @@ func _build_roadmap_ui() -> void:
 		var d_btn := Button.new()
 		d_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		d_btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		d_btn.add_theme_font_size_override("font_size", 12)
+		d_btn.add_theme_font_size_override("font_size", 32)
 		if cleared:
 			d_btn.text = "%s\nCLEARED" % code
 			_style_button(d_btn, COL_CLEARED, COL_CLEARED.lightened(0.1), COL_CREAM, COL_GOLD)
@@ -271,7 +275,7 @@ func _build_characters_ui() -> void:
 	var row := HBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.add_theme_constant_override("separation", 8)
+	row.add_theme_constant_override("separation", 20)
 	modal_content.add_child(row)
 
 	for c_raw in LevelDatabase.characters:
@@ -285,23 +289,27 @@ func _build_characters_ui() -> void:
 		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		card.add_theme_stylebox_override(
 			"panel",
-			_make_box(COL_ESPRESSO_LIGHT, COL_GOLD if selected else COL_OCHRE, 2, 6, 6)
+			_make_box(COL_ESPRESSO_LIGHT, COL_GOLD if selected else COL_OCHRE, 5, 18, 18)
 		)
 
 		var vbox := VBoxContainer.new()
-		vbox.add_theme_constant_override("separation", 5)
+		vbox.add_theme_constant_override("separation", 16)
 		vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 		card.add_child(vbox)
 
-		var swatch := ColorRect.new()
-		swatch.custom_minimum_size = Vector2(28, 28)
-		swatch.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		swatch.color = Color.html(String(c.get("primaryColor", "#FACC15")))
-		vbox.add_child(swatch)
+		var portrait := Control.new()
+		portrait.custom_minimum_size = Vector2(88, 96)
+		portrait.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var captured_id_for_draw := cid
+		portrait.draw.connect(func():
+			_draw_character_portrait(portrait, captured_id_for_draw)
+		)
+		vbox.add_child(portrait)
+		portrait.queue_redraw()
 
 		var name_lbl := Label.new()
 		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		name_lbl.add_theme_font_size_override("font_size", 12)
+		name_lbl.add_theme_font_size_override("font_size", 32)
 		name_lbl.add_theme_color_override("font_color", COL_GOLD if selected else COL_CREAM)
 		name_lbl.text = String(c.get("name", "Runner")).to_upper()
 		vbox.add_child(name_lbl)
@@ -309,14 +317,14 @@ func _build_characters_ui() -> void:
 		var req_lbl := Label.new()
 		req_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		req_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		req_lbl.add_theme_font_size_override("font_size", 9)
+		req_lbl.add_theme_font_size_override("font_size", 22)
 		req_lbl.add_theme_color_override("font_color", COL_OCHRE)
 		req_lbl.text = String(c.get("unlockRequirementText", "Unlocked"))
 		vbox.add_child(req_lbl)
 
 		var sel_btn := Button.new()
-		sel_btn.custom_minimum_size = Vector2(0, 26)
-		sel_btn.add_theme_font_size_override("font_size", 10)
+		sel_btn.custom_minimum_size = Vector2(0, 72)
+		sel_btn.add_theme_font_size_override("font_size", 26)
 		if selected:
 			sel_btn.text = "ACTIVE"
 			_style_button(sel_btn, COL_GOLD, COL_GOLD, COL_ESPRESSO)
@@ -346,19 +354,19 @@ func _build_settings_ui() -> void:
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 10)
+	list.add_theme_constant_override("separation", 28)
 	list.alignment = BoxContainer.ALIGNMENT_CENTER
 	modal_content.add_child(list)
 
 	# Row 1: SFX & Vibration
 	var toggles_row := HBoxContainer.new()
-	toggles_row.add_theme_constant_override("separation", 10)
+	toggles_row.add_theme_constant_override("separation", 28)
 	toggles_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	list.add_child(toggles_row)
 
 	var sfx_btn := Button.new()
-	sfx_btn.custom_minimum_size = Vector2(180, 34)
-	sfx_btn.add_theme_font_size_override("font_size", 12)
+	sfx_btn.custom_minimum_size = Vector2(480, 92)
+	sfx_btn.add_theme_font_size_override("font_size", 32)
 	sfx_btn.text = "SFX: ON" if sfx_on else "SFX: OFF"
 	_style_button(sfx_btn, COL_OCHRE if sfx_on else COL_ESPRESSO_LIGHT, COL_GOLD, COL_ESPRESSO if sfx_on else COL_CREAM)
 	sfx_btn.pressed.connect(func():
@@ -373,8 +381,8 @@ func _build_settings_ui() -> void:
 	toggles_row.add_child(sfx_btn)
 
 	var vib_btn := Button.new()
-	vib_btn.custom_minimum_size = Vector2(180, 34)
-	vib_btn.add_theme_font_size_override("font_size", 12)
+	vib_btn.custom_minimum_size = Vector2(480, 92)
+	vib_btn.add_theme_font_size_override("font_size", 32)
 	vib_btn.text = "VIBRATION: ON" if vib_on else "VIBRATION: OFF"
 	_style_button(vib_btn, COL_OCHRE if vib_on else COL_ESPRESSO_LIGHT, COL_GOLD, COL_ESPRESSO if vib_on else COL_CREAM)
 	vib_btn.pressed.connect(func():
@@ -388,9 +396,9 @@ func _build_settings_ui() -> void:
 
 	# Row 2: Swap Touch Controls (Left/Right handed Android layout)
 	var swap_btn := Button.new()
-	swap_btn.custom_minimum_size = Vector2(370, 32)
+	swap_btn.custom_minimum_size = Vector2(988, 92)
 	swap_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	swap_btn.add_theme_font_size_override("font_size", 11)
+	swap_btn.add_theme_font_size_override("font_size", 30)
 	swap_btn.text = "TOUCH CONTROLS: SWAPPED (JUMP LEFT)" if swap_on else "TOUCH CONTROLS: STANDARD (JUMP RIGHT)"
 	_style_button(swap_btn, COL_ESPRESSO_LIGHT, COL_OCHRE, COL_CREAM)
 	swap_btn.pressed.connect(func():
@@ -404,9 +412,9 @@ func _build_settings_ui() -> void:
 
 	# Row 3: Reset All Levels (exclusively inside Settings, 2-step confirmation)
 	var reset_btn := Button.new()
-	reset_btn.custom_minimum_size = Vector2(370, 34)
+	reset_btn.custom_minimum_size = Vector2(988, 92)
 	reset_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	reset_btn.add_theme_font_size_override("font_size", 12)
+	reset_btn.add_theme_font_size_override("font_size", 30)
 	if _confirming_reset:
 		reset_btn.text = "TAP AGAIN TO CONFIRM: RESET ALL 100 LEVELS"
 		_style_button(reset_btn, COL_DANGER, COL_DANGER.lightened(0.1), COL_CREAM, COL_GOLD)
@@ -426,3 +434,11 @@ func _build_settings_ui() -> void:
 			_rebuild_modal_content()
 	)
 	list.add_child(reset_btn)
+
+func _draw_character_portrait(ctrl: Control, char_id: String) -> void:
+	ctrl.draw_rect(Rect2(0.0, 0.0, 88.0, 96.0), Color("#1A102B"))
+	ctrl.draw_rect(Rect2(0.0, 0.0, 88.0, 96.0), COL_OCHRE, false, 3.0)
+	var scale_f: float = 3.0
+	ctrl.draw_set_transform(Vector2(20.0, 20.0), 0.0, Vector2(scale_f, scale_f))
+	CharacterSpriteDrawer.draw_character(ctrl, char_id, 0.0, 0.0, 16.0, 22.0, 1, 0.0, false, true)
+	ctrl.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

@@ -22,6 +22,7 @@ func _build_procedural_sfx() -> void:
 	_streams["switch"] = _make_tone(520.0, 880.0, 0.11, 0.30, false)
 	_streams["door_unlock"] = _make_tone(440.0, 990.0, 0.22, 0.32, false)
 	_streams["level_complete"] = _make_tone(523.0, 1046.0, 0.30, 0.34, false)
+	_streams["trap_warning"] = _make_tone(360.0, 220.0, 0.08, 0.24, true)
 	_streams["trap_activate"] = _make_tone(240.0, 130.0, 0.14, 0.32, true)
 	_streams["blade_chase"] = _make_tone(180.0, 520.0, 0.26, 0.34, true)
 	_streams["player_death"] = _make_tone(280.0, 75.0, 0.24, 0.36, true)

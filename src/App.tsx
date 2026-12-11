@@ -20,7 +20,6 @@ import {
 } from './game/levelsData';
 import {
   createRoomRuntimeState,
-  respawnFromCheckpoint,
   StepInputState,
   stepRoomSimulation,
 } from './game/physicsEngine';
@@ -256,6 +255,7 @@ export default function App() {
       const level = getLevelById(levelId);
       const freshRoom = createRoomRuntimeState(level, nextAttempt);
       roomStateRef.current = freshRoom;
+      rendererRef.current.clearParticles();
       setCurrentLevelId(level.id);
       setHud(createHudSnapshot(freshRoom));
       clearAllHeldInputs();
@@ -420,10 +420,11 @@ export default function App() {
         return;
       }
 
-      // Restart room on KeyR while playing
+      // Reset level on KeyR while playing or paused
       if (
         code === 'KeyR' &&
-        shellStateRef.current === 'playing' &&
+        (shellStateRef.current === 'playing' ||
+          shellStateRef.current === 'paused') &&
         activeModal === 'NONE'
       ) {
         e.preventDefault();
@@ -629,10 +630,13 @@ export default function App() {
           setHud(createHudSnapshot(room));
         }
 
-        // Handle Trap Failure / Death Transition -> Instant Level Devil Auto-Respawn at Latest Phase Checkpoint!
+        // Handle Trap Failure / Death Transition -> Full Room Restart (resets keys to 0/2, traps, platforms & doors)
         if (result.levelFailedNow) {
           const nextAttempt = room.attemptCount + 1;
-          const freshRoom = respawnFromCheckpoint(room, nextAttempt);
+          const freshRoom = createRoomRuntimeState(room.level, nextAttempt);
+          freshRoom.player.spawnGraceTimer = 0.25;
+          edgeQueueRef.current.jumpPressed = false;
+          edgeQueueRef.current.jumpReleased = false;
           roomStateRef.current = freshRoom;
           setHud(createHudSnapshot(freshRoom));
         }
@@ -1124,24 +1128,31 @@ export default function App() {
                 </span>
               </div>
 
-              {hud.requiredSymbols > 0 && (
-                <div
-                  className={`flex items-center gap-1 border-2 border-[#180C06] px-2 py-0.5 font-mono text-[11px] sm:text-xs font-black tabular-nums shadow-[3px_3px_0_#180C06] ${
-                    hud.activatedSymbols >= hud.requiredSymbols
-                      ? 'bg-[#15803D] text-[#FFF7E6]'
-                      : 'bg-[#24140B]/92 text-[#FACC15]'
-                  }`}
+              <div
+                aria-label={`Keys collected ${hud.activatedSymbols} of ${hud.requiredSymbols}`}
+                className={`flex items-center gap-1.5 border-2 border-[#180C06] px-2 py-0.5 font-mono text-[11px] sm:text-xs font-black tabular-nums shadow-[3px_3px_0_#180C06] ${
+                  hud.activatedSymbols >= hud.requiredSymbols
+                    ? 'bg-[#15803D] text-[#FFF7E6]'
+                    : 'bg-[#24140B]/92 text-[#FACC15]'
+                }`}
+              >
+                <svg
+                  width="11"
+                  height="11"
+                  viewBox="0 0 11 11"
+                  shapeRendering="crispEdges"
+                  fill="currentColor"
+                  aria-hidden="true"
                 >
-                  <span>
-                    {hud.activatedSymbols}/{hud.requiredSymbols}
-                  </span>
-                  {hud.hasCheckpoint && (
-                    <span className="text-[#86EFAC]" title="Checkpoint Active">
-                      ⚑
-                    </span>
-                  )}
-                </div>
-              )}
+                  <rect x="1" y="1" width="5" height="5" />
+                  <rect x="2" y="2" width="3" height="3" fill="#180C06" />
+                  <rect x="6" y="3" width="4" height="2" />
+                  <rect x="8" y="5" width="2" height="2" />
+                </svg>
+                <span>
+                  {hud.activatedSymbols}/{hud.requiredSymbols}
+                </span>
+              </div>
             </div>
 
             {/* Top-Right Corner: Flat Level Devil Pause (||) + Game Exit Button */}
@@ -1332,7 +1343,8 @@ export default function App() {
               <button
                 type="button"
                 tabIndex={-1}
-                aria-label="Restart Level"
+                aria-label="Reset Level"
+                title="Reset Level (R)"
                 onClick={(e) => {
                   e.currentTarget.blur();
                   handleRestartRoom();
@@ -1391,7 +1403,7 @@ export default function App() {
                 onClick={handleRestartRoom}
                 className="w-full border-2 border-[#180C06] bg-[#24140B] py-2.5 font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#FFF7E6] shadow-[3px_3px_0_#180C06] hover:bg-[#3A2112] hover:text-[#FACC15] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
               >
-                RESTART ROOM
+                RESET LEVEL
               </button>
 
               <button

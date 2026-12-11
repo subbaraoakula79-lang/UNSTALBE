@@ -193,6 +193,8 @@ export interface HazardDef {
     | 'RETRACTING_SPIKES'
     | 'SAW_GEAR'
     | 'CHASING_SAW_BLADE'
+    | 'WALL_BLADE_EMERGE'
+    | 'WALL_TRIDENT'
     | 'LASER_PULSE'
     | 'CHASING_SPIKE_WALL';
   visibility?: 'ALWAYS' | 'NORMAL_ONLY' | 'DISTORTED_ONLY';

@@ -68,7 +68,7 @@ func _evaluate_character_unlocks() -> void:
 	if total_done >= 30 and not ("char_mira" in unlocked_character_ids):
 		unlocked_character_ids.append("char_mira")
 		character_unlocked.emit("char_mira")
-	if (world_fragments >= 15 or total_done >= 60) and not ("char_bolt" in unlocked_character_ids):
+	if (world_fragments >= 20 or total_done >= 50) and not ("char_bolt" in unlocked_character_ids):
 		unlocked_character_ids.append("char_bolt")
 		character_unlocked.emit("char_bolt")
 	if total_done >= 100 and not ("char_echo" in unlocked_character_ids):

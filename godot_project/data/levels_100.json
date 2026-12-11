@@ -330,10 +330,10 @@
       "abilityName": "Trap Sense",
       "abilityDesc": "Standard balanced Level Devil runner with crisp jump response.",
       "unlockRequirementText": "Default Character (Unlocked)",
-      "primaryColor": "#09090B",
-      "secondaryColor": "#18181B",
+      "primaryColor": "#181826",
+      "secondaryColor": "#38BDF8",
       "accentColor": "#FFFFFF",
-      "outlineColor": "#E2E8F0"
+      "outlineColor": "#38BDF8"
     },
     {
       "id": "char_pip",
@@ -359,7 +359,7 @@
       "primaryColor": "#DB2777",
       "secondaryColor": "#4C1D95",
       "accentColor": "#FDE68A",
-      "outlineColor": "#09090B"
+      "outlineColor": "#FBCFE8"
     },
     {
       "id": "char_bolt",
@@ -372,7 +372,7 @@
       "primaryColor": "#22C55E",
       "secondaryColor": "#EA580C",
       "accentColor": "#F59E0B",
-      "outlineColor": "#09090B"
+      "outlineColor": "#FEF08A"
     },
     {
       "id": "char_echo",
@@ -382,10 +382,10 @@
       "abilityName": "Crown of 100",
       "abilityDesc": "Radiant spectral runner unlocked after conquering Level 100.",
       "unlockRequirementText": "Complete Level 100 (All 10 Worlds)",
-      "primaryColor": "#F8FAFC",
-      "secondaryColor": "#BAE6FD",
-      "accentColor": "#38BDF8",
-      "outlineColor": "#09090B"
+      "primaryColor": "#E0F2FE",
+      "secondaryColor": "#38BDF8",
+      "accentColor": "#FACC15",
+      "outlineColor": "#7DD3FC"
     }
   ],
   "levels": [
@@ -1054,7 +1054,7 @@
           "w": 244,
           "h": 14,
           "fallOnTouch": true,
-          "crumbleDelay": 0.26
+          "crumbleDelay": 0.68
         },
         {
           "id": "step_1",
@@ -1596,7 +1596,7 @@
           "id": "center_plaza",
           "x": 254,
           "y": 280,
-          "w": 134,
+          "w": 124,
           "h": 80
         },
         {
@@ -1625,12 +1625,12 @@
         },
         {
           "id": "right_shy_07",
-          "x": 406,
+          "x": 416,
           "y": 246,
-          "w": 78,
+          "w": 70,
           "h": 15,
           "triggerX": 372,
-          "chaosTargetX": 424,
+          "chaosTargetX": 426,
           "chaosTargetY": 236
         },
         {
@@ -1694,12 +1694,12 @@
         {
           "id": "saw_07_right_gap",
           "x": 386,
-          "y": 222,
+          "y": 220,
           "w": 22,
           "h": 22,
           "type": "SAW_GEAR",
           "moveAxis": "y",
-          "moveRange": 26,
+          "moveRange": 24,
           "moveSpeed": 2.3
         }
       ],
@@ -1805,7 +1805,7 @@
           "w": 140,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.24
+          "crumbleDelay": 0.58
         },
         {
           "id": "upper_left_08",
@@ -2120,7 +2120,7 @@
           "w": 74,
           "h": 16,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.22
+          "crumbleDelay": 0.34
         },
         {
           "id": "floor_right",
@@ -2164,25 +2164,25 @@
       "hazards": [
         {
           "id": "ceil_10",
-          "x": 170,
+          "x": 244,
           "y": 24,
-          "w": 48,
+          "w": 46,
           "h": 14,
           "type": "FALLING_CEILING_SPIKE",
           "triggerDistance": 44,
-          "telegraphDuration": 0.11,
-          "fallSpeed": 380
+          "telegraphDuration": 0.14,
+          "fallSpeed": 375
         },
         {
           "id": "lunge_10",
-          "x": 544,
+          "x": 548,
           "y": 218,
           "w": 24,
           "h": 12,
           "type": "STATIC_SPIKES",
-          "triggerX": 455,
-          "dashTargetX": 484,
-          "dashSpeed": 295
+          "triggerX": 472,
+          "dashTargetX": 500,
+          "dashSpeed": 265
         },
         {
           "id": "blade_chase_10_sky",
@@ -2253,9 +2253,9 @@
         },
         {
           "id": "level_011_arch_r1",
-          "x": 552,
+          "x": 551,
           "y": 24,
-          "w": 72,
+          "w": 73,
           "h": 28
         },
         {
@@ -2269,7 +2269,7 @@
           "id": "level_011_arch_l1",
           "x": 16,
           "y": 24,
-          "w": 74,
+          "w": 75,
           "h": 18
         },
         {
@@ -2281,21 +2281,21 @@
         },
         {
           "id": "level_011_slam_down",
-          "x": 158,
+          "x": 149,
           "y": 24,
           "w": 66,
           "h": 36,
-          "crushProximityX": 134,
+          "crushProximityX": 125,
           "crushTargetY": 254,
           "crushSpeed": 336
         },
         {
           "id": "level_011_pillar_up",
-          "x": 334,
+          "x": 328,
           "y": 292,
           "w": 66,
           "h": 68,
-          "crushProximityX": 308,
+          "crushProximityX": 302,
           "crushTargetY": 170,
           "crushSpeed": 341
         },
@@ -2303,15 +2303,15 @@
           "id": "level_011_mat_1",
           "x": 446,
           "y": 222,
-          "w": 78,
+          "w": 89,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
         {
           "id": "level_011_mat_2",
-          "x": 312,
+          "x": 309,
           "y": 174,
-          "w": 86,
+          "w": 83,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
@@ -2319,7 +2319,7 @@
           "id": "level_011_mat_3",
           "x": 176,
           "y": 136,
-          "w": 92,
+          "w": 93,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
@@ -2343,7 +2343,7 @@
         },
         {
           "id": "level_011_sw_stair",
-          "x": 208,
+          "x": 204,
           "y": 126,
           "w": 26,
           "h": 10,
@@ -2362,6 +2362,17 @@
           "type": "POPUP_SPIKES",
           "triggerDistance": 46,
           "telegraphDuration": 0.18
+        },
+        {
+          "id": "level_011_pinch_wall_blade",
+          "x": 628,
+          "y": 262,
+          "w": 24,
+          "h": 24,
+          "type": "WALL_BLADE_EMERGE",
+          "triggerX": 305,
+          "dashTargetX": 70,
+          "dashSpeed": 176
         }
       ],
       "chaosEvents": [
@@ -2438,12 +2449,12 @@
           "id": "level_012_arch_step1",
           "x": 16,
           "y": 24,
-          "w": 68,
+          "w": 72,
           "h": 28
         },
         {
           "id": "level_012_arch_step2",
-          "x": 84,
+          "x": 88,
           "y": 24,
           "w": 64,
           "h": 14
@@ -2466,7 +2477,7 @@
           "id": "level_012_isl_2",
           "x": 142,
           "y": 244,
-          "w": 76,
+          "w": 68,
           "h": 15,
           "triggerX": 108,
           "chaosTargetX": 160,
@@ -2498,23 +2509,23 @@
           "id": "level_012_sky_l",
           "x": 36,
           "y": 122,
-          "w": 224,
+          "w": 222,
           "h": 15
         },
         {
           "id": "level_012_sky_m",
-          "x": 284,
+          "x": 308,
           "y": 122,
-          "w": 124,
+          "w": 52,
           "h": 15,
           "crumbleAfterTouch": true,
           "crumbleDelay": 0.3
         },
         {
           "id": "level_012_sky_r",
-          "x": 432,
+          "x": 390,
           "y": 118,
-          "w": 192,
+          "w": 234,
           "h": 16
         }
       ],
@@ -2530,7 +2541,7 @@
         },
         {
           "id": "level_012_sw_sky",
-          "x": 468,
+          "x": 476,
           "y": 108,
           "w": 26,
           "h": 10,
@@ -2550,14 +2561,14 @@
         },
         {
           "id": "level_012_saw_vert",
-          "x": 260,
-          "y": 102,
-          "w": 26,
-          "h": 26,
+          "x": 272,
+          "y": 100,
+          "w": 22,
+          "h": 22,
           "type": "SAW_GEAR",
           "moveAxis": "y",
-          "moveRange": 28,
-          "moveSpeed": 2.6
+          "moveRange": 24,
+          "moveSpeed": 2.31
         },
         {
           "id": "level_012_lunge_sky",
@@ -2566,8 +2577,8 @@
           "w": 24,
           "h": 12,
           "type": "STATIC_SPIKES",
-          "triggerX": 476,
-          "dashTargetX": 506,
+          "triggerX": 486,
+          "dashTargetX": 510,
           "dashSpeed": 285
         }
       ],
@@ -2624,14 +2635,14 @@
         },
         {
           "id": "level_013_arch_r",
-          "x": 524,
+          "x": 530,
           "y": 24,
-          "w": 100,
+          "w": 94,
           "h": 24
         },
         {
           "id": "level_013_arch_m",
-          "x": 180,
+          "x": 174,
           "y": 24,
           "w": 88,
           "h": 16
@@ -2640,14 +2651,14 @@
           "id": "level_013_ice_start",
           "x": 16,
           "y": 290,
-          "w": 116,
+          "w": 104,
           "h": 70
         },
         {
           "id": "level_013_ice_bot",
-          "x": 152,
+          "x": 138,
           "y": 282,
-          "w": 286,
+          "w": 300,
           "h": 16,
           "surfaceType": "ICE_SLIPPERY"
         },
@@ -2671,7 +2682,7 @@
           "id": "level_013_ice_top_l",
           "x": 16,
           "y": 146,
-          "w": 310,
+          "w": 303,
           "h": 15,
           "surfaceType": "ICE_SLIPPERY"
         },
@@ -2679,7 +2690,7 @@
           "id": "level_013_shuttle_top",
           "x": 368,
           "y": 132,
-          "w": 84,
+          "w": 78,
           "h": 14,
           "moveAxis": "x",
           "moveRange": 38,
@@ -2774,7 +2785,7 @@
         "y": 90,
         "w": 28,
         "h": 38,
-        "requiredSymbols": 3,
+        "requiredSymbols": 2,
         "startsOpen": false,
         "dodgesOnceTo": {
           "x": 572,
@@ -2835,7 +2846,7 @@
         },
         {
           "id": "level_014_arch_tooth1",
-          "x": 112,
+          "x": 109,
           "y": 24,
           "w": 58,
           "h": 18
@@ -2844,12 +2855,12 @@
           "id": "level_014_arch_tooth2",
           "x": 290,
           "y": 24,
-          "w": 60,
+          "w": 63,
           "h": 22
         },
         {
           "id": "level_014_arch_tooth3",
-          "x": 468,
+          "x": 471,
           "y": 24,
           "w": 58,
           "h": 18
@@ -2858,24 +2869,24 @@
           "id": "level_014_gm_bot_1",
           "x": 16,
           "y": 290,
-          "w": 142,
+          "w": 143,
           "h": 70
         },
         {
           "id": "level_014_gm_split",
-          "x": 158,
+          "x": 159,
           "y": 290,
           "w": 56,
           "h": 70,
-          "triggerX": 134,
-          "chaosTargetX": 158,
+          "triggerX": 135,
+          "chaosTargetX": 159,
           "chaosTargetY": 380
         },
         {
           "id": "level_014_gm_bot_2",
-          "x": 214,
+          "x": 215,
           "y": 290,
-          "w": 410,
+          "w": 409,
           "h": 70
         },
         {
@@ -2889,16 +2900,16 @@
           "id": "level_014_gm_top_bridge",
           "x": 234,
           "y": 128,
-          "w": 164,
+          "w": 156,
           "h": 15
         },
         {
           "id": "level_014_gm_crush",
-          "x": 282,
+          "x": 287,
           "y": 24,
           "w": 60,
           "h": 32,
-          "crushProximityX": 254,
+          "crushProximityX": 259,
           "crushTargetY": 96,
           "crushSpeed": 342
         },
@@ -2921,17 +2932,8 @@
           "countsForDoor": true
         },
         {
-          "id": "level_014_sw_gm_2",
-          "x": 136,
-          "y": 118,
-          "w": 26,
-          "h": 10,
-          "type": "LATCH",
-          "countsForDoor": true
-        },
-        {
           "id": "level_014_sw_gm_3",
-          "x": 356,
+          "x": 344,
           "y": 118,
           "w": 26,
           "h": 10,
@@ -3097,25 +3099,25 @@
         },
         {
           "id": "level_015_top_r",
-          "x": 400,
+          "x": 432,
           "y": 154,
-          "w": 140,
+          "w": 108,
           "h": 15
         },
         {
           "id": "level_015_top_mid",
-          "x": 276,
+          "x": 266,
           "y": 142,
-          "w": 104,
+          "w": 135,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.3
+          "crumbleDelay": 0.6
         },
         {
           "id": "level_015_top_l",
           "x": 16,
           "y": 130,
-          "w": 240,
+          "w": 223,
           "h": 16
         }
       ],
@@ -3155,7 +3157,7 @@
         },
         {
           "id": "level_015_top_ceil",
-          "x": 454,
+          "x": 450,
           "y": 24,
           "w": 46,
           "h": 14,
@@ -3240,14 +3242,14 @@
         },
         {
           "id": "level_016_arch_c1",
-          "x": 140,
+          "x": 143,
           "y": 24,
           "w": 72,
           "h": 20
         },
         {
           "id": "level_016_arch_c2",
-          "x": 428,
+          "x": 425,
           "y": 24,
           "w": 72,
           "h": 20
@@ -3271,23 +3273,23 @@
           "id": "level_016_sky_3",
           "x": 278,
           "y": 126,
-          "w": 102,
+          "w": 82,
           "h": 15
         },
         {
           "id": "level_016_sky_4",
-          "x": 406,
+          "x": 382,
           "y": 134,
-          "w": 78,
+          "w": 111,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.3
+          "crumbleDelay": 0.49
         },
         {
           "id": "level_016_sky_5",
-          "x": 506,
+          "x": 517,
           "y": 134,
-          "w": 118,
+          "w": 107,
           "h": 16
         },
         {
@@ -3377,7 +3379,7 @@
         "y": 66,
         "w": 28,
         "h": 38,
-        "requiredSymbols": 3,
+        "requiredSymbols": 2,
         "startsOpen": false
       },
       "fragment": {
@@ -3412,12 +3414,12 @@
           "id": "level_017_arch_l",
           "x": 16,
           "y": 24,
-          "w": 92,
+          "w": 98,
           "h": 24
         },
         {
           "id": "level_017_arch_m",
-          "x": 268,
+          "x": 274,
           "y": 24,
           "w": 104,
           "h": 16
@@ -3426,24 +3428,24 @@
           "id": "level_017_t1_l",
           "x": 16,
           "y": 308,
-          "w": 190,
+          "w": 177,
           "h": 52
         },
         {
           "id": "level_017_t1_split",
-          "x": 206,
+          "x": 193,
           "y": 308,
-          "w": 58,
+          "w": 56,
           "h": 52,
-          "triggerX": 180,
-          "chaosTargetX": 206,
+          "triggerX": 169,
+          "chaosTargetX": 193,
           "chaosTargetY": 380
         },
         {
           "id": "level_017_t1_r",
-          "x": 264,
+          "x": 249,
           "y": 308,
-          "w": 360,
+          "w": 375,
           "h": 52
         },
         {
@@ -3483,36 +3485,27 @@
           "id": "level_017_t3_l",
           "x": 108,
           "y": 104,
-          "w": 210,
+          "w": 186,
           "h": 14
         },
         {
           "id": "level_017_t3_bridge",
-          "x": 340,
+          "x": 319,
           "y": 104,
-          "w": 84,
+          "w": 119,
           "h": 14,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.3
+          "crumbleDelay": 0.53
         },
         {
           "id": "level_017_t3_r",
-          "x": 446,
+          "x": 463,
           "y": 104,
-          "w": 178,
+          "w": 161,
           "h": 14
         }
       ],
       "switches": [
-        {
-          "id": "level_017_sw_t1",
-          "x": 420,
-          "y": 298,
-          "w": 26,
-          "h": 10,
-          "type": "LATCH",
-          "countsForDoor": true
-        },
         {
           "id": "level_017_sw_t2",
           "x": 180,
@@ -3524,7 +3517,7 @@
         },
         {
           "id": "level_017_sw_t3",
-          "x": 256,
+          "x": 248,
           "y": 94,
           "w": 26,
           "h": 10,
@@ -3547,7 +3540,7 @@
         },
         {
           "id": "level_017_pop_t3",
-          "x": 498,
+          "x": 502,
           "y": 92,
           "w": 28,
           "h": 12,
@@ -3620,9 +3613,9 @@
         },
         {
           "id": "level_018_arch_r1",
-          "x": 552,
+          "x": 548,
           "y": 24,
-          "w": 72,
+          "w": 76,
           "h": 28
         },
         {
@@ -3636,14 +3629,14 @@
           "id": "level_018_arch_l1",
           "x": 16,
           "y": 24,
-          "w": 74,
+          "w": 70,
           "h": 18
         },
         {
           "id": "level_018_hub",
           "x": 254,
           "y": 280,
-          "w": 134,
+          "w": 124,
           "h": 80
         },
         {
@@ -3657,18 +3650,18 @@
         },
         {
           "id": "level_018_l_step",
-          "x": 148,
+          "x": 132,
           "y": 244,
-          "w": 84,
+          "w": 96,
           "h": 15,
           "fallOnTouch": true,
-          "crumbleDelay": 0.29
+          "crumbleDelay": 0.43
         },
         {
           "id": "level_018_l_wing",
           "x": 16,
           "y": 218,
-          "w": 112,
+          "w": 94,
           "h": 142
         },
         {
@@ -3683,12 +3676,12 @@
         },
         {
           "id": "level_018_r_step",
-          "x": 408,
+          "x": 416,
           "y": 244,
-          "w": 82,
+          "w": 74,
           "h": 15,
           "triggerX": 374,
-          "chaosTargetX": 424,
+          "chaosTargetX": 428,
           "chaosTargetY": 234
         },
         {
@@ -3730,9 +3723,9 @@
       "hazards": [
         {
           "id": "level_018_r_pop",
-          "x": 518,
+          "x": 512,
           "y": 206,
-          "w": 28,
+          "w": 22,
           "h": 12,
           "type": "POPUP_SPIKES",
           "triggerDistance": 44,
@@ -3740,13 +3733,13 @@
         },
         {
           "id": "level_018_saw_gap",
-          "x": 388,
-          "y": 222,
+          "x": 386,
+          "y": 220,
           "w": 22,
           "h": 22,
           "type": "SAW_GEAR",
           "moveAxis": "y",
-          "moveRange": 26,
+          "moveRange": 24,
           "moveSpeed": 2.24
         }
       ],
@@ -3825,12 +3818,12 @@
           "id": "level_019_arch_step1",
           "x": 16,
           "y": 24,
-          "w": 68,
+          "w": 67,
           "h": 28
         },
         {
           "id": "level_019_arch_step2",
-          "x": 84,
+          "x": 83,
           "y": 24,
           "w": 64,
           "h": 14
@@ -3846,24 +3839,24 @@
           "id": "level_019_bot_l",
           "x": 16,
           "y": 290,
-          "w": 146,
+          "w": 152,
           "h": 70
         },
         {
           "id": "level_019_bot_split",
-          "x": 162,
+          "x": 168,
           "y": 290,
           "w": 58,
           "h": 70,
-          "triggerX": 138,
-          "chaosTargetX": 162,
+          "triggerX": 144,
+          "chaosTargetX": 168,
           "chaosTargetY": 380
         },
         {
           "id": "level_019_bot_r",
-          "x": 220,
+          "x": 226,
           "y": 290,
-          "w": 404,
+          "w": 398,
           "h": 70
         },
         {
@@ -3877,16 +3870,16 @@
         },
         {
           "id": "level_019_cat_r",
-          "x": 384,
+          "x": 387,
           "y": 150,
-          "w": 186,
+          "w": 183,
           "h": 15
         },
         {
           "id": "level_019_cat_m",
-          "x": 228,
+          "x": 233,
           "y": 140,
-          "w": 132,
+          "w": 131,
           "h": 15,
           "becomesDangerousOnTouch": true
         },
@@ -3894,7 +3887,7 @@
           "id": "level_019_cat_l",
           "x": 16,
           "y": 130,
-          "w": 188,
+          "w": 192,
           "h": 16
         }
       ],
@@ -3910,7 +3903,7 @@
         },
         {
           "id": "level_019_sw_top",
-          "x": 278,
+          "x": 285,
           "y": 130,
           "w": 26,
           "h": 10,
@@ -4016,14 +4009,14 @@
         },
         {
           "id": "level_020_arch_r",
-          "x": 524,
+          "x": 522,
           "y": 24,
-          "w": 100,
+          "w": 102,
           "h": 24
         },
         {
           "id": "level_020_arch_m",
-          "x": 180,
+          "x": 182,
           "y": 24,
           "w": 88,
           "h": 16
@@ -4037,18 +4030,18 @@
         },
         {
           "id": "level_020_rev_b1",
-          "x": 316,
+          "x": 296,
           "y": 274,
-          "w": 92,
+          "w": 114,
           "h": 15,
           "fallOnTouch": true,
-          "crumbleDelay": 0.29
+          "crumbleDelay": 0.51
         },
         {
           "id": "level_020_rev_b2",
-          "x": 196,
+          "x": 194,
           "y": 262,
-          "w": 94,
+          "w": 80,
           "h": 15,
           "becomesDangerousOnTouch": true
         },
@@ -4056,7 +4049,7 @@
           "id": "level_020_rev_l",
           "x": 16,
           "y": 260,
-          "w": 156,
+          "w": 154,
           "h": 100
         },
         {
@@ -4072,23 +4065,23 @@
           "id": "level_020_balc_l",
           "x": 108,
           "y": 130,
-          "w": 210,
+          "w": 199,
           "h": 16
         },
         {
           "id": "level_020_balc_m",
-          "x": 342,
+          "x": 329,
           "y": 130,
-          "w": 88,
+          "w": 83,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.29
+          "crumbleDelay": 0.37
         },
         {
           "id": "level_020_balc_r",
-          "x": 452,
+          "x": 434,
           "y": 130,
-          "w": 172,
+          "w": 190,
           "h": 16
         }
       ],
@@ -4172,7 +4165,7 @@
         "y": 90,
         "w": 28,
         "h": 38,
-        "requiredSymbols": 3,
+        "requiredSymbols": 2,
         "startsOpen": false,
         "dodgesOnceTo": {
           "x": 572,
@@ -4233,14 +4226,14 @@
         },
         {
           "id": "level_021_arch_c1",
-          "x": 140,
+          "x": 145,
           "y": 24,
           "w": 72,
           "h": 20
         },
         {
           "id": "level_021_arch_c2",
-          "x": 428,
+          "x": 423,
           "y": 24,
           "w": 72,
           "h": 20
@@ -4249,24 +4242,24 @@
           "id": "level_021_gm_bot_1",
           "x": 16,
           "y": 290,
-          "w": 142,
+          "w": 147,
           "h": 70
         },
         {
           "id": "level_021_gm_split",
-          "x": 158,
+          "x": 163,
           "y": 290,
           "w": 56,
           "h": 70,
-          "triggerX": 134,
-          "chaosTargetX": 158,
+          "triggerX": 139,
+          "chaosTargetX": 163,
           "chaosTargetY": 380
         },
         {
           "id": "level_021_gm_bot_2",
-          "x": 214,
+          "x": 219,
           "y": 290,
-          "w": 410,
+          "w": 405,
           "h": 70
         },
         {
@@ -4280,7 +4273,7 @@
           "id": "level_021_gm_top_bridge",
           "x": 234,
           "y": 128,
-          "w": 164,
+          "w": 175,
           "h": 15
         },
         {
@@ -4312,17 +4305,8 @@
           "countsForDoor": true
         },
         {
-          "id": "level_021_sw_gm_2",
-          "x": 136,
-          "y": 118,
-          "w": 26,
-          "h": 10,
-          "type": "LATCH",
-          "countsForDoor": true
-        },
-        {
           "id": "level_021_sw_gm_3",
-          "x": 356,
+          "x": 344,
           "y": 118,
           "w": 26,
           "h": 10,
@@ -4415,12 +4399,12 @@
           "id": "level_022_arch_l",
           "x": 16,
           "y": 24,
-          "w": 92,
+          "w": 87,
           "h": 24
         },
         {
           "id": "level_022_arch_m",
-          "x": 268,
+          "x": 263,
           "y": 24,
           "w": 104,
           "h": 16
@@ -4477,25 +4461,25 @@
         },
         {
           "id": "level_022_top_r",
-          "x": 400,
+          "x": 428,
           "y": 154,
-          "w": 140,
+          "w": 112,
           "h": 15
         },
         {
           "id": "level_022_top_mid",
-          "x": 276,
+          "x": 273,
           "y": 142,
-          "w": 104,
+          "w": 130,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.29
+          "crumbleDelay": 0.58
         },
         {
           "id": "level_022_top_l",
           "x": 16,
           "y": 130,
-          "w": 240,
+          "w": 235,
           "h": 16
         }
       ],
@@ -4535,7 +4519,7 @@
         },
         {
           "id": "level_022_top_ceil",
-          "x": 454,
+          "x": 450,
           "y": 24,
           "w": 46,
           "h": 14,
@@ -4620,9 +4604,9 @@
         },
         {
           "id": "level_023_arch_r1",
-          "x": 552,
+          "x": 550,
           "y": 24,
-          "w": 72,
+          "w": 74,
           "h": 28
         },
         {
@@ -4636,7 +4620,7 @@
           "id": "level_023_arch_l1",
           "x": 16,
           "y": 24,
-          "w": 74,
+          "w": 72,
           "h": 18
         },
         {
@@ -4658,23 +4642,23 @@
           "id": "level_023_sky_3",
           "x": 278,
           "y": 126,
-          "w": 102,
+          "w": 82,
           "h": 15
         },
         {
           "id": "level_023_sky_4",
-          "x": 406,
+          "x": 387,
           "y": 134,
-          "w": 78,
+          "w": 111,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.29
+          "crumbleDelay": 0.49
         },
         {
           "id": "level_023_sky_5",
-          "x": 506,
+          "x": 526,
           "y": 134,
-          "w": 118,
+          "w": 98,
           "h": 16
         },
         {
@@ -4729,19 +4713,15 @@
           "dashSpeed": 292
         },
         {
-          "id": "level_023_low_chaser",
-          "x": 20,
+          "id": "level_023_wall_blade_opp",
+          "x": 628,
           "y": 262,
-          "w": 28,
-          "h": 28,
-          "type": "CHASING_SAW_BLADE",
-          "chaseMode": "RAIL_X",
-          "hiddenUntilTrigger": true,
-          "triggerX": 120,
-          "chaseMinX": 20,
-          "chaseMaxX": 498,
-          "chaseSpeed": 115,
-          "chaseAccel": 370
+          "w": 24,
+          "h": 24,
+          "type": "WALL_BLADE_EMERGE",
+          "triggerX": 280,
+          "dashTargetX": 90,
+          "dashSpeed": 180
         }
       ],
       "chaosEvents": []
@@ -4764,7 +4744,7 @@
         "y": 66,
         "w": 28,
         "h": 38,
-        "requiredSymbols": 3,
+        "requiredSymbols": 2,
         "startsOpen": false
       },
       "fragment": {
@@ -4799,12 +4779,12 @@
           "id": "level_024_arch_step1",
           "x": 16,
           "y": 24,
-          "w": 68,
+          "w": 69,
           "h": 28
         },
         {
           "id": "level_024_arch_step2",
-          "x": 84,
+          "x": 85,
           "y": 24,
           "w": 64,
           "h": 14
@@ -4820,24 +4800,24 @@
           "id": "level_024_t1_l",
           "x": 16,
           "y": 308,
-          "w": 190,
+          "w": 195,
           "h": 52
         },
         {
           "id": "level_024_t1_split",
-          "x": 206,
+          "x": 211,
           "y": 308,
-          "w": 58,
+          "w": 56,
           "h": 52,
-          "triggerX": 180,
-          "chaosTargetX": 206,
+          "triggerX": 187,
+          "chaosTargetX": 211,
           "chaosTargetY": 380
         },
         {
           "id": "level_024_t1_r",
-          "x": 264,
+          "x": 267,
           "y": 308,
-          "w": 360,
+          "w": 357,
           "h": 52
         },
         {
@@ -4877,36 +4857,27 @@
           "id": "level_024_t3_l",
           "x": 108,
           "y": 104,
-          "w": 210,
+          "w": 186,
           "h": 14
         },
         {
           "id": "level_024_t3_bridge",
-          "x": 340,
+          "x": 316,
           "y": 104,
-          "w": 84,
+          "w": 146,
           "h": 14,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.29
+          "crumbleDelay": 0.64
         },
         {
           "id": "level_024_t3_r",
-          "x": 446,
+          "x": 487,
           "y": 104,
-          "w": 178,
+          "w": 137,
           "h": 14
         }
       ],
       "switches": [
-        {
-          "id": "level_024_sw_t1",
-          "x": 420,
-          "y": 298,
-          "w": 26,
-          "h": 10,
-          "type": "LATCH",
-          "countsForDoor": true
-        },
         {
           "id": "level_024_sw_t2",
           "x": 180,
@@ -4918,7 +4889,7 @@
         },
         {
           "id": "level_024_sw_t3",
-          "x": 256,
+          "x": 248,
           "y": 94,
           "w": 26,
           "h": 10,
@@ -4941,7 +4912,7 @@
         },
         {
           "id": "level_024_pop_t3",
-          "x": 498,
+          "x": 502,
           "y": 92,
           "w": 28,
           "h": 12,
@@ -5014,14 +4985,14 @@
         },
         {
           "id": "level_025_arch_r",
-          "x": 524,
+          "x": 520,
           "y": 24,
-          "w": 100,
+          "w": 104,
           "h": 24
         },
         {
           "id": "level_025_arch_m",
-          "x": 180,
+          "x": 184,
           "y": 24,
           "w": 88,
           "h": 16
@@ -5030,7 +5001,7 @@
           "id": "level_025_hub",
           "x": 254,
           "y": 280,
-          "w": 134,
+          "w": 124,
           "h": 80
         },
         {
@@ -5044,9 +5015,9 @@
         },
         {
           "id": "level_025_l_step",
-          "x": 148,
+          "x": 182,
           "y": 244,
-          "w": 84,
+          "w": 49,
           "h": 15,
           "fallOnTouch": true,
           "crumbleDelay": 0.29
@@ -5055,7 +5026,7 @@
           "id": "level_025_l_wing",
           "x": 16,
           "y": 218,
-          "w": 112,
+          "w": 144,
           "h": 142
         },
         {
@@ -5070,12 +5041,12 @@
         },
         {
           "id": "level_025_r_step",
-          "x": 408,
+          "x": 416,
           "y": 244,
-          "w": 82,
+          "w": 73,
           "h": 15,
           "triggerX": 374,
-          "chaosTargetX": 424,
+          "chaosTargetX": 428,
           "chaosTargetY": 234
         },
         {
@@ -5117,9 +5088,9 @@
       "hazards": [
         {
           "id": "level_025_r_pop",
-          "x": 518,
+          "x": 512,
           "y": 206,
-          "w": 28,
+          "w": 22,
           "h": 12,
           "type": "POPUP_SPIKES",
           "triggerDistance": 44,
@@ -5199,7 +5170,7 @@
         },
         {
           "id": "level_026_arch_tooth1",
-          "x": 112,
+          "x": 106,
           "y": 24,
           "w": 58,
           "h": 18
@@ -5208,12 +5179,12 @@
           "id": "level_026_arch_tooth2",
           "x": 290,
           "y": 24,
-          "w": 60,
+          "w": 66,
           "h": 22
         },
         {
           "id": "level_026_arch_tooth3",
-          "x": 468,
+          "x": 474,
           "y": 24,
           "w": 58,
           "h": 18
@@ -5222,24 +5193,24 @@
           "id": "level_026_bot_l",
           "x": 16,
           "y": 290,
-          "w": 146,
+          "w": 156,
           "h": 70
         },
         {
           "id": "level_026_bot_split",
-          "x": 162,
+          "x": 172,
           "y": 290,
           "w": 58,
           "h": 70,
-          "triggerX": 138,
-          "chaosTargetX": 162,
+          "triggerX": 148,
+          "chaosTargetX": 172,
           "chaosTargetY": 380
         },
         {
           "id": "level_026_bot_r",
-          "x": 220,
+          "x": 230,
           "y": 290,
-          "w": 404,
+          "w": 394,
           "h": 70
         },
         {
@@ -5253,16 +5224,16 @@
         },
         {
           "id": "level_026_cat_r",
-          "x": 384,
+          "x": 368,
           "y": 150,
-          "w": 186,
+          "w": 202,
           "h": 15
         },
         {
           "id": "level_026_cat_m",
-          "x": 228,
+          "x": 247,
           "y": 140,
-          "w": 132,
+          "w": 93,
           "h": 15,
           "becomesDangerousOnTouch": true
         },
@@ -5270,7 +5241,7 @@
           "id": "level_026_cat_l",
           "x": 16,
           "y": 130,
-          "w": 188,
+          "w": 207,
           "h": 16
         }
       ],
@@ -5286,7 +5257,7 @@
         },
         {
           "id": "level_026_sw_top",
-          "x": 278,
+          "x": 284,
           "y": 130,
           "w": 26,
           "h": 10,
@@ -5327,6 +5298,17 @@
           "type": "POPUP_SPIKES",
           "triggerDistance": 44,
           "telegraphDuration": 0.17
+        },
+        {
+          "id": "level_026_cat_wall_blade",
+          "x": -26,
+          "y": 102,
+          "w": 24,
+          "h": 24,
+          "type": "WALL_BLADE_EMERGE",
+          "triggerX": 252,
+          "dashTargetX": 560,
+          "dashSpeed": 180
         }
       ],
       "chaosEvents": []
@@ -5388,7 +5370,7 @@
         },
         {
           "id": "level_027_arch_crown",
-          "x": 244,
+          "x": 241,
           "y": 24,
           "w": 152,
           "h": 20
@@ -5397,7 +5379,7 @@
           "id": "level_027_arch_wing_l",
           "x": 16,
           "y": 24,
-          "w": 56,
+          "w": 59,
           "h": 16
         },
         {
@@ -5416,18 +5398,18 @@
         },
         {
           "id": "level_027_rev_b1",
-          "x": 316,
+          "x": 307,
           "y": 274,
-          "w": 92,
+          "w": 103,
           "h": 15,
           "fallOnTouch": true,
-          "crumbleDelay": 0.29
+          "crumbleDelay": 0.46
         },
         {
           "id": "level_027_rev_b2",
-          "x": 196,
+          "x": 194,
           "y": 262,
-          "w": 94,
+          "w": 91,
           "h": 15,
           "becomesDangerousOnTouch": true
         },
@@ -5435,7 +5417,7 @@
           "id": "level_027_rev_l",
           "x": 16,
           "y": 260,
-          "w": 156,
+          "w": 154,
           "h": 100
         },
         {
@@ -5451,23 +5433,23 @@
           "id": "level_027_balc_l",
           "x": 108,
           "y": 130,
-          "w": 210,
+          "w": 163,
           "h": 16
         },
         {
           "id": "level_027_balc_m",
-          "x": 342,
+          "x": 293,
           "y": 130,
-          "w": 88,
+          "w": 144,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.29
+          "crumbleDelay": 0.64
         },
         {
           "id": "level_027_balc_r",
-          "x": 452,
+          "x": 459,
           "y": 130,
-          "w": 172,
+          "w": 165,
           "h": 16
         }
       ],
@@ -5601,37 +5583,37 @@
         },
         {
           "id": "level_028_slam_down",
-          "x": 158,
+          "x": 167,
           "y": 24,
           "w": 66,
           "h": 36,
-          "crushProximityX": 134,
+          "crushProximityX": 143,
           "crushTargetY": 254,
           "crushSpeed": 344
         },
         {
           "id": "level_028_pillar_up",
-          "x": 334,
+          "x": 329,
           "y": 292,
           "w": 66,
           "h": 68,
-          "crushProximityX": 308,
+          "crushProximityX": 303,
           "crushTargetY": 170,
           "crushSpeed": 349
         },
         {
           "id": "level_028_mat_1",
-          "x": 446,
+          "x": 441,
           "y": 222,
-          "w": 78,
+          "w": 88,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
         {
           "id": "level_028_mat_2",
-          "x": 312,
+          "x": 315,
           "y": 174,
-          "w": 86,
+          "w": 96,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
@@ -5639,7 +5621,7 @@
           "id": "level_028_mat_3",
           "x": 176,
           "y": 136,
-          "w": 92,
+          "w": 100,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
@@ -5663,7 +5645,7 @@
         },
         {
           "id": "level_028_sw_stair",
-          "x": 208,
+          "x": 204,
           "y": 126,
           "w": 26,
           "h": 10,
@@ -5773,12 +5755,12 @@
           "id": "level_029_arch_l",
           "x": 16,
           "y": 24,
-          "w": 92,
+          "w": 95,
           "h": 24
         },
         {
           "id": "level_029_arch_m",
-          "x": 268,
+          "x": 271,
           "y": 24,
           "w": 104,
           "h": 16
@@ -5794,7 +5776,7 @@
           "id": "level_029_isl_2",
           "x": 142,
           "y": 244,
-          "w": 76,
+          "w": 69,
           "h": 15,
           "triggerX": 108,
           "chaosTargetX": 160,
@@ -5826,23 +5808,23 @@
           "id": "level_029_sky_l",
           "x": 36,
           "y": 122,
-          "w": 224,
+          "w": 186,
           "h": 15
         },
         {
           "id": "level_029_sky_m",
-          "x": 284,
+          "x": 278,
           "y": 122,
-          "w": 124,
+          "w": 94,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.29
+          "crumbleDelay": 0.42
         },
         {
           "id": "level_029_sky_r",
-          "x": 432,
+          "x": 396,
           "y": 118,
-          "w": 192,
+          "w": 228,
           "h": 16
         }
       ],
@@ -5858,7 +5840,7 @@
         },
         {
           "id": "level_029_sw_sky",
-          "x": 468,
+          "x": 476,
           "y": 108,
           "w": 26,
           "h": 10,
@@ -5878,14 +5860,14 @@
         },
         {
           "id": "level_029_saw_vert",
-          "x": 260,
-          "y": 102,
-          "w": 26,
-          "h": 26,
+          "x": 239,
+          "y": 100,
+          "w": 22,
+          "h": 22,
           "type": "SAW_GEAR",
           "moveAxis": "y",
-          "moveRange": 28,
-          "moveSpeed": 2.6
+          "moveRange": 24,
+          "moveSpeed": 2.38
         },
         {
           "id": "level_029_lunge_sky",
@@ -5894,8 +5876,8 @@
           "w": 24,
           "h": 12,
           "type": "STATIC_SPIKES",
-          "triggerX": 476,
-          "dashTargetX": 506,
+          "triggerX": 486,
+          "dashTargetX": 510,
           "dashSpeed": 285
         }
       ],
@@ -5952,9 +5934,9 @@
         },
         {
           "id": "level_030_arch_r1",
-          "x": 552,
+          "x": 546,
           "y": 24,
-          "w": 72,
+          "w": 78,
           "h": 28
         },
         {
@@ -5968,21 +5950,21 @@
           "id": "level_030_arch_l1",
           "x": 16,
           "y": 24,
-          "w": 74,
+          "w": 80,
           "h": 18
         },
         {
           "id": "level_030_ice_start",
           "x": 16,
           "y": 290,
-          "w": 116,
+          "w": 122,
           "h": 70
         },
         {
           "id": "level_030_ice_bot",
-          "x": 152,
+          "x": 156,
           "y": 282,
-          "w": 286,
+          "w": 282,
           "h": 16,
           "surfaceType": "ICE_SLIPPERY"
         },
@@ -6006,7 +5988,7 @@
           "id": "level_030_ice_top_l",
           "x": 16,
           "y": 146,
-          "w": 310,
+          "w": 304,
           "h": 15,
           "surfaceType": "ICE_SLIPPERY"
         },
@@ -6014,7 +5996,7 @@
           "id": "level_030_shuttle_top",
           "x": 368,
           "y": 132,
-          "w": 84,
+          "w": 86,
           "h": 14,
           "moveAxis": "x",
           "moveRange": 38,
@@ -6082,7 +6064,7 @@
           "type": "CHASING_SAW_BLADE",
           "chaseMode": "RAIL_X",
           "hiddenUntilTrigger": true,
-          "triggerX": 144,
+          "triggerX": 148,
           "chaseMinX": 20,
           "chaseMaxX": 432,
           "chaseSpeed": 112,
@@ -6109,7 +6091,7 @@
         "y": 66,
         "w": 28,
         "h": 38,
-        "requiredSymbols": 3,
+        "requiredSymbols": 2,
         "startsOpen": false
       },
       "fragment": {
@@ -6142,7 +6124,7 @@
         },
         {
           "id": "level_031_arch_tooth1",
-          "x": 112,
+          "x": 108,
           "y": 24,
           "w": 58,
           "h": 18
@@ -6151,12 +6133,12 @@
           "id": "level_031_arch_tooth2",
           "x": 290,
           "y": 24,
-          "w": 60,
+          "w": 64,
           "h": 22
         },
         {
           "id": "level_031_arch_tooth3",
-          "x": 468,
+          "x": 472,
           "y": 24,
           "w": 58,
           "h": 18
@@ -6172,17 +6154,17 @@
           "id": "level_031_t1_split",
           "x": 206,
           "y": 308,
-          "w": 58,
+          "w": 56,
           "h": 52,
-          "triggerX": 180,
+          "triggerX": 182,
           "chaosTargetX": 206,
           "chaosTargetY": 380
         },
         {
           "id": "level_031_t1_r",
-          "x": 264,
+          "x": 262,
           "y": 308,
-          "w": 360,
+          "w": 362,
           "h": 52
         },
         {
@@ -6222,36 +6204,27 @@
           "id": "level_031_t3_l",
           "x": 108,
           "y": 104,
-          "w": 210,
+          "w": 225,
           "h": 14
         },
         {
           "id": "level_031_t3_bridge",
-          "x": 340,
+          "x": 360,
           "y": 104,
-          "w": 84,
+          "w": 44,
           "h": 14,
           "crumbleAfterTouch": true,
           "crumbleDelay": 0.29
         },
         {
           "id": "level_031_t3_r",
-          "x": 446,
+          "x": 429,
           "y": 104,
-          "w": 178,
+          "w": 195,
           "h": 14
         }
       ],
       "switches": [
-        {
-          "id": "level_031_sw_t1",
-          "x": 420,
-          "y": 298,
-          "w": 26,
-          "h": 10,
-          "type": "LATCH",
-          "countsForDoor": true
-        },
         {
           "id": "level_031_sw_t2",
           "x": 180,
@@ -6263,7 +6236,7 @@
         },
         {
           "id": "level_031_sw_t3",
-          "x": 256,
+          "x": 248,
           "y": 94,
           "w": 26,
           "h": 10,
@@ -6286,7 +6259,7 @@
         },
         {
           "id": "level_031_pop_t3",
-          "x": 498,
+          "x": 502,
           "y": 92,
           "w": 28,
           "h": 12,
@@ -6359,7 +6332,7 @@
         },
         {
           "id": "level_032_arch_crown",
-          "x": 244,
+          "x": 243,
           "y": 24,
           "w": 152,
           "h": 20
@@ -6368,7 +6341,7 @@
           "id": "level_032_arch_wing_l",
           "x": 16,
           "y": 24,
-          "w": 56,
+          "w": 57,
           "h": 16
         },
         {
@@ -6382,7 +6355,7 @@
           "id": "level_032_hub",
           "x": 254,
           "y": 280,
-          "w": 134,
+          "w": 124,
           "h": 80
         },
         {
@@ -6396,18 +6369,18 @@
         },
         {
           "id": "level_032_l_step",
-          "x": 148,
+          "x": 129,
           "y": 244,
-          "w": 84,
+          "w": 105,
           "h": 15,
           "fallOnTouch": true,
-          "crumbleDelay": 0.29
+          "crumbleDelay": 0.47
         },
         {
           "id": "level_032_l_wing",
           "x": 16,
           "y": 218,
-          "w": 112,
+          "w": 91,
           "h": 142
         },
         {
@@ -6422,12 +6395,12 @@
         },
         {
           "id": "level_032_r_step",
-          "x": 408,
+          "x": 416,
           "y": 244,
-          "w": 82,
+          "w": 72,
           "h": 15,
           "triggerX": 374,
-          "chaosTargetX": 424,
+          "chaosTargetX": 428,
           "chaosTargetY": 234
         },
         {
@@ -6469,9 +6442,9 @@
       "hazards": [
         {
           "id": "level_032_r_pop",
-          "x": 518,
+          "x": 512,
           "y": 206,
-          "w": 28,
+          "w": 22,
           "h": 12,
           "type": "POPUP_SPIKES",
           "triggerDistance": 44,
@@ -6479,13 +6452,13 @@
         },
         {
           "id": "level_032_saw_gap",
-          "x": 388,
-          "y": 222,
+          "x": 386,
+          "y": 220,
           "w": 22,
           "h": 22,
           "type": "SAW_GEAR",
           "moveAxis": "y",
-          "moveRange": 26,
+          "moveRange": 24,
           "moveSpeed": 2.3
         }
       ],
@@ -6562,14 +6535,14 @@
         },
         {
           "id": "level_033_arch_c1",
-          "x": 140,
+          "x": 142,
           "y": 24,
           "w": 72,
           "h": 20
         },
         {
           "id": "level_033_arch_c2",
-          "x": 428,
+          "x": 426,
           "y": 24,
           "w": 72,
           "h": 20
@@ -6578,24 +6551,24 @@
           "id": "level_033_bot_l",
           "x": 16,
           "y": 290,
-          "w": 146,
+          "w": 131,
           "h": 70
         },
         {
           "id": "level_033_bot_split",
-          "x": 162,
+          "x": 147,
           "y": 290,
           "w": 58,
           "h": 70,
-          "triggerX": 138,
-          "chaosTargetX": 162,
+          "triggerX": 123,
+          "chaosTargetX": 147,
           "chaosTargetY": 380
         },
         {
           "id": "level_033_bot_r",
-          "x": 220,
+          "x": 205,
           "y": 290,
-          "w": 404,
+          "w": 419,
           "h": 70
         },
         {
@@ -6609,16 +6582,16 @@
         },
         {
           "id": "level_033_cat_r",
-          "x": 384,
+          "x": 371,
           "y": 150,
-          "w": 186,
+          "w": 199,
           "h": 15
         },
         {
           "id": "level_033_cat_m",
-          "x": 228,
+          "x": 231,
           "y": 140,
-          "w": 132,
+          "w": 115,
           "h": 15,
           "becomesDangerousOnTouch": true
         },
@@ -6626,7 +6599,7 @@
           "id": "level_033_cat_l",
           "x": 16,
           "y": 130,
-          "w": 188,
+          "w": 192,
           "h": 16
         }
       ],
@@ -6642,7 +6615,7 @@
         },
         {
           "id": "level_033_sw_top",
-          "x": 278,
+          "x": 277,
           "y": 130,
           "w": 26,
           "h": 10,
@@ -6750,12 +6723,12 @@
           "id": "level_034_arch_l",
           "x": 16,
           "y": 24,
-          "w": 92,
+          "w": 97,
           "h": 24
         },
         {
           "id": "level_034_arch_m",
-          "x": 268,
+          "x": 273,
           "y": 24,
           "w": 104,
           "h": 16
@@ -6769,18 +6742,18 @@
         },
         {
           "id": "level_034_rev_b1",
-          "x": 316,
+          "x": 353,
           "y": 274,
-          "w": 92,
+          "w": 57,
           "h": 15,
           "fallOnTouch": true,
           "crumbleDelay": 0.28
         },
         {
           "id": "level_034_rev_b2",
-          "x": 196,
+          "x": 239,
           "y": 262,
-          "w": 94,
+          "w": 92,
           "h": 15,
           "becomesDangerousOnTouch": true
         },
@@ -6788,7 +6761,7 @@
           "id": "level_034_rev_l",
           "x": 16,
           "y": 260,
-          "w": 156,
+          "w": 199,
           "h": 100
         },
         {
@@ -6804,17 +6777,17 @@
           "id": "level_034_balc_l",
           "x": 108,
           "y": 130,
-          "w": 210,
+          "w": 160,
           "h": 16
         },
         {
           "id": "level_034_balc_m",
-          "x": 342,
+          "x": 290,
           "y": 130,
-          "w": 88,
+          "w": 140,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.28
+          "crumbleDelay": 0.62
         },
         {
           "id": "level_034_balc_r",
@@ -6937,9 +6910,9 @@
         },
         {
           "id": "level_035_arch_r1",
-          "x": 552,
+          "x": 547,
           "y": 24,
-          "w": 72,
+          "w": 77,
           "h": 28
         },
         {
@@ -6953,7 +6926,7 @@
           "id": "level_035_arch_l1",
           "x": 16,
           "y": 24,
-          "w": 74,
+          "w": 69,
           "h": 18
         },
         {
@@ -6965,37 +6938,37 @@
         },
         {
           "id": "level_035_slam_down",
-          "x": 158,
+          "x": 171,
           "y": 24,
           "w": 66,
           "h": 36,
-          "crushProximityX": 134,
+          "crushProximityX": 147,
           "crushTargetY": 254,
           "crushSpeed": 348
         },
         {
           "id": "level_035_pillar_up",
-          "x": 334,
+          "x": 324,
           "y": 292,
           "w": 66,
           "h": 68,
-          "crushProximityX": 308,
+          "crushProximityX": 298,
           "crushTargetY": 170,
           "crushSpeed": 353
         },
         {
           "id": "level_035_mat_1",
-          "x": 446,
+          "x": 442,
           "y": 222,
-          "w": 78,
+          "w": 77,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
         {
           "id": "level_035_mat_2",
-          "x": 312,
+          "x": 313,
           "y": 174,
-          "w": 86,
+          "w": 83,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
@@ -7003,7 +6976,7 @@
           "id": "level_035_mat_3",
           "x": 176,
           "y": 136,
-          "w": 92,
+          "w": 99,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
@@ -7027,7 +7000,7 @@
         },
         {
           "id": "level_035_sw_stair",
-          "x": 208,
+          "x": 204,
           "y": 126,
           "w": 26,
           "h": 10,
@@ -7046,6 +7019,17 @@
           "type": "POPUP_SPIKES",
           "triggerDistance": 46,
           "telegraphDuration": 0.17
+        },
+        {
+          "id": "level_035_pinch_wall_blade",
+          "x": 628,
+          "y": 262,
+          "w": 24,
+          "h": 24,
+          "type": "WALL_BLADE_EMERGE",
+          "triggerX": 305,
+          "dashTargetX": 70,
+          "dashSpeed": 185
         }
       ],
       "chaosEvents": [
@@ -7122,12 +7106,12 @@
           "id": "level_036_arch_step1",
           "x": 16,
           "y": 24,
-          "w": 68,
+          "w": 66,
           "h": 28
         },
         {
           "id": "level_036_arch_step2",
-          "x": 84,
+          "x": 82,
           "y": 24,
           "w": 64,
           "h": 14
@@ -7150,7 +7134,7 @@
           "id": "level_036_isl_2",
           "x": 142,
           "y": 244,
-          "w": 76,
+          "w": 75,
           "h": 15,
           "triggerX": 108,
           "chaosTargetX": 160,
@@ -7182,23 +7166,23 @@
           "id": "level_036_sky_l",
           "x": 36,
           "y": 122,
-          "w": 224,
+          "w": 185,
           "h": 15
         },
         {
           "id": "level_036_sky_m",
-          "x": 284,
+          "x": 273,
           "y": 122,
-          "w": 124,
+          "w": 141,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.28
+          "crumbleDelay": 0.63
         },
         {
           "id": "level_036_sky_r",
-          "x": 432,
+          "x": 442,
           "y": 118,
-          "w": 192,
+          "w": 182,
           "h": 16
         }
       ],
@@ -7214,7 +7198,7 @@
         },
         {
           "id": "level_036_sw_sky",
-          "x": 468,
+          "x": 476,
           "y": 108,
           "w": 26,
           "h": 10,
@@ -7234,14 +7218,14 @@
         },
         {
           "id": "level_036_saw_vert",
-          "x": 260,
-          "y": 102,
-          "w": 26,
-          "h": 26,
+          "x": 236,
+          "y": 100,
+          "w": 22,
+          "h": 22,
           "type": "SAW_GEAR",
           "moveAxis": "y",
-          "moveRange": 28,
-          "moveSpeed": 2.6
+          "moveRange": 24,
+          "moveSpeed": 2.42
         },
         {
           "id": "level_036_lunge_sky",
@@ -7250,8 +7234,8 @@
           "w": 24,
           "h": 12,
           "type": "STATIC_SPIKES",
-          "triggerX": 476,
-          "dashTargetX": 506,
+          "triggerX": 486,
+          "dashTargetX": 510,
           "dashSpeed": 285
         }
       ],
@@ -7308,14 +7292,14 @@
         },
         {
           "id": "level_037_arch_r",
-          "x": 524,
+          "x": 523,
           "y": 24,
-          "w": 100,
+          "w": 101,
           "h": 24
         },
         {
           "id": "level_037_arch_m",
-          "x": 180,
+          "x": 181,
           "y": 24,
           "w": 88,
           "h": 16
@@ -7324,14 +7308,14 @@
           "id": "level_037_ice_start",
           "x": 16,
           "y": 290,
-          "w": 116,
+          "w": 126,
           "h": 70
         },
         {
           "id": "level_037_ice_bot",
-          "x": 152,
+          "x": 160,
           "y": 282,
-          "w": 286,
+          "w": 278,
           "h": 16,
           "surfaceType": "ICE_SLIPPERY"
         },
@@ -7355,7 +7339,7 @@
           "id": "level_037_ice_top_l",
           "x": 16,
           "y": 146,
-          "w": 310,
+          "w": 299,
           "h": 15,
           "surfaceType": "ICE_SLIPPERY"
         },
@@ -7363,7 +7347,7 @@
           "id": "level_037_shuttle_top",
           "x": 368,
           "y": 132,
-          "w": 84,
+          "w": 80,
           "h": 14,
           "moveAxis": "x",
           "moveRange": 38,
@@ -7391,7 +7375,7 @@
         },
         {
           "id": "level_037_sw_top_l",
-          "x": 64,
+          "x": 96,
           "y": 136,
           "w": 26,
           "h": 10,
@@ -7431,11 +7415,22 @@
           "type": "CHASING_SAW_BLADE",
           "chaseMode": "RAIL_X",
           "hiddenUntilTrigger": true,
-          "triggerX": 144,
+          "triggerX": 152,
           "chaseMinX": 20,
           "chaseMaxX": 432,
           "chaseSpeed": 114,
           "chaseAccel": 340
+        },
+        {
+          "id": "level_037_ice_trident",
+          "x": -54,
+          "y": 122,
+          "w": 54,
+          "h": 16,
+          "type": "WALL_TRIDENT",
+          "triggerX": 162,
+          "dashTargetX": 16,
+          "dashSpeed": 293
         }
       ],
       "chaosEvents": []
@@ -7458,7 +7453,7 @@
         "y": 90,
         "w": 28,
         "h": 38,
-        "requiredSymbols": 3,
+        "requiredSymbols": 2,
         "startsOpen": false,
         "dodgesOnceTo": {
           "x": 572,
@@ -7519,7 +7514,7 @@
         },
         {
           "id": "level_038_arch_tooth1",
-          "x": 112,
+          "x": 116,
           "y": 24,
           "w": 58,
           "h": 18
@@ -7528,12 +7523,12 @@
           "id": "level_038_arch_tooth2",
           "x": 290,
           "y": 24,
-          "w": 60,
+          "w": 64,
           "h": 22
         },
         {
           "id": "level_038_arch_tooth3",
-          "x": 468,
+          "x": 464,
           "y": 24,
           "w": 58,
           "h": 18
@@ -7542,24 +7537,24 @@
           "id": "level_038_gm_bot_1",
           "x": 16,
           "y": 290,
-          "w": 142,
+          "w": 136,
           "h": 70
         },
         {
           "id": "level_038_gm_split",
-          "x": 158,
+          "x": 152,
           "y": 290,
           "w": 56,
           "h": 70,
-          "triggerX": 134,
-          "chaosTargetX": 158,
+          "triggerX": 128,
+          "chaosTargetX": 152,
           "chaosTargetY": 380
         },
         {
           "id": "level_038_gm_bot_2",
-          "x": 214,
+          "x": 208,
           "y": 290,
-          "w": 410,
+          "w": 416,
           "h": 70
         },
         {
@@ -7573,16 +7568,16 @@
           "id": "level_038_gm_top_bridge",
           "x": 234,
           "y": 128,
-          "w": 164,
+          "w": 174,
           "h": 15
         },
         {
           "id": "level_038_gm_crush",
-          "x": 282,
+          "x": 283,
           "y": 24,
           "w": 60,
           "h": 32,
-          "crushProximityX": 254,
+          "crushProximityX": 255,
           "crushTargetY": 96,
           "crushSpeed": 354
         },
@@ -7605,17 +7600,8 @@
           "countsForDoor": true
         },
         {
-          "id": "level_038_sw_gm_2",
-          "x": 136,
-          "y": 118,
-          "w": 26,
-          "h": 10,
-          "type": "LATCH",
-          "countsForDoor": true
-        },
-        {
           "id": "level_038_sw_gm_3",
-          "x": 356,
+          "x": 344,
           "y": 118,
           "w": 26,
           "h": 10,
@@ -7710,7 +7696,7 @@
         },
         {
           "id": "level_039_arch_crown",
-          "x": 244,
+          "x": 238,
           "y": 24,
           "w": 152,
           "h": 20
@@ -7719,7 +7705,7 @@
           "id": "level_039_arch_wing_l",
           "x": 16,
           "y": 24,
-          "w": 56,
+          "w": 62,
           "h": 16
         },
         {
@@ -7781,25 +7767,25 @@
         },
         {
           "id": "level_039_top_r",
-          "x": 400,
+          "x": 440,
           "y": 154,
-          "w": 140,
+          "w": 100,
           "h": 15
         },
         {
           "id": "level_039_top_mid",
-          "x": 276,
+          "x": 280,
           "y": 142,
-          "w": 104,
+          "w": 131,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.28
+          "crumbleDelay": 0.58
         },
         {
           "id": "level_039_top_l",
           "x": 16,
           "y": 130,
-          "w": 240,
+          "w": 237,
           "h": 16
         }
       ],
@@ -7839,7 +7825,7 @@
         },
         {
           "id": "level_039_top_ceil",
-          "x": 454,
+          "x": 456,
           "y": 24,
           "w": 46,
           "h": 14,
@@ -7924,14 +7910,14 @@
         },
         {
           "id": "level_040_arch_c1",
-          "x": 140,
+          "x": 137,
           "y": 24,
           "w": 72,
           "h": 20
         },
         {
           "id": "level_040_arch_c2",
-          "x": 428,
+          "x": 431,
           "y": 24,
           "w": 72,
           "h": 20
@@ -7955,23 +7941,23 @@
           "id": "level_040_sky_3",
           "x": 278,
           "y": 126,
-          "w": 102,
+          "w": 82,
           "h": 15
         },
         {
           "id": "level_040_sky_4",
-          "x": 406,
+          "x": 382,
           "y": 134,
-          "w": 78,
+          "w": 102,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.28
+          "crumbleDelay": 0.45
         },
         {
           "id": "level_040_sky_5",
-          "x": 506,
+          "x": 510,
           "y": 134,
-          "w": 118,
+          "w": 114,
           "h": 16
         },
         {
@@ -8128,18 +8114,18 @@
         },
         {
           "id": "level_041_rev_b1",
-          "x": 316,
+          "x": 343,
           "y": 274,
-          "w": 92,
+          "w": 67,
           "h": 15,
           "fallOnTouch": true,
-          "crumbleDelay": 0.28
+          "crumbleDelay": 0.3
         },
         {
           "id": "level_041_rev_b2",
-          "x": 196,
+          "x": 229,
           "y": 262,
-          "w": 94,
+          "w": 92,
           "h": 15,
           "becomesDangerousOnTouch": true
         },
@@ -8147,7 +8133,7 @@
           "id": "level_041_rev_l",
           "x": 16,
           "y": 260,
-          "w": 156,
+          "w": 189,
           "h": 100
         },
         {
@@ -8163,23 +8149,23 @@
           "id": "level_041_balc_l",
           "x": 108,
           "y": 130,
-          "w": 210,
+          "w": 184,
           "h": 16
         },
         {
           "id": "level_041_balc_m",
-          "x": 342,
+          "x": 314,
           "y": 130,
-          "w": 88,
+          "w": 100,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.28
+          "crumbleDelay": 0.44
         },
         {
           "id": "level_041_balc_r",
-          "x": 452,
+          "x": 436,
           "y": 130,
-          "w": 172,
+          "w": 188,
           "h": 16
         }
       ],
@@ -8292,14 +8278,14 @@
         },
         {
           "id": "level_042_arch_r",
-          "x": 524,
+          "x": 521,
           "y": 24,
-          "w": 100,
+          "w": 103,
           "h": 24
         },
         {
           "id": "level_042_arch_m",
-          "x": 180,
+          "x": 183,
           "y": 24,
           "w": 88,
           "h": 16
@@ -8313,29 +8299,29 @@
         },
         {
           "id": "level_042_slam_down",
-          "x": 158,
+          "x": 146,
           "y": 24,
           "w": 66,
           "h": 36,
-          "crushProximityX": 134,
+          "crushProximityX": 122,
           "crushTargetY": 254,
           "crushSpeed": 351
         },
         {
           "id": "level_042_pillar_up",
-          "x": 334,
+          "x": 342,
           "y": 292,
           "w": 66,
           "h": 68,
-          "crushProximityX": 308,
+          "crushProximityX": 316,
           "crushTargetY": 170,
           "crushSpeed": 356
         },
         {
           "id": "level_042_mat_1",
-          "x": 446,
+          "x": 448,
           "y": 222,
-          "w": 78,
+          "w": 86,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
@@ -8343,7 +8329,7 @@
           "id": "level_042_mat_2",
           "x": 312,
           "y": 174,
-          "w": 86,
+          "w": 94,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
@@ -8351,7 +8337,7 @@
           "id": "level_042_mat_3",
           "x": 176,
           "y": 136,
-          "w": 92,
+          "w": 98,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
@@ -8366,7 +8352,7 @@
       "switches": [
         {
           "id": "level_042_sw_right",
-          "x": 548,
+          "x": 528,
           "y": 280,
           "w": 26,
           "h": 10,
@@ -8375,7 +8361,7 @@
         },
         {
           "id": "level_042_sw_stair",
-          "x": 208,
+          "x": 204,
           "y": 126,
           "w": 26,
           "h": 10,
@@ -8409,6 +8395,17 @@
           "chaseMaxX": 468,
           "chaseSpeed": 119,
           "chaseAccel": 360
+        },
+        {
+          "id": "level_042_pinch_trident",
+          "x": 626,
+          "y": 266,
+          "w": 52,
+          "h": 16,
+          "type": "WALL_TRIDENT",
+          "triggerX": 492,
+          "dashTargetX": 574,
+          "dashSpeed": 296
         }
       ],
       "chaosEvents": [
@@ -8483,7 +8480,7 @@
         },
         {
           "id": "level_043_arch_tooth1",
-          "x": 112,
+          "x": 118,
           "y": 24,
           "w": 58,
           "h": 18
@@ -8492,12 +8489,12 @@
           "id": "level_043_arch_tooth2",
           "x": 290,
           "y": 24,
-          "w": 60,
+          "w": 66,
           "h": 22
         },
         {
           "id": "level_043_arch_tooth3",
-          "x": 468,
+          "x": 462,
           "y": 24,
           "w": 58,
           "h": 18
@@ -8545,23 +8542,23 @@
           "id": "level_043_sky_l",
           "x": 36,
           "y": 122,
-          "w": 224,
+          "w": 190,
           "h": 15
         },
         {
           "id": "level_043_sky_m",
-          "x": 284,
+          "x": 274,
           "y": 122,
-          "w": 124,
+          "w": 129,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.28
+          "crumbleDelay": 0.57
         },
         {
           "id": "level_043_sky_r",
-          "x": 432,
+          "x": 435,
           "y": 118,
-          "w": 192,
+          "w": 189,
           "h": 16
         }
       ],
@@ -8577,7 +8574,7 @@
         },
         {
           "id": "level_043_sw_sky",
-          "x": 468,
+          "x": 476,
           "y": 108,
           "w": 26,
           "h": 10,
@@ -8597,14 +8594,14 @@
         },
         {
           "id": "level_043_saw_vert",
-          "x": 260,
-          "y": 102,
-          "w": 26,
-          "h": 26,
+          "x": 239,
+          "y": 100,
+          "w": 22,
+          "h": 22,
           "type": "SAW_GEAR",
           "moveAxis": "y",
-          "moveRange": 28,
-          "moveSpeed": 2.6
+          "moveRange": 24,
+          "moveSpeed": 2.45
         },
         {
           "id": "level_043_lunge_sky",
@@ -8613,8 +8610,8 @@
           "w": 24,
           "h": 12,
           "type": "STATIC_SPIKES",
-          "triggerX": 476,
-          "dashTargetX": 506,
+          "triggerX": 486,
+          "dashTargetX": 510,
           "dashSpeed": 285
         }
       ],
@@ -8671,7 +8668,7 @@
         },
         {
           "id": "level_044_arch_crown",
-          "x": 244,
+          "x": 240,
           "y": 24,
           "w": 152,
           "h": 20
@@ -8680,7 +8677,7 @@
           "id": "level_044_arch_wing_l",
           "x": 16,
           "y": 24,
-          "w": 56,
+          "w": 60,
           "h": 16
         },
         {
@@ -8694,14 +8691,14 @@
           "id": "level_044_ice_start",
           "x": 16,
           "y": 290,
-          "w": 116,
+          "w": 130,
           "h": 70
         },
         {
           "id": "level_044_ice_bot",
-          "x": 152,
+          "x": 164,
           "y": 282,
-          "w": 286,
+          "w": 274,
           "h": 16,
           "surfaceType": "ICE_SLIPPERY"
         },
@@ -8725,7 +8722,7 @@
           "id": "level_044_ice_top_l",
           "x": 16,
           "y": 146,
-          "w": 310,
+          "w": 294,
           "h": 15,
           "surfaceType": "ICE_SLIPPERY"
         },
@@ -8801,7 +8798,7 @@
           "type": "CHASING_SAW_BLADE",
           "chaseMode": "RAIL_X",
           "hiddenUntilTrigger": true,
-          "triggerX": 144,
+          "triggerX": 156,
           "chaseMinX": 20,
           "chaseMaxX": 432,
           "chaseSpeed": 116,
@@ -8828,7 +8825,7 @@
         "y": 90,
         "w": 28,
         "h": 38,
-        "requiredSymbols": 3,
+        "requiredSymbols": 2,
         "startsOpen": false,
         "dodgesOnceTo": {
           "x": 572,
@@ -8889,14 +8886,14 @@
         },
         {
           "id": "level_045_arch_c1",
-          "x": 140,
+          "x": 139,
           "y": 24,
           "w": 72,
           "h": 20
         },
         {
           "id": "level_045_arch_c2",
-          "x": 428,
+          "x": 429,
           "y": 24,
           "w": 72,
           "h": 20
@@ -8905,24 +8902,24 @@
           "id": "level_045_gm_bot_1",
           "x": 16,
           "y": 290,
-          "w": 142,
+          "w": 140,
           "h": 70
         },
         {
           "id": "level_045_gm_split",
-          "x": 158,
+          "x": 156,
           "y": 290,
           "w": 56,
           "h": 70,
-          "triggerX": 134,
-          "chaosTargetX": 158,
+          "triggerX": 132,
+          "chaosTargetX": 156,
           "chaosTargetY": 380
         },
         {
           "id": "level_045_gm_bot_2",
-          "x": 214,
+          "x": 212,
           "y": 290,
-          "w": 410,
+          "w": 412,
           "h": 70
         },
         {
@@ -8936,16 +8933,16 @@
           "id": "level_045_gm_top_bridge",
           "x": 234,
           "y": 128,
-          "w": 164,
+          "w": 163,
           "h": 15
         },
         {
           "id": "level_045_gm_crush",
-          "x": 282,
+          "x": 278,
           "y": 24,
           "w": 60,
           "h": 32,
-          "crushProximityX": 254,
+          "crushProximityX": 250,
           "crushTargetY": 96,
           "crushSpeed": 358
         },
@@ -8968,17 +8965,8 @@
           "countsForDoor": true
         },
         {
-          "id": "level_045_sw_gm_2",
-          "x": 136,
-          "y": 118,
-          "w": 26,
-          "h": 10,
-          "type": "LATCH",
-          "countsForDoor": true
-        },
-        {
           "id": "level_045_sw_gm_3",
-          "x": 356,
+          "x": 344,
           "y": 118,
           "w": 26,
           "h": 10,
@@ -9071,12 +9059,12 @@
           "id": "level_046_arch_l",
           "x": 16,
           "y": 24,
-          "w": 92,
+          "w": 94,
           "h": 24
         },
         {
           "id": "level_046_arch_m",
-          "x": 268,
+          "x": 270,
           "y": 24,
           "w": 104,
           "h": 16
@@ -9133,25 +9121,25 @@
         },
         {
           "id": "level_046_top_r",
-          "x": 400,
+          "x": 414,
           "y": 154,
-          "w": 140,
+          "w": 126,
           "h": 15
         },
         {
           "id": "level_046_top_mid",
-          "x": 276,
+          "x": 258,
           "y": 142,
-          "w": 104,
+          "w": 133,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.28
+          "crumbleDelay": 0.59
         },
         {
           "id": "level_046_top_l",
           "x": 16,
           "y": 130,
-          "w": 240,
+          "w": 220,
           "h": 16
         }
       ],
@@ -9191,7 +9179,7 @@
         },
         {
           "id": "level_046_top_ceil",
-          "x": 454,
+          "x": 450,
           "y": 24,
           "w": 46,
           "h": 14,
@@ -9276,9 +9264,9 @@
         },
         {
           "id": "level_047_arch_r1",
-          "x": 552,
+          "x": 547,
           "y": 24,
-          "w": 72,
+          "w": 77,
           "h": 28
         },
         {
@@ -9292,7 +9280,7 @@
           "id": "level_047_arch_l1",
           "x": 16,
           "y": 24,
-          "w": 74,
+          "w": 79,
           "h": 18
         },
         {
@@ -9314,23 +9302,23 @@
           "id": "level_047_sky_3",
           "x": 278,
           "y": 126,
-          "w": 102,
+          "w": 82,
           "h": 15
         },
         {
           "id": "level_047_sky_4",
-          "x": 406,
+          "x": 387,
           "y": 134,
-          "w": 78,
+          "w": 105,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.28
+          "crumbleDelay": 0.47
         },
         {
           "id": "level_047_sky_5",
-          "x": 506,
+          "x": 514,
           "y": 134,
-          "w": 118,
+          "w": 110,
           "h": 16
         },
         {
@@ -9385,19 +9373,15 @@
           "dashSpeed": 304
         },
         {
-          "id": "level_047_low_chaser",
-          "x": 20,
+          "id": "level_047_wall_blade_opp",
+          "x": 628,
           "y": 262,
-          "w": 28,
-          "h": 28,
-          "type": "CHASING_SAW_BLADE",
-          "chaseMode": "RAIL_X",
-          "hiddenUntilTrigger": true,
-          "triggerX": 120,
-          "chaseMinX": 20,
-          "chaseMaxX": 498,
-          "chaseSpeed": 121,
-          "chaseAccel": 370
+          "w": 24,
+          "h": 24,
+          "type": "WALL_BLADE_EMERGE",
+          "triggerX": 280,
+          "dashTargetX": 90,
+          "dashSpeed": 188
         }
       ],
       "chaosEvents": []
@@ -9420,7 +9404,7 @@
         "y": 66,
         "w": 28,
         "h": 38,
-        "requiredSymbols": 3,
+        "requiredSymbols": 2,
         "startsOpen": false
       },
       "fragment": {
@@ -9455,12 +9439,12 @@
           "id": "level_048_arch_step1",
           "x": 16,
           "y": 24,
-          "w": 68,
+          "w": 63,
           "h": 28
         },
         {
           "id": "level_048_arch_step2",
-          "x": 84,
+          "x": 79,
           "y": 24,
           "w": 64,
           "h": 14
@@ -9476,24 +9460,24 @@
           "id": "level_048_t1_l",
           "x": 16,
           "y": 308,
-          "w": 190,
+          "w": 191,
           "h": 52
         },
         {
           "id": "level_048_t1_split",
-          "x": 206,
+          "x": 207,
           "y": 308,
-          "w": 58,
+          "w": 56,
           "h": 52,
-          "triggerX": 180,
-          "chaosTargetX": 206,
+          "triggerX": 183,
+          "chaosTargetX": 207,
           "chaosTargetY": 380
         },
         {
           "id": "level_048_t1_r",
-          "x": 264,
+          "x": 263,
           "y": 308,
-          "w": 360,
+          "w": 361,
           "h": 52
         },
         {
@@ -9533,36 +9517,27 @@
           "id": "level_048_t3_l",
           "x": 108,
           "y": 104,
-          "w": 210,
+          "w": 224,
           "h": 14
         },
         {
           "id": "level_048_t3_bridge",
-          "x": 340,
+          "x": 354,
           "y": 104,
-          "w": 84,
+          "w": 58,
           "h": 14,
           "crumbleAfterTouch": true,
           "crumbleDelay": 0.27
         },
         {
           "id": "level_048_t3_r",
-          "x": 446,
+          "x": 439,
           "y": 104,
-          "w": 178,
+          "w": 185,
           "h": 14
         }
       ],
       "switches": [
-        {
-          "id": "level_048_sw_t1",
-          "x": 420,
-          "y": 298,
-          "w": 26,
-          "h": 10,
-          "type": "LATCH",
-          "countsForDoor": true
-        },
         {
           "id": "level_048_sw_t2",
           "x": 180,
@@ -9574,7 +9549,7 @@
         },
         {
           "id": "level_048_sw_t3",
-          "x": 256,
+          "x": 248,
           "y": 94,
           "w": 26,
           "h": 10,
@@ -9597,7 +9572,7 @@
         },
         {
           "id": "level_048_pop_t3",
-          "x": 498,
+          "x": 502,
           "y": 92,
           "w": 28,
           "h": 12,
@@ -9670,14 +9645,14 @@
         },
         {
           "id": "level_049_arch_r",
-          "x": 524,
+          "x": 526,
           "y": 24,
-          "w": 100,
+          "w": 98,
           "h": 24
         },
         {
           "id": "level_049_arch_m",
-          "x": 180,
+          "x": 178,
           "y": 24,
           "w": 88,
           "h": 16
@@ -9686,7 +9661,7 @@
           "id": "level_049_hub",
           "x": 254,
           "y": 280,
-          "w": 134,
+          "w": 124,
           "h": 80
         },
         {
@@ -9700,18 +9675,18 @@
         },
         {
           "id": "level_049_l_step",
-          "x": 148,
+          "x": 138,
           "y": 244,
-          "w": 84,
+          "w": 93,
           "h": 15,
           "fallOnTouch": true,
-          "crumbleDelay": 0.27
+          "crumbleDelay": 0.41
         },
         {
           "id": "level_049_l_wing",
           "x": 16,
           "y": 218,
-          "w": 112,
+          "w": 100,
           "h": 142
         },
         {
@@ -9726,12 +9701,12 @@
         },
         {
           "id": "level_049_r_step",
-          "x": 408,
+          "x": 416,
           "y": 244,
-          "w": 82,
+          "w": 73,
           "h": 15,
           "triggerX": 374,
-          "chaosTargetX": 424,
+          "chaosTargetX": 428,
           "chaosTargetY": 234
         },
         {
@@ -9773,9 +9748,9 @@
       "hazards": [
         {
           "id": "level_049_r_pop",
-          "x": 518,
+          "x": 512,
           "y": 206,
-          "w": 28,
+          "w": 22,
           "h": 12,
           "type": "POPUP_SPIKES",
           "triggerDistance": 44,
@@ -9855,7 +9830,7 @@
         },
         {
           "id": "level_050_arch_tooth1",
-          "x": 112,
+          "x": 113,
           "y": 24,
           "w": 58,
           "h": 18
@@ -9864,12 +9839,12 @@
           "id": "level_050_arch_tooth2",
           "x": 290,
           "y": 24,
-          "w": 60,
+          "w": 61,
           "h": 22
         },
         {
           "id": "level_050_arch_tooth3",
-          "x": 468,
+          "x": 467,
           "y": 24,
           "w": 58,
           "h": 18
@@ -9878,24 +9853,24 @@
           "id": "level_050_bot_l",
           "x": 16,
           "y": 290,
-          "w": 146,
+          "w": 149,
           "h": 70
         },
         {
           "id": "level_050_bot_split",
-          "x": 162,
+          "x": 165,
           "y": 290,
           "w": 58,
           "h": 70,
-          "triggerX": 138,
-          "chaosTargetX": 162,
+          "triggerX": 141,
+          "chaosTargetX": 165,
           "chaosTargetY": 380
         },
         {
           "id": "level_050_bot_r",
-          "x": 220,
+          "x": 223,
           "y": 290,
-          "w": 404,
+          "w": 401,
           "h": 70
         },
         {
@@ -9909,16 +9884,16 @@
         },
         {
           "id": "level_050_cat_r",
-          "x": 384,
+          "x": 381,
           "y": 150,
-          "w": 186,
+          "w": 189,
           "h": 15
         },
         {
           "id": "level_050_cat_m",
-          "x": 228,
+          "x": 226,
           "y": 140,
-          "w": 132,
+          "w": 127,
           "h": 15,
           "becomesDangerousOnTouch": true
         },
@@ -9926,7 +9901,7 @@
           "id": "level_050_cat_l",
           "x": 16,
           "y": 130,
-          "w": 188,
+          "w": 186,
           "h": 16
         }
       ],
@@ -9942,7 +9917,7 @@
         },
         {
           "id": "level_050_sw_top",
-          "x": 278,
+          "x": 276,
           "y": 130,
           "w": 26,
           "h": 10,
@@ -9983,6 +9958,17 @@
           "type": "POPUP_SPIKES",
           "triggerDistance": 44,
           "telegraphDuration": 0.16
+        },
+        {
+          "id": "level_050_cat_wall_blade",
+          "x": -26,
+          "y": 102,
+          "w": 24,
+          "h": 24,
+          "type": "WALL_BLADE_EMERGE",
+          "triggerX": 252,
+          "dashTargetX": 560,
+          "dashSpeed": 187
         }
       ],
       "chaosEvents": []
@@ -10040,12 +10026,12 @@
           "id": "level_051_arch_l",
           "x": 16,
           "y": 24,
-          "w": 92,
+          "w": 96,
           "h": 24
         },
         {
           "id": "level_051_arch_m",
-          "x": 268,
+          "x": 272,
           "y": 24,
           "w": 104,
           "h": 16
@@ -10054,14 +10040,14 @@
           "id": "level_051_ice_start",
           "x": 16,
           "y": 290,
-          "w": 116,
+          "w": 105,
           "h": 70
         },
         {
           "id": "level_051_ice_bot",
-          "x": 152,
+          "x": 139,
           "y": 282,
-          "w": 286,
+          "w": 299,
           "h": 16,
           "surfaceType": "ICE_SLIPPERY"
         },
@@ -10085,7 +10071,7 @@
           "id": "level_051_ice_top_l",
           "x": 16,
           "y": 146,
-          "w": 310,
+          "w": 289,
           "h": 15,
           "surfaceType": "ICE_SLIPPERY"
         },
@@ -10093,7 +10079,7 @@
           "id": "level_051_shuttle_top",
           "x": 368,
           "y": 132,
-          "w": 84,
+          "w": 79,
           "h": 14,
           "moveAxis": "x",
           "moveRange": 38,
@@ -10121,7 +10107,7 @@
         },
         {
           "id": "level_051_sw_top_l",
-          "x": 64,
+          "x": 96,
           "y": 136,
           "w": 26,
           "h": 10,
@@ -10166,6 +10152,17 @@
           "chaseMaxX": 432,
           "chaseSpeed": 117,
           "chaseAccel": 340
+        },
+        {
+          "id": "level_051_ice_trident",
+          "x": -54,
+          "y": 122,
+          "w": 54,
+          "h": 16,
+          "type": "WALL_TRIDENT",
+          "triggerX": 162,
+          "dashTargetX": 16,
+          "dashSpeed": 298
         }
       ],
       "chaosEvents": []
@@ -10188,7 +10185,7 @@
         "y": 90,
         "w": 28,
         "h": 38,
-        "requiredSymbols": 3,
+        "requiredSymbols": 2,
         "startsOpen": false,
         "dodgesOnceTo": {
           "x": 572,
@@ -10249,9 +10246,9 @@
         },
         {
           "id": "level_052_arch_r1",
-          "x": 552,
+          "x": 546,
           "y": 24,
-          "w": 72,
+          "w": 78,
           "h": 28
         },
         {
@@ -10265,31 +10262,31 @@
           "id": "level_052_arch_l1",
           "x": 16,
           "y": 24,
-          "w": 74,
+          "w": 68,
           "h": 18
         },
         {
           "id": "level_052_gm_bot_1",
           "x": 16,
           "y": 290,
-          "w": 142,
+          "w": 144,
           "h": 70
         },
         {
           "id": "level_052_gm_split",
-          "x": 158,
+          "x": 160,
           "y": 290,
           "w": 56,
           "h": 70,
-          "triggerX": 134,
-          "chaosTargetX": 158,
+          "triggerX": 136,
+          "chaosTargetX": 160,
           "chaosTargetY": 380
         },
         {
           "id": "level_052_gm_bot_2",
-          "x": 214,
+          "x": 216,
           "y": 290,
-          "w": 410,
+          "w": 408,
           "h": 70
         },
         {
@@ -10303,16 +10300,16 @@
           "id": "level_052_gm_top_bridge",
           "x": 234,
           "y": 128,
-          "w": 164,
+          "w": 152,
           "h": 15
         },
         {
           "id": "level_052_gm_crush",
-          "x": 282,
+          "x": 273,
           "y": 24,
           "w": 60,
           "h": 32,
-          "crushProximityX": 254,
+          "crushProximityX": 245,
           "crushTargetY": 96,
           "crushSpeed": 361
         },
@@ -10335,17 +10332,8 @@
           "countsForDoor": true
         },
         {
-          "id": "level_052_sw_gm_2",
-          "x": 136,
-          "y": 118,
-          "w": 26,
-          "h": 10,
-          "type": "LATCH",
-          "countsForDoor": true
-        },
-        {
           "id": "level_052_sw_gm_3",
-          "x": 356,
+          "x": 344,
           "y": 118,
           "w": 26,
           "h": 10,
@@ -10442,12 +10430,12 @@
           "id": "level_053_arch_step1",
           "x": 16,
           "y": 24,
-          "w": 68,
+          "w": 65,
           "h": 28
         },
         {
           "id": "level_053_arch_step2",
-          "x": 84,
+          "x": 81,
           "y": 24,
           "w": 64,
           "h": 14
@@ -10511,25 +10499,25 @@
         },
         {
           "id": "level_053_top_r",
-          "x": 400,
+          "x": 427,
           "y": 154,
-          "w": 140,
+          "w": 113,
           "h": 15
         },
         {
           "id": "level_053_top_mid",
-          "x": 276,
+          "x": 263,
           "y": 142,
-          "w": 104,
+          "w": 137,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.27
+          "crumbleDelay": 0.61
         },
         {
           "id": "level_053_top_l",
           "x": 16,
           "y": 130,
-          "w": 240,
+          "w": 220,
           "h": 16
         }
       ],
@@ -10569,7 +10557,7 @@
         },
         {
           "id": "level_053_top_ceil",
-          "x": 454,
+          "x": 450,
           "y": 24,
           "w": 46,
           "h": 14,
@@ -10685,23 +10673,23 @@
           "id": "level_054_sky_3",
           "x": 278,
           "y": 126,
-          "w": 102,
+          "w": 82,
           "h": 15
         },
         {
           "id": "level_054_sky_4",
-          "x": 406,
+          "x": 384,
           "y": 134,
-          "w": 78,
+          "w": 105,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.27
+          "crumbleDelay": 0.47
         },
         {
           "id": "level_054_sky_5",
-          "x": 506,
+          "x": 515,
           "y": 134,
-          "w": 118,
+          "w": 109,
           "h": 16
         },
         {
@@ -10791,7 +10779,7 @@
         "y": 66,
         "w": 28,
         "h": 38,
-        "requiredSymbols": 3,
+        "requiredSymbols": 2,
         "startsOpen": false
       },
       "fragment": {
@@ -10824,7 +10812,7 @@
         },
         {
           "id": "level_055_arch_tooth1",
-          "x": 112,
+          "x": 115,
           "y": 24,
           "w": 58,
           "h": 18
@@ -10833,12 +10821,12 @@
           "id": "level_055_arch_tooth2",
           "x": 290,
           "y": 24,
-          "w": 60,
+          "w": 63,
           "h": 22
         },
         {
           "id": "level_055_arch_tooth3",
-          "x": 468,
+          "x": 465,
           "y": 24,
           "w": 58,
           "h": 18
@@ -10847,24 +10835,24 @@
           "id": "level_055_t1_l",
           "x": 16,
           "y": 308,
-          "w": 190,
+          "w": 186,
           "h": 52
         },
         {
           "id": "level_055_t1_split",
-          "x": 206,
+          "x": 202,
           "y": 308,
-          "w": 58,
+          "w": 56,
           "h": 52,
-          "triggerX": 180,
-          "chaosTargetX": 206,
+          "triggerX": 178,
+          "chaosTargetX": 202,
           "chaosTargetY": 380
         },
         {
           "id": "level_055_t1_r",
-          "x": 264,
+          "x": 258,
           "y": 308,
-          "w": 360,
+          "w": 366,
           "h": 52
         },
         {
@@ -10904,36 +10892,27 @@
           "id": "level_055_t3_l",
           "x": 108,
           "y": 104,
-          "w": 210,
+          "w": 186,
           "h": 14
         },
         {
           "id": "level_055_t3_bridge",
-          "x": 340,
+          "x": 321,
           "y": 104,
-          "w": 84,
+          "w": 126,
           "h": 14,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.27
+          "crumbleDelay": 0.56
         },
         {
           "id": "level_055_t3_r",
-          "x": 446,
+          "x": 474,
           "y": 104,
-          "w": 178,
+          "w": 150,
           "h": 14
         }
       ],
       "switches": [
-        {
-          "id": "level_055_sw_t1",
-          "x": 420,
-          "y": 298,
-          "w": 26,
-          "h": 10,
-          "type": "LATCH",
-          "countsForDoor": true
-        },
         {
           "id": "level_055_sw_t2",
           "x": 180,
@@ -10945,7 +10924,7 @@
         },
         {
           "id": "level_055_sw_t3",
-          "x": 256,
+          "x": 248,
           "y": 94,
           "w": 26,
           "h": 10,
@@ -10968,7 +10947,7 @@
         },
         {
           "id": "level_055_pop_t3",
-          "x": 498,
+          "x": 502,
           "y": 92,
           "w": 28,
           "h": 12,
@@ -11041,7 +11020,7 @@
         },
         {
           "id": "level_056_arch_crown",
-          "x": 244,
+          "x": 250,
           "y": 24,
           "w": 152,
           "h": 20
@@ -11050,7 +11029,7 @@
           "id": "level_056_arch_wing_l",
           "x": 16,
           "y": 24,
-          "w": 56,
+          "w": 62,
           "h": 16
         },
         {
@@ -11064,7 +11043,7 @@
           "id": "level_056_hub",
           "x": 254,
           "y": 280,
-          "w": 134,
+          "w": 124,
           "h": 80
         },
         {
@@ -11078,9 +11057,9 @@
         },
         {
           "id": "level_056_l_step",
-          "x": 148,
+          "x": 188,
           "y": 244,
-          "w": 84,
+          "w": 46,
           "h": 15,
           "fallOnTouch": true,
           "crumbleDelay": 0.27
@@ -11089,7 +11068,7 @@
           "id": "level_056_l_wing",
           "x": 16,
           "y": 218,
-          "w": 112,
+          "w": 150,
           "h": 142
         },
         {
@@ -11104,12 +11083,12 @@
         },
         {
           "id": "level_056_r_step",
-          "x": 408,
+          "x": 416,
           "y": 244,
-          "w": 82,
+          "w": 72,
           "h": 15,
           "triggerX": 374,
-          "chaosTargetX": 424,
+          "chaosTargetX": 428,
           "chaosTargetY": 234
         },
         {
@@ -11139,7 +11118,7 @@
         },
         {
           "id": "level_056_sw_right",
-          "x": 556,
+          "x": 544,
           "y": 208,
           "w": 26,
           "h": 10,
@@ -11151,9 +11130,9 @@
       "hazards": [
         {
           "id": "level_056_r_pop",
-          "x": 518,
+          "x": 512,
           "y": 206,
-          "w": 28,
+          "w": 22,
           "h": 12,
           "type": "POPUP_SPIKES",
           "triggerDistance": 44,
@@ -11161,14 +11140,25 @@
         },
         {
           "id": "level_056_saw_gap",
-          "x": 388,
-          "y": 222,
+          "x": 386,
+          "y": 220,
           "w": 22,
           "h": 22,
           "type": "SAW_GEAR",
           "moveAxis": "y",
-          "moveRange": 26,
+          "moveRange": 24,
           "moveSpeed": 2.4
+        },
+        {
+          "id": "level_056_r_trident",
+          "x": 626,
+          "y": 194,
+          "w": 50,
+          "h": 16,
+          "type": "WALL_TRIDENT",
+          "triggerX": 526,
+          "dashTargetX": 576,
+          "dashSpeed": 295
         }
       ],
       "chaosEvents": []
@@ -11244,14 +11234,14 @@
         },
         {
           "id": "level_057_arch_c1",
-          "x": 140,
+          "x": 136,
           "y": 24,
           "w": 72,
           "h": 20
         },
         {
           "id": "level_057_arch_c2",
-          "x": 428,
+          "x": 432,
           "y": 24,
           "w": 72,
           "h": 20
@@ -11260,24 +11250,24 @@
           "id": "level_057_bot_l",
           "x": 16,
           "y": 290,
-          "w": 146,
+          "w": 153,
           "h": 70
         },
         {
           "id": "level_057_bot_split",
-          "x": 162,
+          "x": 169,
           "y": 290,
           "w": 58,
           "h": 70,
-          "triggerX": 138,
-          "chaosTargetX": 162,
+          "triggerX": 145,
+          "chaosTargetX": 169,
           "chaosTargetY": 380
         },
         {
           "id": "level_057_bot_r",
-          "x": 220,
+          "x": 227,
           "y": 290,
-          "w": 404,
+          "w": 397,
           "h": 70
         },
         {
@@ -11291,16 +11281,16 @@
         },
         {
           "id": "level_057_cat_r",
-          "x": 384,
+          "x": 392,
           "y": 150,
-          "w": 186,
+          "w": 178,
           "h": 15
         },
         {
           "id": "level_057_cat_m",
-          "x": 228,
+          "x": 218,
           "y": 140,
-          "w": 132,
+          "w": 149,
           "h": 15,
           "becomesDangerousOnTouch": true
         },
@@ -11308,7 +11298,7 @@
           "id": "level_057_cat_l",
           "x": 16,
           "y": 130,
-          "w": 188,
+          "w": 179,
           "h": 16
         }
       ],
@@ -11324,7 +11314,7 @@
         },
         {
           "id": "level_057_sw_top",
-          "x": 278,
+          "x": 277,
           "y": 130,
           "w": 26,
           "h": 10,
@@ -11432,12 +11422,12 @@
           "id": "level_058_arch_l",
           "x": 16,
           "y": 24,
-          "w": 92,
+          "w": 91,
           "h": 24
         },
         {
           "id": "level_058_arch_m",
-          "x": 268,
+          "x": 267,
           "y": 24,
           "w": 104,
           "h": 16
@@ -11451,18 +11441,18 @@
         },
         {
           "id": "level_058_rev_b1",
-          "x": 316,
+          "x": 356,
           "y": 274,
-          "w": 92,
+          "w": 54,
           "h": 15,
           "fallOnTouch": true,
           "crumbleDelay": 0.27
         },
         {
           "id": "level_058_rev_b2",
-          "x": 196,
+          "x": 242,
           "y": 262,
-          "w": 94,
+          "w": 92,
           "h": 15,
           "becomesDangerousOnTouch": true
         },
@@ -11470,7 +11460,7 @@
           "id": "level_058_rev_l",
           "x": 16,
           "y": 260,
-          "w": 156,
+          "w": 202,
           "h": 100
         },
         {
@@ -11486,23 +11476,23 @@
           "id": "level_058_balc_l",
           "x": 108,
           "y": 130,
-          "w": 210,
+          "w": 169,
           "h": 16
         },
         {
           "id": "level_058_balc_m",
-          "x": 342,
+          "x": 299,
           "y": 130,
-          "w": 88,
+          "w": 132,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.27
+          "crumbleDelay": 0.59
         },
         {
           "id": "level_058_balc_r",
-          "x": 452,
+          "x": 453,
           "y": 130,
-          "w": 172,
+          "w": 171,
           "h": 16
         }
       ],
@@ -11619,9 +11609,9 @@
         },
         {
           "id": "level_059_arch_r1",
-          "x": 552,
+          "x": 550,
           "y": 24,
-          "w": 72,
+          "w": 74,
           "h": 28
         },
         {
@@ -11635,7 +11625,7 @@
           "id": "level_059_arch_l1",
           "x": 16,
           "y": 24,
-          "w": 74,
+          "w": 76,
           "h": 18
         },
         {
@@ -11647,29 +11637,29 @@
         },
         {
           "id": "level_059_slam_down",
-          "x": 158,
+          "x": 164,
           "y": 24,
           "w": 66,
           "h": 36,
-          "crushProximityX": 134,
+          "crushProximityX": 140,
           "crushTargetY": 254,
           "crushSpeed": 360
         },
         {
           "id": "level_059_pillar_up",
-          "x": 334,
+          "x": 343,
           "y": 292,
           "w": 66,
           "h": 68,
-          "crushProximityX": 308,
+          "crushProximityX": 317,
           "crushTargetY": 170,
           "crushSpeed": 365
         },
         {
           "id": "level_059_mat_1",
-          "x": 446,
+          "x": 449,
           "y": 222,
-          "w": 78,
+          "w": 85,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
@@ -11677,7 +11667,7 @@
           "id": "level_059_mat_2",
           "x": 312,
           "y": 174,
-          "w": 86,
+          "w": 83,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
@@ -11685,7 +11675,7 @@
           "id": "level_059_mat_3",
           "x": 176,
           "y": 136,
-          "w": 92,
+          "w": 83,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
@@ -11709,7 +11699,7 @@
         },
         {
           "id": "level_059_sw_stair",
-          "x": 208,
+          "x": 204,
           "y": 126,
           "w": 26,
           "h": 10,
@@ -11728,6 +11718,17 @@
           "type": "POPUP_SPIKES",
           "triggerDistance": 46,
           "telegraphDuration": 0.16
+        },
+        {
+          "id": "level_059_pinch_wall_blade",
+          "x": 628,
+          "y": 262,
+          "w": 24,
+          "h": 24,
+          "type": "WALL_BLADE_EMERGE",
+          "triggerX": 305,
+          "dashTargetX": 70,
+          "dashSpeed": 193
         }
       ],
       "chaosEvents": [
@@ -11804,12 +11805,12 @@
           "id": "level_060_arch_step1",
           "x": 16,
           "y": 24,
-          "w": 68,
+          "w": 73,
           "h": 28
         },
         {
           "id": "level_060_arch_step2",
-          "x": 84,
+          "x": 89,
           "y": 24,
           "w": 64,
           "h": 14
@@ -11832,7 +11833,7 @@
           "id": "level_060_isl_2",
           "x": 142,
           "y": 244,
-          "w": 76,
+          "w": 77,
           "h": 15,
           "triggerX": 108,
           "chaosTargetX": 160,
@@ -11864,23 +11865,23 @@
           "id": "level_060_sky_l",
           "x": 36,
           "y": 122,
-          "w": 224,
+          "w": 190,
           "h": 15
         },
         {
           "id": "level_060_sky_m",
-          "x": 284,
+          "x": 280,
           "y": 122,
-          "w": 124,
+          "w": 118,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.27
+          "crumbleDelay": 0.52
         },
         {
           "id": "level_060_sky_r",
-          "x": 432,
+          "x": 424,
           "y": 118,
-          "w": 192,
+          "w": 200,
           "h": 16
         }
       ],
@@ -11896,7 +11897,7 @@
         },
         {
           "id": "level_060_sw_sky",
-          "x": 468,
+          "x": 476,
           "y": 108,
           "w": 26,
           "h": 10,
@@ -11916,14 +11917,14 @@
         },
         {
           "id": "level_060_saw_vert",
-          "x": 260,
-          "y": 102,
-          "w": 26,
-          "h": 26,
+          "x": 242,
+          "y": 100,
+          "w": 22,
+          "h": 22,
           "type": "SAW_GEAR",
           "moveAxis": "y",
-          "moveRange": 28,
-          "moveSpeed": 2.6
+          "moveRange": 24,
+          "moveSpeed": 2.52
         },
         {
           "id": "level_060_lunge_sky",
@@ -11932,8 +11933,8 @@
           "w": 24,
           "h": 12,
           "type": "STATIC_SPIKES",
-          "triggerX": 476,
-          "dashTargetX": 506,
+          "triggerX": 486,
+          "dashTargetX": 510,
           "dashSpeed": 285
         }
       ],
@@ -12001,7 +12002,7 @@
         },
         {
           "id": "level_061_arch_crown",
-          "x": 244,
+          "x": 239,
           "y": 24,
           "w": 152,
           "h": 20
@@ -12010,7 +12011,7 @@
           "id": "level_061_arch_wing_l",
           "x": 16,
           "y": 24,
-          "w": 56,
+          "w": 61,
           "h": 16
         },
         {
@@ -12039,23 +12040,23 @@
           "id": "level_061_sky_3",
           "x": 278,
           "y": 126,
-          "w": 102,
+          "w": 82,
           "h": 15
         },
         {
           "id": "level_061_sky_4",
-          "x": 406,
+          "x": 389,
           "y": 134,
-          "w": 78,
+          "w": 105,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.27
+          "crumbleDelay": 0.47
         },
         {
           "id": "level_061_sky_5",
-          "x": 506,
+          "x": 516,
           "y": 134,
-          "w": 118,
+          "w": 108,
           "h": 16
         },
         {
@@ -12110,19 +12111,15 @@
           "dashSpeed": 311
         },
         {
-          "id": "level_061_low_chaser",
-          "x": 20,
+          "id": "level_061_wall_blade_opp",
+          "x": 628,
           "y": 262,
-          "w": 28,
-          "h": 28,
-          "type": "CHASING_SAW_BLADE",
-          "chaseMode": "RAIL_X",
-          "hiddenUntilTrigger": true,
-          "triggerX": 120,
-          "chaseMinX": 20,
-          "chaseMaxX": 498,
-          "chaseSpeed": 124,
-          "chaseAccel": 370
+          "w": 24,
+          "h": 24,
+          "type": "WALL_BLADE_EMERGE",
+          "triggerX": 280,
+          "dashTargetX": 90,
+          "dashSpeed": 193
         }
       ],
       "chaosEvents": []
@@ -12145,7 +12142,7 @@
         "y": 66,
         "w": 28,
         "h": 38,
-        "requiredSymbols": 3,
+        "requiredSymbols": 2,
         "startsOpen": false
       },
       "fragment": {
@@ -12178,14 +12175,14 @@
         },
         {
           "id": "level_062_arch_c1",
-          "x": 140,
+          "x": 138,
           "y": 24,
           "w": 72,
           "h": 20
         },
         {
           "id": "level_062_arch_c2",
-          "x": 428,
+          "x": 430,
           "y": 24,
           "w": 72,
           "h": 20
@@ -12194,24 +12191,24 @@
           "id": "level_062_t1_l",
           "x": 16,
           "y": 308,
-          "w": 190,
+          "w": 181,
           "h": 52
         },
         {
           "id": "level_062_t1_split",
-          "x": 206,
+          "x": 197,
           "y": 308,
-          "w": 58,
+          "w": 56,
           "h": 52,
-          "triggerX": 180,
-          "chaosTargetX": 206,
+          "triggerX": 173,
+          "chaosTargetX": 197,
           "chaosTargetY": 380
         },
         {
           "id": "level_062_t1_r",
-          "x": 264,
+          "x": 253,
           "y": 308,
-          "w": 360,
+          "w": 371,
           "h": 52
         },
         {
@@ -12251,36 +12248,27 @@
           "id": "level_062_t3_l",
           "x": 108,
           "y": 104,
-          "w": 210,
+          "w": 206,
           "h": 14
         },
         {
           "id": "level_062_t3_bridge",
-          "x": 340,
+          "x": 338,
           "y": 104,
-          "w": 84,
+          "w": 71,
           "h": 14,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.27
+          "crumbleDelay": 0.32
         },
         {
           "id": "level_062_t3_r",
-          "x": 446,
+          "x": 436,
           "y": 104,
-          "w": 178,
+          "w": 188,
           "h": 14
         }
       ],
       "switches": [
-        {
-          "id": "level_062_sw_t1",
-          "x": 420,
-          "y": 298,
-          "w": 26,
-          "h": 10,
-          "type": "LATCH",
-          "countsForDoor": true
-        },
         {
           "id": "level_062_sw_t2",
           "x": 180,
@@ -12292,7 +12280,7 @@
         },
         {
           "id": "level_062_sw_t3",
-          "x": 256,
+          "x": 248,
           "y": 94,
           "w": 26,
           "h": 10,
@@ -12315,7 +12303,7 @@
         },
         {
           "id": "level_062_pop_t3",
-          "x": 498,
+          "x": 502,
           "y": 92,
           "w": 28,
           "h": 12,
@@ -12390,12 +12378,12 @@
           "id": "level_063_arch_l",
           "x": 16,
           "y": 24,
-          "w": 92,
+          "w": 93,
           "h": 24
         },
         {
           "id": "level_063_arch_m",
-          "x": 268,
+          "x": 269,
           "y": 24,
           "w": 104,
           "h": 16
@@ -12404,7 +12392,7 @@
           "id": "level_063_hub",
           "x": 254,
           "y": 280,
-          "w": 134,
+          "w": 124,
           "h": 80
         },
         {
@@ -12418,18 +12406,18 @@
         },
         {
           "id": "level_063_l_step",
-          "x": 148,
+          "x": 127,
           "y": 244,
-          "w": 84,
+          "w": 102,
           "h": 15,
           "fallOnTouch": true,
-          "crumbleDelay": 0.26
+          "crumbleDelay": 0.45
         },
         {
           "id": "level_063_l_wing",
           "x": 16,
           "y": 218,
-          "w": 112,
+          "w": 89,
           "h": 142
         },
         {
@@ -12444,12 +12432,12 @@
         },
         {
           "id": "level_063_r_step",
-          "x": 408,
+          "x": 416,
           "y": 244,
-          "w": 82,
+          "w": 71,
           "h": 15,
           "triggerX": 374,
-          "chaosTargetX": 424,
+          "chaosTargetX": 428,
           "chaosTargetY": 234
         },
         {
@@ -12491,9 +12479,9 @@
       "hazards": [
         {
           "id": "level_063_r_pop",
-          "x": 518,
+          "x": 512,
           "y": 206,
-          "w": 28,
+          "w": 22,
           "h": 12,
           "type": "POPUP_SPIKES",
           "triggerDistance": 44,
@@ -12573,9 +12561,9 @@
         },
         {
           "id": "level_064_arch_r1",
-          "x": 552,
+          "x": 548,
           "y": 24,
-          "w": 72,
+          "w": 76,
           "h": 28
         },
         {
@@ -12589,31 +12577,31 @@
           "id": "level_064_arch_l1",
           "x": 16,
           "y": 24,
-          "w": 74,
+          "w": 78,
           "h": 18
         },
         {
           "id": "level_064_bot_l",
           "x": 16,
           "y": 290,
-          "w": 146,
+          "w": 157,
           "h": 70
         },
         {
           "id": "level_064_bot_split",
-          "x": 162,
+          "x": 173,
           "y": 290,
           "w": 58,
           "h": 70,
-          "triggerX": 138,
-          "chaosTargetX": 162,
+          "triggerX": 149,
+          "chaosTargetX": 173,
           "chaosTargetY": 380
         },
         {
           "id": "level_064_bot_r",
-          "x": 220,
+          "x": 231,
           "y": 290,
-          "w": 404,
+          "w": 393,
           "h": 70
         },
         {
@@ -12627,16 +12615,16 @@
         },
         {
           "id": "level_064_cat_r",
-          "x": 384,
+          "x": 357,
           "y": 150,
-          "w": 186,
+          "w": 213,
           "h": 15
         },
         {
           "id": "level_064_cat_m",
-          "x": 228,
+          "x": 224,
           "y": 140,
-          "w": 132,
+          "w": 111,
           "h": 15,
           "becomesDangerousOnTouch": true
         },
@@ -12644,7 +12632,7 @@
           "id": "level_064_cat_l",
           "x": 16,
           "y": 130,
-          "w": 188,
+          "w": 186,
           "h": 16
         }
       ],
@@ -12660,7 +12648,7 @@
         },
         {
           "id": "level_064_sw_top",
-          "x": 278,
+          "x": 268,
           "y": 130,
           "w": 26,
           "h": 10,
@@ -12701,6 +12689,17 @@
           "type": "POPUP_SPIKES",
           "triggerDistance": 44,
           "telegraphDuration": 0.16
+        },
+        {
+          "id": "level_064_cat_wall_blade",
+          "x": -26,
+          "y": 102,
+          "w": 24,
+          "h": 24,
+          "type": "WALL_BLADE_EMERGE",
+          "triggerX": 252,
+          "dashTargetX": 560,
+          "dashSpeed": 192
         }
       ],
       "chaosEvents": []
@@ -12764,12 +12763,12 @@
           "id": "level_065_arch_step1",
           "x": 16,
           "y": 24,
-          "w": 68,
+          "w": 62,
           "h": 28
         },
         {
           "id": "level_065_arch_step2",
-          "x": 84,
+          "x": 78,
           "y": 24,
           "w": 64,
           "h": 14
@@ -12790,18 +12789,18 @@
         },
         {
           "id": "level_065_rev_b1",
-          "x": 316,
+          "x": 359,
           "y": 274,
-          "w": 92,
+          "w": 51,
           "h": 15,
           "fallOnTouch": true,
           "crumbleDelay": 0.26
         },
         {
           "id": "level_065_rev_b2",
-          "x": 196,
+          "x": 245,
           "y": 262,
-          "w": 94,
+          "w": 92,
           "h": 15,
           "becomesDangerousOnTouch": true
         },
@@ -12809,7 +12808,7 @@
           "id": "level_065_rev_l",
           "x": 16,
           "y": 260,
-          "w": 156,
+          "w": 205,
           "h": 100
         },
         {
@@ -12825,23 +12824,23 @@
           "id": "level_065_balc_l",
           "x": 108,
           "y": 130,
-          "w": 210,
+          "w": 208,
           "h": 16
         },
         {
           "id": "level_065_balc_m",
-          "x": 342,
+          "x": 338,
           "y": 130,
-          "w": 88,
+          "w": 73,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.26
+          "crumbleDelay": 0.32
         },
         {
           "id": "level_065_balc_r",
-          "x": 452,
+          "x": 433,
           "y": 130,
-          "w": 172,
+          "w": 191,
           "h": 16
         }
       ],
@@ -12954,14 +12953,14 @@
         },
         {
           "id": "level_066_arch_r",
-          "x": 524,
+          "x": 527,
           "y": 24,
-          "w": 100,
+          "w": 97,
           "h": 24
         },
         {
           "id": "level_066_arch_m",
-          "x": 180,
+          "x": 177,
           "y": 24,
           "w": 88,
           "h": 16
@@ -12975,37 +12974,37 @@
         },
         {
           "id": "level_066_slam_down",
-          "x": 158,
+          "x": 168,
           "y": 24,
           "w": 66,
           "h": 36,
-          "crushProximityX": 134,
+          "crushProximityX": 144,
           "crushTargetY": 254,
           "crushSpeed": 363
         },
         {
           "id": "level_066_pillar_up",
-          "x": 334,
+          "x": 338,
           "y": 292,
           "w": 66,
           "h": 68,
-          "crushProximityX": 308,
+          "crushProximityX": 312,
           "crushTargetY": 170,
           "crushSpeed": 368
         },
         {
           "id": "level_066_mat_1",
-          "x": 446,
+          "x": 450,
           "y": 222,
-          "w": 78,
+          "w": 74,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
         {
           "id": "level_066_mat_2",
-          "x": 312,
+          "x": 316,
           "y": 174,
-          "w": 86,
+          "w": 94,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
@@ -13013,7 +13012,7 @@
           "id": "level_066_mat_3",
           "x": 176,
           "y": 136,
-          "w": 92,
+          "w": 82,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
@@ -13028,7 +13027,7 @@
       "switches": [
         {
           "id": "level_066_sw_right",
-          "x": 548,
+          "x": 528,
           "y": 280,
           "w": 26,
           "h": 10,
@@ -13037,7 +13036,7 @@
         },
         {
           "id": "level_066_sw_stair",
-          "x": 208,
+          "x": 204,
           "y": 126,
           "w": 26,
           "h": 10,
@@ -13071,6 +13070,17 @@
           "chaseMaxX": 468,
           "chaseSpeed": 124,
           "chaseAccel": 360
+        },
+        {
+          "id": "level_066_pinch_trident",
+          "x": 626,
+          "y": 266,
+          "w": 52,
+          "h": 16,
+          "type": "WALL_TRIDENT",
+          "triggerX": 492,
+          "dashTargetX": 574,
+          "dashSpeed": 304
         }
       ],
       "chaosEvents": [
@@ -13175,7 +13185,7 @@
           "id": "level_067_isl_2",
           "x": 142,
           "y": 244,
-          "w": 76,
+          "w": 72,
           "h": 15,
           "triggerX": 108,
           "chaosTargetX": 160,
@@ -13207,23 +13217,23 @@
           "id": "level_067_sky_l",
           "x": 36,
           "y": 122,
-          "w": 224,
+          "w": 220,
           "h": 15
         },
         {
           "id": "level_067_sky_m",
-          "x": 284,
+          "x": 306,
           "y": 122,
-          "w": 124,
+          "w": 57,
           "h": 15,
           "crumbleAfterTouch": true,
           "crumbleDelay": 0.26
         },
         {
           "id": "level_067_sky_r",
-          "x": 432,
+          "x": 393,
           "y": 118,
-          "w": 192,
+          "w": 231,
           "h": 16
         }
       ],
@@ -13239,7 +13249,7 @@
         },
         {
           "id": "level_067_sw_sky",
-          "x": 468,
+          "x": 476,
           "y": 108,
           "w": 26,
           "h": 10,
@@ -13259,14 +13269,14 @@
         },
         {
           "id": "level_067_saw_vert",
-          "x": 260,
-          "y": 102,
-          "w": 26,
-          "h": 26,
+          "x": 270,
+          "y": 100,
+          "w": 22,
+          "h": 22,
           "type": "SAW_GEAR",
           "moveAxis": "y",
-          "moveRange": 28,
-          "moveSpeed": 2.6
+          "moveRange": 24,
+          "moveSpeed": 2.55
         },
         {
           "id": "level_067_lunge_sky",
@@ -13275,8 +13285,8 @@
           "w": 24,
           "h": 12,
           "type": "STATIC_SPIKES",
-          "triggerX": 476,
-          "dashTargetX": 506,
+          "triggerX": 486,
+          "dashTargetX": 510,
           "dashSpeed": 285
         }
       ],
@@ -13333,7 +13343,7 @@
         },
         {
           "id": "level_068_arch_crown",
-          "x": 244,
+          "x": 247,
           "y": 24,
           "w": 152,
           "h": 20
@@ -13342,7 +13352,7 @@
           "id": "level_068_arch_wing_l",
           "x": 16,
           "y": 24,
-          "w": 56,
+          "w": 59,
           "h": 16
         },
         {
@@ -13356,14 +13366,14 @@
           "id": "level_068_ice_start",
           "x": 16,
           "y": 290,
-          "w": 116,
+          "w": 123,
           "h": 70
         },
         {
           "id": "level_068_ice_bot",
-          "x": 152,
+          "x": 157,
           "y": 282,
-          "w": 286,
+          "w": 281,
           "h": 16,
           "surfaceType": "ICE_SLIPPERY"
         },
@@ -13387,7 +13397,7 @@
           "id": "level_068_ice_top_l",
           "x": 16,
           "y": 146,
-          "w": 310,
+          "w": 290,
           "h": 15,
           "surfaceType": "ICE_SLIPPERY"
         },
@@ -13395,7 +13405,7 @@
           "id": "level_068_shuttle_top",
           "x": 368,
           "y": 132,
-          "w": 84,
+          "w": 87,
           "h": 14,
           "moveAxis": "x",
           "moveRange": 38,
@@ -13463,7 +13473,7 @@
           "type": "CHASING_SAW_BLADE",
           "chaseMode": "RAIL_X",
           "hiddenUntilTrigger": true,
-          "triggerX": 144,
+          "triggerX": 149,
           "chaseMinX": 20,
           "chaseMaxX": 432,
           "chaseSpeed": 121,
@@ -13490,7 +13500,7 @@
         "y": 90,
         "w": 28,
         "h": 38,
-        "requiredSymbols": 3,
+        "requiredSymbols": 2,
         "startsOpen": false,
         "dodgesOnceTo": {
           "x": 572,
@@ -13551,14 +13561,14 @@
         },
         {
           "id": "level_069_arch_c1",
-          "x": 140,
+          "x": 146,
           "y": 24,
           "w": 72,
           "h": 20
         },
         {
           "id": "level_069_arch_c2",
-          "x": 428,
+          "x": 422,
           "y": 24,
           "w": 72,
           "h": 20
@@ -13567,24 +13577,24 @@
           "id": "level_069_gm_bot_1",
           "x": 16,
           "y": 290,
-          "w": 142,
+          "w": 133,
           "h": 70
         },
         {
           "id": "level_069_gm_split",
-          "x": 158,
+          "x": 149,
           "y": 290,
           "w": 56,
           "h": 70,
-          "triggerX": 134,
-          "chaosTargetX": 158,
+          "triggerX": 125,
+          "chaosTargetX": 149,
           "chaosTargetY": 380
         },
         {
           "id": "level_069_gm_bot_2",
-          "x": 214,
+          "x": 205,
           "y": 290,
-          "w": 410,
+          "w": 419,
           "h": 70
         },
         {
@@ -13598,16 +13608,16 @@
           "id": "level_069_gm_top_bridge",
           "x": 234,
           "y": 128,
-          "w": 164,
+          "w": 151,
           "h": 15
         },
         {
           "id": "level_069_gm_crush",
-          "x": 282,
+          "x": 274,
           "y": 24,
           "w": 60,
           "h": 32,
-          "crushProximityX": 254,
+          "crushProximityX": 246,
           "crushTargetY": 96,
           "crushSpeed": 370
         },
@@ -13630,17 +13640,8 @@
           "countsForDoor": true
         },
         {
-          "id": "level_069_sw_gm_2",
-          "x": 136,
-          "y": 118,
-          "w": 26,
-          "h": 10,
-          "type": "LATCH",
-          "countsForDoor": true
-        },
-        {
           "id": "level_069_sw_gm_3",
-          "x": 356,
+          "x": 344,
           "y": 118,
           "w": 26,
           "h": 10,
@@ -13745,12 +13746,12 @@
           "id": "level_070_arch_l",
           "x": 16,
           "y": 24,
-          "w": 92,
+          "w": 88,
           "h": 24
         },
         {
           "id": "level_070_arch_m",
-          "x": 268,
+          "x": 264,
           "y": 24,
           "w": 104,
           "h": 16
@@ -13807,25 +13808,25 @@
         },
         {
           "id": "level_070_top_r",
-          "x": 400,
+          "x": 427,
           "y": 154,
-          "w": 140,
+          "w": 113,
           "h": 15
         },
         {
           "id": "level_070_top_mid",
-          "x": 276,
+          "x": 258,
           "y": 142,
-          "w": 104,
+          "w": 138,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.26
+          "crumbleDelay": 0.61
         },
         {
           "id": "level_070_top_l",
           "x": 16,
           "y": 130,
-          "w": 240,
+          "w": 220,
           "h": 16
         }
       ],
@@ -13865,7 +13866,7 @@
         },
         {
           "id": "level_070_top_ceil",
-          "x": 454,
+          "x": 450,
           "y": 24,
           "w": 46,
           "h": 14,
@@ -13959,14 +13960,14 @@
         },
         {
           "id": "level_071_arch_r",
-          "x": 524,
+          "x": 525,
           "y": 24,
-          "w": 100,
+          "w": 99,
           "h": 24
         },
         {
           "id": "level_071_arch_m",
-          "x": 180,
+          "x": 179,
           "y": 24,
           "w": 88,
           "h": 16
@@ -13975,24 +13976,24 @@
           "id": "level_071_bot_l",
           "x": 16,
           "y": 290,
-          "w": 146,
+          "w": 132,
           "h": 70
         },
         {
           "id": "level_071_bot_split",
-          "x": 162,
+          "x": 148,
           "y": 290,
           "w": 58,
           "h": 70,
-          "triggerX": 138,
-          "chaosTargetX": 162,
+          "triggerX": 124,
+          "chaosTargetX": 148,
           "chaosTargetY": 380
         },
         {
           "id": "level_071_bot_r",
-          "x": 220,
+          "x": 206,
           "y": 290,
-          "w": 404,
+          "w": 418,
           "h": 70
         },
         {
@@ -14006,16 +14007,16 @@
         },
         {
           "id": "level_071_cat_r",
-          "x": 384,
+          "x": 391,
           "y": 150,
-          "w": 186,
+          "w": 179,
           "h": 15
         },
         {
           "id": "level_071_cat_m",
-          "x": 228,
+          "x": 231,
           "y": 140,
-          "w": 132,
+          "w": 133,
           "h": 15,
           "becomesDangerousOnTouch": true
         },
@@ -14023,7 +14024,7 @@
           "id": "level_071_cat_l",
           "x": 16,
           "y": 130,
-          "w": 188,
+          "w": 186,
           "h": 16
         }
       ],
@@ -14039,7 +14040,7 @@
         },
         {
           "id": "level_071_sw_top",
-          "x": 278,
+          "x": 284,
           "y": 130,
           "w": 26,
           "h": 10,
@@ -14145,7 +14146,7 @@
         },
         {
           "id": "level_072_arch_tooth1",
-          "x": 112,
+          "x": 114,
           "y": 24,
           "w": 58,
           "h": 18
@@ -14154,12 +14155,12 @@
           "id": "level_072_arch_tooth2",
           "x": 290,
           "y": 24,
-          "w": 60,
+          "w": 62,
           "h": 22
         },
         {
           "id": "level_072_arch_tooth3",
-          "x": 468,
+          "x": 466,
           "y": 24,
           "w": 58,
           "h": 18
@@ -14173,18 +14174,18 @@
         },
         {
           "id": "level_072_rev_b1",
-          "x": 316,
+          "x": 297,
           "y": 274,
-          "w": 92,
+          "w": 113,
           "h": 15,
           "fallOnTouch": true,
-          "crumbleDelay": 0.26
+          "crumbleDelay": 0.5
         },
         {
           "id": "level_072_rev_b2",
-          "x": 196,
+          "x": 194,
           "y": 262,
-          "w": 94,
+          "w": 81,
           "h": 15,
           "becomesDangerousOnTouch": true
         },
@@ -14192,7 +14193,7 @@
           "id": "level_072_rev_l",
           "x": 16,
           "y": 260,
-          "w": 156,
+          "w": 154,
           "h": 100
         },
         {
@@ -14208,23 +14209,23 @@
           "id": "level_072_balc_l",
           "x": 108,
           "y": 130,
-          "w": 210,
+          "w": 197,
           "h": 16
         },
         {
           "id": "level_072_balc_m",
-          "x": 342,
+          "x": 327,
           "y": 130,
-          "w": 88,
+          "w": 85,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.26
+          "crumbleDelay": 0.38
         },
         {
           "id": "level_072_balc_r",
-          "x": 452,
+          "x": 434,
           "y": 130,
-          "w": 172,
+          "w": 190,
           "h": 16
         }
       ],
@@ -14341,7 +14342,7 @@
         },
         {
           "id": "level_073_arch_crown",
-          "x": 244,
+          "x": 249,
           "y": 24,
           "w": 152,
           "h": 20
@@ -14350,7 +14351,7 @@
           "id": "level_073_arch_wing_l",
           "x": 16,
           "y": 24,
-          "w": 56,
+          "w": 61,
           "h": 16
         },
         {
@@ -14369,37 +14370,37 @@
         },
         {
           "id": "level_073_slam_down",
-          "x": 158,
+          "x": 172,
           "y": 24,
           "w": 66,
           "h": 36,
-          "crushProximityX": 134,
+          "crushProximityX": 148,
           "crushTargetY": 254,
           "crushSpeed": 367
         },
         {
           "id": "level_073_pillar_up",
-          "x": 334,
+          "x": 333,
           "y": 292,
           "w": 66,
           "h": 68,
-          "crushProximityX": 308,
+          "crushProximityX": 307,
           "crushTargetY": 170,
           "crushSpeed": 372
         },
         {
           "id": "level_073_mat_1",
-          "x": 446,
+          "x": 445,
           "y": 222,
-          "w": 78,
+          "w": 83,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
         {
           "id": "level_073_mat_2",
-          "x": 312,
+          "x": 314,
           "y": 174,
-          "w": 86,
+          "w": 81,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
@@ -14407,7 +14408,7 @@
           "id": "level_073_mat_3",
           "x": 176,
           "y": 136,
-          "w": 92,
+          "w": 103,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
@@ -14431,7 +14432,7 @@
         },
         {
           "id": "level_073_sw_stair",
-          "x": 208,
+          "x": 204,
           "y": 126,
           "w": 26,
           "h": 10,
@@ -14450,6 +14451,17 @@
           "type": "POPUP_SPIKES",
           "triggerDistance": 46,
           "telegraphDuration": 0.15
+        },
+        {
+          "id": "level_073_pinch_wall_blade",
+          "x": 628,
+          "y": 262,
+          "w": 24,
+          "h": 24,
+          "type": "WALL_BLADE_EMERGE",
+          "triggerX": 305,
+          "dashTargetX": 70,
+          "dashSpeed": 198
         }
       ],
       "chaosEvents": [
@@ -14524,14 +14536,14 @@
         },
         {
           "id": "level_074_arch_c1",
-          "x": 140,
+          "x": 135,
           "y": 24,
           "w": 72,
           "h": 20
         },
         {
           "id": "level_074_arch_c2",
-          "x": 428,
+          "x": 433,
           "y": 24,
           "w": 72,
           "h": 20
@@ -14547,7 +14559,7 @@
           "id": "level_074_isl_2",
           "x": 142,
           "y": 244,
-          "w": 76,
+          "w": 67,
           "h": 15,
           "triggerX": 108,
           "chaosTargetX": 160,
@@ -14579,23 +14591,23 @@
           "id": "level_074_sky_l",
           "x": 36,
           "y": 122,
-          "w": 224,
+          "w": 204,
           "h": 15
         },
         {
           "id": "level_074_sky_m",
-          "x": 284,
+          "x": 296,
           "y": 122,
-          "w": 124,
+          "w": 66,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.26
+          "crumbleDelay": 0.29
         },
         {
           "id": "level_074_sky_r",
-          "x": 432,
+          "x": 386,
           "y": 118,
-          "w": 192,
+          "w": 238,
           "h": 16
         }
       ],
@@ -14611,7 +14623,7 @@
         },
         {
           "id": "level_074_sw_sky",
-          "x": 468,
+          "x": 476,
           "y": 108,
           "w": 26,
           "h": 10,
@@ -14631,14 +14643,14 @@
         },
         {
           "id": "level_074_saw_vert",
-          "x": 260,
-          "y": 102,
-          "w": 26,
-          "h": 26,
+          "x": 257,
+          "y": 100,
+          "w": 22,
+          "h": 22,
           "type": "SAW_GEAR",
           "moveAxis": "y",
-          "moveRange": 28,
-          "moveSpeed": 2.6
+          "moveRange": 24,
+          "moveSpeed": 2.58
         },
         {
           "id": "level_074_lunge_sky",
@@ -14647,8 +14659,8 @@
           "w": 24,
           "h": 12,
           "type": "STATIC_SPIKES",
-          "triggerX": 476,
-          "dashTargetX": 506,
+          "triggerX": 486,
+          "dashTargetX": 510,
           "dashSpeed": 285
         }
       ],
@@ -14707,12 +14719,12 @@
           "id": "level_075_arch_l",
           "x": 16,
           "y": 24,
-          "w": 92,
+          "w": 90,
           "h": 24
         },
         {
           "id": "level_075_arch_m",
-          "x": 268,
+          "x": 266,
           "y": 24,
           "w": 104,
           "h": 16
@@ -14721,14 +14733,14 @@
           "id": "level_075_ice_start",
           "x": 16,
           "y": 290,
-          "w": 116,
+          "w": 127,
           "h": 70
         },
         {
           "id": "level_075_ice_bot",
-          "x": 152,
+          "x": 161,
           "y": 282,
-          "w": 286,
+          "w": 277,
           "h": 16,
           "surfaceType": "ICE_SLIPPERY"
         },
@@ -14752,7 +14764,7 @@
           "id": "level_075_ice_top_l",
           "x": 16,
           "y": 146,
-          "w": 310,
+          "w": 285,
           "h": 15,
           "surfaceType": "ICE_SLIPPERY"
         },
@@ -14760,7 +14772,7 @@
           "id": "level_075_shuttle_top",
           "x": 368,
           "y": 132,
-          "w": 84,
+          "w": 81,
           "h": 14,
           "moveAxis": "x",
           "moveRange": 38,
@@ -14788,7 +14800,7 @@
         },
         {
           "id": "level_075_sw_top_l",
-          "x": 64,
+          "x": 96,
           "y": 136,
           "w": 26,
           "h": 10,
@@ -14828,11 +14840,22 @@
           "type": "CHASING_SAW_BLADE",
           "chaseMode": "RAIL_X",
           "hiddenUntilTrigger": true,
-          "triggerX": 144,
+          "triggerX": 153,
           "chaseMinX": 20,
           "chaseMaxX": 432,
           "chaseSpeed": 122,
           "chaseAccel": 340
+        },
+        {
+          "id": "level_075_ice_trident",
+          "x": -54,
+          "y": 122,
+          "w": 54,
+          "h": 16,
+          "type": "WALL_TRIDENT",
+          "triggerX": 162,
+          "dashTargetX": 16,
+          "dashSpeed": 305
         }
       ],
       "chaosEvents": []
@@ -14855,7 +14878,7 @@
         "y": 90,
         "w": 28,
         "h": 38,
-        "requiredSymbols": 3,
+        "requiredSymbols": 2,
         "startsOpen": false,
         "dodgesOnceTo": {
           "x": 572,
@@ -14916,9 +14939,9 @@
         },
         {
           "id": "level_076_arch_r1",
-          "x": 552,
+          "x": 551,
           "y": 24,
-          "w": 72,
+          "w": 73,
           "h": 28
         },
         {
@@ -14932,31 +14955,31 @@
           "id": "level_076_arch_l1",
           "x": 16,
           "y": 24,
-          "w": 74,
+          "w": 75,
           "h": 18
         },
         {
           "id": "level_076_gm_bot_1",
           "x": 16,
           "y": 290,
-          "w": 142,
+          "w": 137,
           "h": 70
         },
         {
           "id": "level_076_gm_split",
-          "x": 158,
+          "x": 153,
           "y": 290,
           "w": 56,
           "h": 70,
-          "triggerX": 134,
-          "chaosTargetX": 158,
+          "triggerX": 129,
+          "chaosTargetX": 153,
           "chaosTargetY": 380
         },
         {
           "id": "level_076_gm_bot_2",
-          "x": 214,
+          "x": 209,
           "y": 290,
-          "w": 410,
+          "w": 415,
           "h": 70
         },
         {
@@ -14970,7 +14993,7 @@
           "id": "level_076_gm_top_bridge",
           "x": 234,
           "y": 128,
-          "w": 164,
+          "w": 170,
           "h": 15
         },
         {
@@ -15002,17 +15025,8 @@
           "countsForDoor": true
         },
         {
-          "id": "level_076_sw_gm_2",
-          "x": 136,
-          "y": 118,
-          "w": 26,
-          "h": 10,
-          "type": "LATCH",
-          "countsForDoor": true
-        },
-        {
           "id": "level_076_sw_gm_3",
-          "x": 356,
+          "x": 344,
           "y": 118,
           "w": 26,
           "h": 10,
@@ -15121,12 +15135,12 @@
           "id": "level_077_arch_step1",
           "x": 16,
           "y": 24,
-          "w": 68,
+          "w": 72,
           "h": 28
         },
         {
           "id": "level_077_arch_step2",
-          "x": 84,
+          "x": 88,
           "y": 24,
           "w": 64,
           "h": 14
@@ -15190,25 +15204,25 @@
         },
         {
           "id": "level_077_top_r",
-          "x": 400,
+          "x": 428,
           "y": 154,
-          "w": 140,
+          "w": 112,
           "h": 15
         },
         {
           "id": "level_077_top_mid",
-          "x": 276,
+          "x": 263,
           "y": 142,
-          "w": 104,
+          "w": 140,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.26
+          "crumbleDelay": 0.62
         },
         {
           "id": "level_077_top_l",
           "x": 16,
           "y": 130,
-          "w": 240,
+          "w": 220,
           "h": 16
         }
       ],
@@ -15248,7 +15262,7 @@
         },
         {
           "id": "level_077_top_ceil",
-          "x": 454,
+          "x": 450,
           "y": 24,
           "w": 46,
           "h": 14,
@@ -15333,14 +15347,14 @@
         },
         {
           "id": "level_078_arch_r",
-          "x": 524,
+          "x": 530,
           "y": 24,
-          "w": 100,
+          "w": 94,
           "h": 24
         },
         {
           "id": "level_078_arch_m",
-          "x": 180,
+          "x": 174,
           "y": 24,
           "w": 88,
           "h": 16
@@ -15364,23 +15378,23 @@
           "id": "level_078_sky_3",
           "x": 278,
           "y": 126,
-          "w": 102,
+          "w": 92,
           "h": 15
         },
         {
           "id": "level_078_sky_4",
-          "x": 406,
+          "x": 394,
           "y": 134,
-          "w": 78,
+          "w": 64,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.25
+          "crumbleDelay": 0.28
         },
         {
           "id": "level_078_sky_5",
-          "x": 506,
+          "x": 486,
           "y": 134,
-          "w": 118,
+          "w": 138,
           "h": 16
         },
         {
@@ -15470,7 +15484,7 @@
         "y": 66,
         "w": 28,
         "h": 38,
-        "requiredSymbols": 3,
+        "requiredSymbols": 2,
         "startsOpen": false
       },
       "fragment": {
@@ -15503,7 +15517,7 @@
         },
         {
           "id": "level_079_arch_tooth1",
-          "x": 112,
+          "x": 109,
           "y": 24,
           "w": 58,
           "h": 18
@@ -15512,12 +15526,12 @@
           "id": "level_079_arch_tooth2",
           "x": 290,
           "y": 24,
-          "w": 60,
+          "w": 63,
           "h": 22
         },
         {
           "id": "level_079_arch_tooth3",
-          "x": 468,
+          "x": 471,
           "y": 24,
           "w": 58,
           "h": 18
@@ -15526,24 +15540,24 @@
           "id": "level_079_t1_l",
           "x": 16,
           "y": 308,
-          "w": 190,
+          "w": 182,
           "h": 52
         },
         {
           "id": "level_079_t1_split",
-          "x": 206,
+          "x": 198,
           "y": 308,
-          "w": 58,
+          "w": 56,
           "h": 52,
-          "triggerX": 180,
-          "chaosTargetX": 206,
+          "triggerX": 174,
+          "chaosTargetX": 198,
           "chaosTargetY": 380
         },
         {
           "id": "level_079_t1_r",
-          "x": 264,
+          "x": 254,
           "y": 308,
-          "w": 360,
+          "w": 370,
           "h": 52
         },
         {
@@ -15583,36 +15597,27 @@
           "id": "level_079_t3_l",
           "x": 108,
           "y": 104,
-          "w": 210,
+          "w": 204,
           "h": 14
         },
         {
           "id": "level_079_t3_bridge",
-          "x": 340,
+          "x": 339,
           "y": 104,
-          "w": 84,
+          "w": 71,
           "h": 14,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.25
+          "crumbleDelay": 0.32
         },
         {
           "id": "level_079_t3_r",
-          "x": 446,
+          "x": 439,
           "y": 104,
-          "w": 178,
+          "w": 185,
           "h": 14
         }
       ],
       "switches": [
-        {
-          "id": "level_079_sw_t1",
-          "x": 420,
-          "y": 298,
-          "w": 26,
-          "h": 10,
-          "type": "LATCH",
-          "countsForDoor": true
-        },
         {
           "id": "level_079_sw_t2",
           "x": 180,
@@ -15624,7 +15629,7 @@
         },
         {
           "id": "level_079_sw_t3",
-          "x": 256,
+          "x": 248,
           "y": 94,
           "w": 26,
           "h": 10,
@@ -15647,7 +15652,7 @@
         },
         {
           "id": "level_079_pop_t3",
-          "x": 498,
+          "x": 502,
           "y": 92,
           "w": 28,
           "h": 12,
@@ -15743,7 +15748,7 @@
           "id": "level_080_hub",
           "x": 254,
           "y": 280,
-          "w": 134,
+          "w": 124,
           "h": 80
         },
         {
@@ -15757,18 +15762,18 @@
         },
         {
           "id": "level_080_l_step",
-          "x": 148,
+          "x": 139,
           "y": 244,
-          "w": 84,
+          "w": 95,
           "h": 15,
           "fallOnTouch": true,
-          "crumbleDelay": 0.25
+          "crumbleDelay": 0.42
         },
         {
           "id": "level_080_l_wing",
           "x": 16,
           "y": 218,
-          "w": 112,
+          "w": 101,
           "h": 142
         },
         {
@@ -15783,12 +15788,12 @@
         },
         {
           "id": "level_080_r_step",
-          "x": 408,
+          "x": 416,
           "y": 244,
-          "w": 82,
+          "w": 72,
           "h": 15,
           "triggerX": 374,
-          "chaosTargetX": 424,
+          "chaosTargetX": 428,
           "chaosTargetY": 234
         },
         {
@@ -15818,7 +15823,7 @@
         },
         {
           "id": "level_080_sw_right",
-          "x": 556,
+          "x": 544,
           "y": 208,
           "w": 26,
           "h": 10,
@@ -15830,9 +15835,9 @@
       "hazards": [
         {
           "id": "level_080_r_pop",
-          "x": 518,
+          "x": 512,
           "y": 206,
-          "w": 28,
+          "w": 22,
           "h": 12,
           "type": "POPUP_SPIKES",
           "triggerDistance": 44,
@@ -15840,14 +15845,25 @@
         },
         {
           "id": "level_080_saw_gap",
-          "x": 388,
-          "y": 222,
+          "x": 386,
+          "y": 220,
           "w": 22,
           "h": 22,
           "type": "SAW_GEAR",
           "moveAxis": "y",
-          "moveRange": 26,
+          "moveRange": 24,
           "moveSpeed": 2.51
+        },
+        {
+          "id": "level_080_r_trident",
+          "x": 626,
+          "y": 194,
+          "w": 50,
+          "h": 16,
+          "type": "WALL_TRIDENT",
+          "triggerX": 526,
+          "dashTargetX": 576,
+          "dashSpeed": 303
         }
       ],
       "chaosEvents": []
@@ -15914,9 +15930,9 @@
         },
         {
           "id": "level_081_arch_r1",
-          "x": 552,
+          "x": 549,
           "y": 24,
-          "w": 72,
+          "w": 75,
           "h": 28
         },
         {
@@ -15930,7 +15946,7 @@
           "id": "level_081_arch_l1",
           "x": 16,
           "y": 24,
-          "w": 74,
+          "w": 77,
           "h": 18
         },
         {
@@ -15944,7 +15960,7 @@
           "id": "level_081_isl_2",
           "x": 142,
           "y": 244,
-          "w": 76,
+          "w": 68,
           "h": 15,
           "triggerX": 108,
           "chaosTargetX": 160,
@@ -15976,23 +15992,23 @@
           "id": "level_081_sky_l",
           "x": 36,
           "y": 122,
-          "w": 224,
+          "w": 221,
           "h": 15
         },
         {
           "id": "level_081_sky_m",
-          "x": 284,
+          "x": 309,
           "y": 122,
-          "w": 124,
+          "w": 50,
           "h": 15,
           "crumbleAfterTouch": true,
           "crumbleDelay": 0.25
         },
         {
           "id": "level_081_sky_r",
-          "x": 432,
+          "x": 387,
           "y": 118,
-          "w": 192,
+          "w": 237,
           "h": 16
         }
       ],
@@ -16008,7 +16024,7 @@
         },
         {
           "id": "level_081_sw_sky",
-          "x": 468,
+          "x": 476,
           "y": 108,
           "w": 26,
           "h": 10,
@@ -16028,14 +16044,14 @@
         },
         {
           "id": "level_081_saw_vert",
-          "x": 260,
-          "y": 102,
-          "w": 26,
-          "h": 26,
+          "x": 272,
+          "y": 100,
+          "w": 22,
+          "h": 22,
           "type": "SAW_GEAR",
           "moveAxis": "y",
-          "moveRange": 28,
-          "moveSpeed": 2.6
+          "moveRange": 24,
+          "moveSpeed": 2.62
         },
         {
           "id": "level_081_lunge_sky",
@@ -16044,8 +16060,8 @@
           "w": 24,
           "h": 12,
           "type": "STATIC_SPIKES",
-          "triggerX": 476,
-          "dashTargetX": 506,
+          "triggerX": 486,
+          "dashTargetX": 510,
           "dashSpeed": 285
         }
       ],
@@ -16104,12 +16120,12 @@
           "id": "level_082_arch_step1",
           "x": 16,
           "y": 24,
-          "w": 68,
+          "w": 74,
           "h": 28
         },
         {
           "id": "level_082_arch_step2",
-          "x": 84,
+          "x": 90,
           "y": 24,
           "w": 64,
           "h": 14
@@ -16125,14 +16141,14 @@
           "id": "level_082_ice_start",
           "x": 16,
           "y": 290,
-          "w": 116,
+          "w": 102,
           "h": 70
         },
         {
           "id": "level_082_ice_bot",
-          "x": 152,
+          "x": 136,
           "y": 282,
-          "w": 286,
+          "w": 302,
           "h": 16,
           "surfaceType": "ICE_SLIPPERY"
         },
@@ -16156,7 +16172,7 @@
           "id": "level_082_ice_top_l",
           "x": 16,
           "y": 146,
-          "w": 310,
+          "w": 303,
           "h": 15,
           "surfaceType": "ICE_SLIPPERY"
         },
@@ -16164,7 +16180,7 @@
           "id": "level_082_shuttle_top",
           "x": 368,
           "y": 132,
-          "w": 84,
+          "w": 76,
           "h": 14,
           "moveAxis": "x",
           "moveRange": 38,
@@ -16259,7 +16275,7 @@
         "y": 90,
         "w": 28,
         "h": 38,
-        "requiredSymbols": 3,
+        "requiredSymbols": 2,
         "startsOpen": false,
         "dodgesOnceTo": {
           "x": 572,
@@ -16320,14 +16336,14 @@
         },
         {
           "id": "level_083_arch_r",
-          "x": 524,
+          "x": 528,
           "y": 24,
-          "w": 100,
+          "w": 96,
           "h": 24
         },
         {
           "id": "level_083_arch_m",
-          "x": 180,
+          "x": 176,
           "y": 24,
           "w": 88,
           "h": 16
@@ -16336,24 +16352,24 @@
           "id": "level_083_gm_bot_1",
           "x": 16,
           "y": 290,
-          "w": 142,
+          "w": 141,
           "h": 70
         },
         {
           "id": "level_083_gm_split",
-          "x": 158,
+          "x": 157,
           "y": 290,
           "w": 56,
           "h": 70,
-          "triggerX": 134,
-          "chaosTargetX": 158,
+          "triggerX": 133,
+          "chaosTargetX": 157,
           "chaosTargetY": 380
         },
         {
           "id": "level_083_gm_bot_2",
-          "x": 214,
+          "x": 213,
           "y": 290,
-          "w": 410,
+          "w": 411,
           "h": 70
         },
         {
@@ -16367,16 +16383,16 @@
           "id": "level_083_gm_top_bridge",
           "x": 234,
           "y": 128,
-          "w": 164,
+          "w": 159,
           "h": 15
         },
         {
           "id": "level_083_gm_crush",
-          "x": 282,
+          "x": 287,
           "y": 24,
           "w": 60,
           "h": 32,
-          "crushProximityX": 254,
+          "crushProximityX": 259,
           "crushTargetY": 96,
           "crushSpeed": 377
         },
@@ -16399,17 +16415,8 @@
           "countsForDoor": true
         },
         {
-          "id": "level_083_sw_gm_2",
-          "x": 136,
-          "y": 118,
-          "w": 26,
-          "h": 10,
-          "type": "LATCH",
-          "countsForDoor": true
-        },
-        {
           "id": "level_083_sw_gm_3",
-          "x": 356,
+          "x": 344,
           "y": 118,
           "w": 26,
           "h": 10,
@@ -16512,7 +16519,7 @@
         },
         {
           "id": "level_084_arch_tooth1",
-          "x": 112,
+          "x": 111,
           "y": 24,
           "w": 58,
           "h": 18
@@ -16521,12 +16528,12 @@
           "id": "level_084_arch_tooth2",
           "x": 290,
           "y": 24,
-          "w": 60,
+          "w": 61,
           "h": 22
         },
         {
           "id": "level_084_arch_tooth3",
-          "x": 468,
+          "x": 469,
           "y": 24,
           "w": 58,
           "h": 18
@@ -16583,25 +16590,25 @@
         },
         {
           "id": "level_084_top_r",
-          "x": 400,
+          "x": 433,
           "y": 154,
-          "w": 140,
+          "w": 107,
           "h": 15
         },
         {
           "id": "level_084_top_mid",
-          "x": 276,
+          "x": 269,
           "y": 142,
-          "w": 104,
+          "w": 135,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.25
+          "crumbleDelay": 0.6
         },
         {
           "id": "level_084_top_l",
           "x": 16,
           "y": 130,
-          "w": 240,
+          "w": 231,
           "h": 16
         }
       ],
@@ -16641,7 +16648,7 @@
         },
         {
           "id": "level_084_top_ceil",
-          "x": 454,
+          "x": 450,
           "y": 24,
           "w": 46,
           "h": 14,
@@ -16726,7 +16733,7 @@
         },
         {
           "id": "level_085_arch_crown",
-          "x": 244,
+          "x": 246,
           "y": 24,
           "w": 152,
           "h": 20
@@ -16735,7 +16742,7 @@
           "id": "level_085_arch_wing_l",
           "x": 16,
           "y": 24,
-          "w": 56,
+          "w": 58,
           "h": 16
         },
         {
@@ -16764,23 +16771,23 @@
           "id": "level_085_sky_3",
           "x": 278,
           "y": 126,
-          "w": 102,
+          "w": 94,
           "h": 15
         },
         {
           "id": "level_085_sky_4",
-          "x": 406,
+          "x": 401,
           "y": 134,
-          "w": 78,
+          "w": 59,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.25
+          "crumbleDelay": 0.26
         },
         {
           "id": "level_085_sky_5",
-          "x": 506,
+          "x": 484,
           "y": 134,
-          "w": 118,
+          "w": 140,
           "h": 16
         },
         {
@@ -16835,19 +16842,15 @@
           "dashSpeed": 323
         },
         {
-          "id": "level_085_low_chaser",
-          "x": 20,
+          "id": "level_085_wall_blade_opp",
+          "x": 628,
           "y": 262,
-          "w": 28,
-          "h": 28,
-          "type": "CHASING_SAW_BLADE",
-          "chaseMode": "RAIL_X",
-          "hiddenUntilTrigger": true,
-          "triggerX": 120,
-          "chaseMinX": 20,
-          "chaseMaxX": 498,
-          "chaseSpeed": 130,
-          "chaseAccel": 370
+          "w": 24,
+          "h": 24,
+          "type": "WALL_BLADE_EMERGE",
+          "triggerX": 280,
+          "dashTargetX": 90,
+          "dashSpeed": 202
         }
       ],
       "chaosEvents": []
@@ -16870,7 +16873,7 @@
         "y": 66,
         "w": 28,
         "h": 38,
-        "requiredSymbols": 3,
+        "requiredSymbols": 2,
         "startsOpen": false
       },
       "fragment": {
@@ -16903,14 +16906,14 @@
         },
         {
           "id": "level_086_arch_c1",
-          "x": 140,
+          "x": 145,
           "y": 24,
           "w": 72,
           "h": 20
         },
         {
           "id": "level_086_arch_c2",
-          "x": 428,
+          "x": 423,
           "y": 24,
           "w": 72,
           "h": 20
@@ -16919,24 +16922,24 @@
           "id": "level_086_t1_l",
           "x": 16,
           "y": 308,
-          "w": 190,
+          "w": 177,
           "h": 52
         },
         {
           "id": "level_086_t1_split",
-          "x": 206,
+          "x": 193,
           "y": 308,
-          "w": 58,
+          "w": 56,
           "h": 52,
-          "triggerX": 180,
-          "chaosTargetX": 206,
+          "triggerX": 169,
+          "chaosTargetX": 193,
           "chaosTargetY": 380
         },
         {
           "id": "level_086_t1_r",
-          "x": 264,
+          "x": 249,
           "y": 308,
-          "w": 360,
+          "w": 375,
           "h": 52
         },
         {
@@ -16976,36 +16979,27 @@
           "id": "level_086_t3_l",
           "x": 108,
           "y": 104,
-          "w": 210,
+          "w": 186,
           "h": 14
         },
         {
           "id": "level_086_t3_bridge",
-          "x": 340,
+          "x": 318,
           "y": 104,
-          "w": 84,
+          "w": 141,
           "h": 14,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.25
+          "crumbleDelay": 0.63
         },
         {
           "id": "level_086_t3_r",
-          "x": 446,
+          "x": 488,
           "y": 104,
-          "w": 178,
+          "w": 136,
           "h": 14
         }
       ],
       "switches": [
-        {
-          "id": "level_086_sw_t1",
-          "x": 420,
-          "y": 298,
-          "w": 26,
-          "h": 10,
-          "type": "LATCH",
-          "countsForDoor": true
-        },
         {
           "id": "level_086_sw_t2",
           "x": 180,
@@ -17017,7 +17011,7 @@
         },
         {
           "id": "level_086_sw_t3",
-          "x": 256,
+          "x": 248,
           "y": 94,
           "w": 26,
           "h": 10,
@@ -17040,7 +17034,7 @@
         },
         {
           "id": "level_086_pop_t3",
-          "x": 498,
+          "x": 502,
           "y": 92,
           "w": 28,
           "h": 12,
@@ -17115,12 +17109,12 @@
           "id": "level_087_arch_l",
           "x": 16,
           "y": 24,
-          "w": 92,
+          "w": 87,
           "h": 24
         },
         {
           "id": "level_087_arch_m",
-          "x": 268,
+          "x": 263,
           "y": 24,
           "w": 104,
           "h": 16
@@ -17129,7 +17123,7 @@
           "id": "level_087_hub",
           "x": 254,
           "y": 280,
-          "w": 134,
+          "w": 124,
           "h": 80
         },
         {
@@ -17143,9 +17137,9 @@
         },
         {
           "id": "level_087_l_step",
-          "x": 148,
+          "x": 181,
           "y": 244,
-          "w": 84,
+          "w": 48,
           "h": 15,
           "fallOnTouch": true,
           "crumbleDelay": 0.25
@@ -17154,7 +17148,7 @@
           "id": "level_087_l_wing",
           "x": 16,
           "y": 218,
-          "w": 112,
+          "w": 143,
           "h": 142
         },
         {
@@ -17169,12 +17163,12 @@
         },
         {
           "id": "level_087_r_step",
-          "x": 408,
+          "x": 416,
           "y": 244,
-          "w": 82,
+          "w": 71,
           "h": 15,
           "triggerX": 374,
-          "chaosTargetX": 424,
+          "chaosTargetX": 428,
           "chaosTargetY": 234
         },
         {
@@ -17216,9 +17210,9 @@
       "hazards": [
         {
           "id": "level_087_r_pop",
-          "x": 518,
+          "x": 512,
           "y": 206,
-          "w": 28,
+          "w": 22,
           "h": 12,
           "type": "POPUP_SPIKES",
           "triggerDistance": 44,
@@ -17298,9 +17292,9 @@
         },
         {
           "id": "level_088_arch_r1",
-          "x": 552,
+          "x": 550,
           "y": 24,
-          "w": 72,
+          "w": 74,
           "h": 28
         },
         {
@@ -17314,31 +17308,31 @@
           "id": "level_088_arch_l1",
           "x": 16,
           "y": 24,
-          "w": 74,
+          "w": 72,
           "h": 18
         },
         {
           "id": "level_088_bot_l",
           "x": 16,
           "y": 290,
-          "w": 146,
+          "w": 150,
           "h": 70
         },
         {
           "id": "level_088_bot_split",
-          "x": 162,
+          "x": 166,
           "y": 290,
           "w": 58,
           "h": 70,
-          "triggerX": 138,
-          "chaosTargetX": 162,
+          "triggerX": 142,
+          "chaosTargetX": 166,
           "chaosTargetY": 380
         },
         {
           "id": "level_088_bot_r",
-          "x": 220,
+          "x": 224,
           "y": 290,
-          "w": 404,
+          "w": 400,
           "h": 70
         },
         {
@@ -17352,16 +17346,16 @@
         },
         {
           "id": "level_088_cat_r",
-          "x": 384,
+          "x": 393,
           "y": 150,
-          "w": 186,
+          "w": 177,
           "h": 15
         },
         {
           "id": "level_088_cat_m",
-          "x": 228,
+          "x": 226,
           "y": 140,
-          "w": 132,
+          "w": 145,
           "h": 15,
           "becomesDangerousOnTouch": true
         },
@@ -17385,7 +17379,7 @@
         },
         {
           "id": "level_088_sw_top",
-          "x": 278,
+          "x": 284,
           "y": 130,
           "w": 26,
           "h": 10,
@@ -17426,6 +17420,17 @@
           "type": "POPUP_SPIKES",
           "triggerDistance": 44,
           "telegraphDuration": 0.15
+        },
+        {
+          "id": "level_088_cat_wall_blade",
+          "x": -26,
+          "y": 102,
+          "w": 24,
+          "h": 24,
+          "type": "WALL_BLADE_EMERGE",
+          "triggerX": 252,
+          "dashTargetX": 560,
+          "dashSpeed": 199
         }
       ],
       "chaosEvents": []
@@ -17489,12 +17494,12 @@
           "id": "level_089_arch_step1",
           "x": 16,
           "y": 24,
-          "w": 68,
+          "w": 69,
           "h": 28
         },
         {
           "id": "level_089_arch_step2",
-          "x": 84,
+          "x": 85,
           "y": 24,
           "w": 64,
           "h": 14
@@ -17515,18 +17520,18 @@
         },
         {
           "id": "level_089_rev_b1",
-          "x": 316,
+          "x": 324,
           "y": 274,
-          "w": 92,
+          "w": 86,
           "h": 15,
           "fallOnTouch": true,
-          "crumbleDelay": 0.25
+          "crumbleDelay": 0.38
         },
         {
           "id": "level_089_rev_b2",
-          "x": 196,
+          "x": 210,
           "y": 262,
-          "w": 94,
+          "w": 92,
           "h": 15,
           "becomesDangerousOnTouch": true
         },
@@ -17534,7 +17539,7 @@
           "id": "level_089_rev_l",
           "x": 16,
           "y": 260,
-          "w": 156,
+          "w": 170,
           "h": 100
         },
         {
@@ -17550,23 +17555,23 @@
           "id": "level_089_balc_l",
           "x": 108,
           "y": 130,
-          "w": 210,
+          "w": 183,
           "h": 16
         },
         {
           "id": "level_089_balc_m",
-          "x": 342,
+          "x": 313,
           "y": 130,
-          "w": 88,
+          "w": 115,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.25
+          "crumbleDelay": 0.51
         },
         {
           "id": "level_089_balc_r",
-          "x": 452,
+          "x": 450,
           "y": 130,
-          "w": 172,
+          "w": 174,
           "h": 16
         }
       ],
@@ -17679,14 +17684,14 @@
         },
         {
           "id": "level_090_arch_r",
-          "x": 524,
+          "x": 520,
           "y": 24,
-          "w": 100,
+          "w": 104,
           "h": 24
         },
         {
           "id": "level_090_arch_m",
-          "x": 180,
+          "x": 184,
           "y": 24,
           "w": 88,
           "h": 16
@@ -17700,11 +17705,11 @@
         },
         {
           "id": "level_090_slam_down",
-          "x": 158,
+          "x": 161,
           "y": 24,
           "w": 66,
           "h": 36,
-          "crushProximityX": 134,
+          "crushProximityX": 137,
           "crushTargetY": 254,
           "crushSpeed": 375
         },
@@ -17722,15 +17727,15 @@
           "id": "level_090_mat_1",
           "x": 446,
           "y": 222,
-          "w": 78,
+          "w": 82,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
         {
           "id": "level_090_mat_2",
-          "x": 312,
+          "x": 315,
           "y": 174,
-          "w": 86,
+          "w": 94,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
@@ -17738,7 +17743,7 @@
           "id": "level_090_mat_3",
           "x": 176,
           "y": 136,
-          "w": 92,
+          "w": 88,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
@@ -17753,7 +17758,7 @@
       "switches": [
         {
           "id": "level_090_sw_right",
-          "x": 548,
+          "x": 528,
           "y": 280,
           "w": 26,
           "h": 10,
@@ -17762,7 +17767,7 @@
         },
         {
           "id": "level_090_sw_stair",
-          "x": 208,
+          "x": 204,
           "y": 126,
           "w": 26,
           "h": 10,
@@ -17796,6 +17801,17 @@
           "chaseMaxX": 468,
           "chaseSpeed": 130,
           "chaseAccel": 360
+        },
+        {
+          "id": "level_090_pinch_trident",
+          "x": 626,
+          "y": 266,
+          "w": 52,
+          "h": 16,
+          "type": "WALL_TRIDENT",
+          "triggerX": 492,
+          "dashTargetX": 574,
+          "dashSpeed": 312
         }
       ],
       "chaosEvents": [
@@ -17865,14 +17881,14 @@
         },
         {
           "id": "level_091_arch_c1",
-          "x": 140,
+          "x": 134,
           "y": 24,
           "w": 72,
           "h": 20
         },
         {
           "id": "level_091_arch_c2",
-          "x": 428,
+          "x": 434,
           "y": 24,
           "w": 72,
           "h": 20
@@ -17929,25 +17945,25 @@
         },
         {
           "id": "level_091_top_r",
-          "x": 400,
+          "x": 429,
           "y": 154,
-          "w": 140,
+          "w": 111,
           "h": 15
         },
         {
           "id": "level_091_top_mid",
           "x": 276,
           "y": 142,
-          "w": 104,
+          "w": 130,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.25
+          "crumbleDelay": 0.58
         },
         {
           "id": "level_091_top_l",
           "x": 16,
           "y": 130,
-          "w": 240,
+          "w": 233,
           "h": 16
         }
       ],
@@ -17987,7 +18003,7 @@
         },
         {
           "id": "level_091_top_ceil",
-          "x": 454,
+          "x": 450,
           "y": 24,
           "w": 46,
           "h": 14,
@@ -18074,12 +18090,12 @@
           "id": "level_092_arch_l",
           "x": 16,
           "y": 24,
-          "w": 92,
+          "w": 89,
           "h": 24
         },
         {
           "id": "level_092_arch_m",
-          "x": 268,
+          "x": 265,
           "y": 24,
           "w": 104,
           "h": 16
@@ -18103,23 +18119,23 @@
           "id": "level_092_sky_3",
           "x": 278,
           "y": 126,
-          "w": 102,
+          "w": 101,
           "h": 15
         },
         {
           "id": "level_092_sky_4",
-          "x": 406,
+          "x": 405,
           "y": 134,
-          "w": 78,
+          "w": 59,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.25
+          "crumbleDelay": 0.26
         },
         {
           "id": "level_092_sky_5",
-          "x": 506,
+          "x": 492,
           "y": 134,
-          "w": 118,
+          "w": 132,
           "h": 16
         },
         {
@@ -18209,7 +18225,7 @@
         "y": 66,
         "w": 28,
         "h": 38,
-        "requiredSymbols": 3,
+        "requiredSymbols": 2,
         "startsOpen": false
       },
       "fragment": {
@@ -18265,24 +18281,24 @@
           "id": "level_093_t1_l",
           "x": 16,
           "y": 308,
-          "w": 190,
+          "w": 195,
           "h": 52
         },
         {
           "id": "level_093_t1_split",
-          "x": 206,
+          "x": 211,
           "y": 308,
-          "w": 58,
+          "w": 56,
           "h": 52,
-          "triggerX": 180,
-          "chaosTargetX": 206,
+          "triggerX": 187,
+          "chaosTargetX": 211,
           "chaosTargetY": 380
         },
         {
           "id": "level_093_t1_r",
-          "x": 264,
+          "x": 267,
           "y": 308,
-          "w": 360,
+          "w": 357,
           "h": 52
         },
         {
@@ -18322,36 +18338,27 @@
           "id": "level_093_t3_l",
           "x": 108,
           "y": 104,
-          "w": 210,
+          "w": 203,
           "h": 14
         },
         {
           "id": "level_093_t3_bridge",
           "x": 340,
           "y": 104,
-          "w": 84,
+          "w": 95,
           "h": 14,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.24
+          "crumbleDelay": 0.42
         },
         {
           "id": "level_093_t3_r",
-          "x": 446,
+          "x": 464,
           "y": 104,
-          "w": 178,
+          "w": 160,
           "h": 14
         }
       ],
       "switches": [
-        {
-          "id": "level_093_sw_t1",
-          "x": 420,
-          "y": 298,
-          "w": 26,
-          "h": 10,
-          "type": "LATCH",
-          "countsForDoor": true
-        },
         {
           "id": "level_093_sw_t2",
           "x": 180,
@@ -18363,7 +18370,7 @@
         },
         {
           "id": "level_093_sw_t3",
-          "x": 256,
+          "x": 248,
           "y": 94,
           "w": 26,
           "h": 10,
@@ -18386,7 +18393,7 @@
         },
         {
           "id": "level_093_pop_t3",
-          "x": 498,
+          "x": 502,
           "y": 92,
           "w": 28,
           "h": 12,
@@ -18461,12 +18468,12 @@
           "id": "level_094_arch_step1",
           "x": 16,
           "y": 24,
-          "w": 68,
+          "w": 71,
           "h": 28
         },
         {
           "id": "level_094_arch_step2",
-          "x": 84,
+          "x": 87,
           "y": 24,
           "w": 64,
           "h": 14
@@ -18482,7 +18489,7 @@
           "id": "level_094_hub",
           "x": 254,
           "y": 280,
-          "w": 134,
+          "w": 124,
           "h": 80
         },
         {
@@ -18496,18 +18503,18 @@
         },
         {
           "id": "level_094_l_step",
-          "x": 148,
+          "x": 133,
           "y": 244,
-          "w": 84,
+          "w": 99,
           "h": 15,
           "fallOnTouch": true,
-          "crumbleDelay": 0.24
+          "crumbleDelay": 0.44
         },
         {
           "id": "level_094_l_wing",
           "x": 16,
           "y": 218,
-          "w": 112,
+          "w": 95,
           "h": 142
         },
         {
@@ -18522,12 +18529,12 @@
         },
         {
           "id": "level_094_r_step",
-          "x": 408,
+          "x": 416,
           "y": 244,
-          "w": 82,
+          "w": 70,
           "h": 15,
           "triggerX": 374,
-          "chaosTargetX": 424,
+          "chaosTargetX": 428,
           "chaosTargetY": 234
         },
         {
@@ -18557,7 +18564,7 @@
         },
         {
           "id": "level_094_sw_right",
-          "x": 556,
+          "x": 544,
           "y": 208,
           "w": 26,
           "h": 10,
@@ -18569,9 +18576,9 @@
       "hazards": [
         {
           "id": "level_094_r_pop",
-          "x": 518,
+          "x": 512,
           "y": 206,
-          "w": 28,
+          "w": 22,
           "h": 12,
           "type": "POPUP_SPIKES",
           "triggerDistance": 44,
@@ -18579,14 +18586,25 @@
         },
         {
           "id": "level_094_saw_gap",
-          "x": 388,
-          "y": 222,
+          "x": 386,
+          "y": 220,
           "w": 22,
           "h": 22,
           "type": "SAW_GEAR",
           "moveAxis": "y",
-          "moveRange": 26,
+          "moveRange": 24,
           "moveSpeed": 2.57
+        },
+        {
+          "id": "level_094_r_trident",
+          "x": 626,
+          "y": 194,
+          "w": 50,
+          "h": 16,
+          "type": "WALL_TRIDENT",
+          "triggerX": 526,
+          "dashTargetX": 576,
+          "dashSpeed": 308
         }
       ],
       "chaosEvents": []
@@ -18662,14 +18680,14 @@
         },
         {
           "id": "level_095_arch_r",
-          "x": 524,
+          "x": 518,
           "y": 24,
-          "w": 100,
+          "w": 106,
           "h": 24
         },
         {
           "id": "level_095_arch_m",
-          "x": 180,
+          "x": 186,
           "y": 24,
           "w": 88,
           "h": 16
@@ -18678,24 +18696,24 @@
           "id": "level_095_bot_l",
           "x": 16,
           "y": 290,
-          "w": 146,
+          "w": 154,
           "h": 70
         },
         {
           "id": "level_095_bot_split",
-          "x": 162,
+          "x": 170,
           "y": 290,
           "w": 58,
           "h": 70,
-          "triggerX": 138,
-          "chaosTargetX": 162,
+          "triggerX": 146,
+          "chaosTargetX": 170,
           "chaosTargetY": 380
         },
         {
           "id": "level_095_bot_r",
-          "x": 220,
+          "x": 228,
           "y": 290,
-          "w": 404,
+          "w": 396,
           "h": 70
         },
         {
@@ -18709,16 +18727,16 @@
         },
         {
           "id": "level_095_cat_r",
-          "x": 384,
+          "x": 374,
           "y": 150,
-          "w": 186,
+          "w": 196,
           "h": 15
         },
         {
           "id": "level_095_cat_m",
-          "x": 228,
+          "x": 240,
           "y": 140,
-          "w": 132,
+          "w": 107,
           "h": 15,
           "becomesDangerousOnTouch": true
         },
@@ -18726,7 +18744,7 @@
           "id": "level_095_cat_l",
           "x": 16,
           "y": 130,
-          "w": 188,
+          "w": 195,
           "h": 16
         }
       ],
@@ -18742,7 +18760,7 @@
         },
         {
           "id": "level_095_sw_top",
-          "x": 278,
+          "x": 282,
           "y": 130,
           "w": 26,
           "h": 10,
@@ -18848,7 +18866,7 @@
         },
         {
           "id": "level_096_arch_tooth1",
-          "x": 112,
+          "x": 108,
           "y": 24,
           "w": 58,
           "h": 18
@@ -18857,12 +18875,12 @@
           "id": "level_096_arch_tooth2",
           "x": 290,
           "y": 24,
-          "w": 60,
+          "w": 64,
           "h": 22
         },
         {
           "id": "level_096_arch_tooth3",
-          "x": 468,
+          "x": 472,
           "y": 24,
           "w": 58,
           "h": 18
@@ -18876,18 +18894,18 @@
         },
         {
           "id": "level_096_rev_b1",
-          "x": 316,
+          "x": 295,
           "y": 274,
-          "w": 92,
+          "w": 115,
           "h": 15,
           "fallOnTouch": true,
-          "crumbleDelay": 0.24
+          "crumbleDelay": 0.51
         },
         {
           "id": "level_096_rev_b2",
-          "x": 196,
+          "x": 194,
           "y": 262,
-          "w": 94,
+          "w": 79,
           "h": 15,
           "becomesDangerousOnTouch": true
         },
@@ -18895,7 +18913,7 @@
           "id": "level_096_rev_l",
           "x": 16,
           "y": 260,
-          "w": 156,
+          "w": 154,
           "h": 100
         },
         {
@@ -18911,23 +18929,23 @@
           "id": "level_096_balc_l",
           "x": 108,
           "y": 130,
-          "w": 210,
+          "w": 212,
           "h": 16
         },
         {
           "id": "level_096_balc_m",
           "x": 342,
           "y": 130,
-          "w": 88,
+          "w": 46,
           "h": 15,
           "crumbleAfterTouch": true,
           "crumbleDelay": 0.24
         },
         {
           "id": "level_096_balc_r",
-          "x": 452,
+          "x": 410,
           "y": 130,
-          "w": 172,
+          "w": 214,
           "h": 16
         }
       ],
@@ -19044,7 +19062,7 @@
         },
         {
           "id": "level_097_arch_crown",
-          "x": 244,
+          "x": 243,
           "y": 24,
           "w": 152,
           "h": 20
@@ -19053,7 +19071,7 @@
           "id": "level_097_arch_wing_l",
           "x": 16,
           "y": 24,
-          "w": 56,
+          "w": 57,
           "h": 16
         },
         {
@@ -19072,37 +19090,37 @@
         },
         {
           "id": "level_097_slam_down",
-          "x": 158,
+          "x": 165,
           "y": 24,
           "w": 66,
           "h": 36,
-          "crushProximityX": 134,
+          "crushProximityX": 141,
           "crushTargetY": 254,
           "crushSpeed": 379
         },
         {
           "id": "level_097_pillar_up",
-          "x": 334,
+          "x": 329,
           "y": 292,
           "w": 66,
           "h": 68,
-          "crushProximityX": 308,
+          "crushProximityX": 303,
           "crushTargetY": 170,
           "crushSpeed": 384
         },
         {
           "id": "level_097_mat_1",
-          "x": 446,
+          "x": 441,
           "y": 222,
-          "w": 78,
+          "w": 91,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
         {
           "id": "level_097_mat_2",
-          "x": 312,
+          "x": 313,
           "y": 174,
-          "w": 86,
+          "w": 81,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
@@ -19110,7 +19128,7 @@
           "id": "level_097_mat_3",
           "x": 176,
           "y": 136,
-          "w": 92,
+          "w": 87,
           "h": 14,
           "visibility": "APPEAR_ON_TRIGGER"
         },
@@ -19134,7 +19152,7 @@
         },
         {
           "id": "level_097_sw_stair",
-          "x": 208,
+          "x": 204,
           "y": 126,
           "w": 26,
           "h": 10,
@@ -19153,6 +19171,17 @@
           "type": "POPUP_SPIKES",
           "triggerDistance": 46,
           "telegraphDuration": 0.14
+        },
+        {
+          "id": "level_097_pinch_wall_blade",
+          "x": 628,
+          "y": 262,
+          "w": 24,
+          "h": 24,
+          "type": "WALL_BLADE_EMERGE",
+          "triggerX": 305,
+          "dashTargetX": 70,
+          "dashSpeed": 207
         }
       ],
       "chaosEvents": [
@@ -19227,14 +19256,14 @@
         },
         {
           "id": "level_098_arch_c1",
-          "x": 140,
+          "x": 142,
           "y": 24,
           "w": 72,
           "h": 20
         },
         {
           "id": "level_098_arch_c2",
-          "x": 428,
+          "x": 426,
           "y": 24,
           "w": 72,
           "h": 20
@@ -19250,7 +19279,7 @@
           "id": "level_098_isl_2",
           "x": 142,
           "y": 244,
-          "w": 76,
+          "w": 69,
           "h": 15,
           "triggerX": 108,
           "chaosTargetX": 160,
@@ -19282,23 +19311,23 @@
           "id": "level_098_sky_l",
           "x": 36,
           "y": 122,
-          "w": 224,
+          "w": 195,
           "h": 15
         },
         {
           "id": "level_098_sky_m",
-          "x": 284,
+          "x": 279,
           "y": 122,
-          "w": 124,
+          "w": 92,
           "h": 15,
           "crumbleAfterTouch": true,
-          "crumbleDelay": 0.24
+          "crumbleDelay": 0.41
         },
         {
           "id": "level_098_sky_r",
-          "x": 432,
+          "x": 403,
           "y": 118,
-          "w": 192,
+          "w": 221,
           "h": 16
         }
       ],
@@ -19314,7 +19343,7 @@
         },
         {
           "id": "level_098_sw_sky",
-          "x": 468,
+          "x": 476,
           "y": 108,
           "w": 26,
           "h": 10,
@@ -19334,14 +19363,14 @@
         },
         {
           "id": "level_098_saw_vert",
-          "x": 260,
-          "y": 102,
-          "w": 26,
-          "h": 26,
+          "x": 244,
+          "y": 100,
+          "w": 22,
+          "h": 22,
           "type": "SAW_GEAR",
           "moveAxis": "y",
-          "moveRange": 28,
-          "moveSpeed": 2.6
+          "moveRange": 24,
+          "moveSpeed": 2.69
         },
         {
           "id": "level_098_lunge_sky",
@@ -19350,8 +19379,8 @@
           "w": 24,
           "h": 12,
           "type": "STATIC_SPIKES",
-          "triggerX": 476,
-          "dashTargetX": 506,
+          "triggerX": 486,
+          "dashTargetX": 510,
           "dashSpeed": 285
         }
       ],
@@ -19410,12 +19439,12 @@
           "id": "level_099_arch_l",
           "x": 16,
           "y": 24,
-          "w": 92,
+          "w": 97,
           "h": 24
         },
         {
           "id": "level_099_arch_m",
-          "x": 268,
+          "x": 273,
           "y": 24,
           "w": 104,
           "h": 16
@@ -19424,14 +19453,14 @@
           "id": "level_099_ice_start",
           "x": 16,
           "y": 290,
-          "w": 116,
+          "w": 120,
           "h": 70
         },
         {
           "id": "level_099_ice_bot",
-          "x": 152,
+          "x": 154,
           "y": 282,
-          "w": 286,
+          "w": 284,
           "h": 16,
           "surfaceType": "ICE_SLIPPERY"
         },
@@ -19455,7 +19484,7 @@
           "id": "level_099_ice_top_l",
           "x": 16,
           "y": 146,
-          "w": 310,
+          "w": 304,
           "h": 15,
           "surfaceType": "ICE_SLIPPERY"
         },
@@ -19491,7 +19520,7 @@
         },
         {
           "id": "level_099_sw_top_l",
-          "x": 64,
+          "x": 96,
           "y": 136,
           "w": 26,
           "h": 10,
@@ -19531,11 +19560,22 @@
           "type": "CHASING_SAW_BLADE",
           "chaseMode": "RAIL_X",
           "hiddenUntilTrigger": true,
-          "triggerX": 144,
+          "triggerX": 146,
           "chaseMinX": 20,
           "chaseMaxX": 432,
           "chaseSpeed": 128,
           "chaseAccel": 340
+        },
+        {
+          "id": "level_099_ice_trident",
+          "x": -54,
+          "y": 122,
+          "w": 54,
+          "h": 16,
+          "type": "WALL_TRIDENT",
+          "triggerX": 162,
+          "dashTargetX": 16,
+          "dashSpeed": 313
         }
       ],
       "chaosEvents": []
@@ -19558,7 +19598,7 @@
         "y": 90,
         "w": 28,
         "h": 38,
-        "requiredSymbols": 3,
+        "requiredSymbols": 2,
         "startsOpen": false,
         "dodgesOnceTo": {
           "x": 572,
@@ -19619,9 +19659,9 @@
         },
         {
           "id": "level_100_arch_r1",
-          "x": 552,
+          "x": 547,
           "y": 24,
-          "w": 72,
+          "w": 77,
           "h": 28
         },
         {
@@ -19635,7 +19675,7 @@
           "id": "level_100_arch_l1",
           "x": 16,
           "y": 24,
-          "w": 74,
+          "w": 69,
           "h": 18
         },
         {
@@ -19673,16 +19713,16 @@
           "id": "level_100_gm_top_bridge",
           "x": 234,
           "y": 128,
-          "w": 164,
+          "w": 158,
           "h": 15
         },
         {
           "id": "level_100_gm_crush",
-          "x": 282,
+          "x": 288,
           "y": 24,
           "w": 60,
           "h": 32,
-          "crushProximityX": 254,
+          "crushProximityX": 260,
           "crushTargetY": 96,
           "crushSpeed": 385
         },
@@ -19705,17 +19745,8 @@
           "countsForDoor": true
         },
         {
-          "id": "level_100_sw_gm_2",
-          "x": 136,
-          "y": 118,
-          "w": 26,
-          "h": 10,
-          "type": "LATCH",
-          "countsForDoor": true
-        },
-        {
           "id": "level_100_sw_gm_3",
-          "x": 356,
+          "x": 344,
           "y": 118,
           "w": 26,
           "h": 10,

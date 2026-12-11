@@ -1,8 +1,8 @@
 extends Area2D
 class_name DoorController
 
-## Mandatory Exit Door controller present in all 20 levels.
-## States: LOCKED -> UNLOCKING -> OPEN -> COMPLETED (PRD Section 3 & Section 4.3).
+## Mandatory Exit Door controller present in all 100 levels.
+## States: LOCKED -> UNLOCKING -> OPEN -> COMPLETED (always requires 2 keys).
 
 enum DoorState { LOCKED, UNLOCKING, OPEN, COMPLETED }
 
@@ -10,7 +10,7 @@ signal door_unlocked(level_id: String)
 signal level_completed(level_id: String)
 
 @export var level_id: String = "level_001"
-@export var required_symbols: int = 1
+@export var required_symbols: int = 2
 @export var starts_open: bool = false
 
 var current_state: DoorState = DoorState.LOCKED

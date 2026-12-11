@@ -80,7 +80,9 @@ export function createRoomRuntimeState(
     const isTriggeredTrap =
       def.type === 'POPUP_SPIKES' ||
       def.type === 'FALLING_CEILING_SPIKE' ||
-      def.type === 'RETRACTING_SPIKES';
+      def.type === 'RETRACTING_SPIKES' ||
+      def.type === 'WALL_BLADE_EMERGE' ||
+      def.type === 'WALL_TRIDENT';
     const isHiddenBlade =
       def.type === 'CHASING_SAW_BLADE' && Boolean(def.hiddenUntilTrigger);
     return {
@@ -243,6 +245,51 @@ export function respawnFromCheckpoint(
   }
 
   // Re-evaluate platform solidity in case anchorActive unlocked a materializing bridge
+  for (const plat of fresh.platforms) {
+    plat.isSolid = evaluatePlatformSolidity(
+      plat.def,
+      'NORMAL',
+      'A',
+      fresh.anchorActive,
+      false
+    );
+  }
+
+  return fresh;
+}
+
+/**
+ * Respawns the player at the level's starting position after ANY death while preserving
+ * collected keys for the current attempt session, and resetting traps, doors, and platforms.
+ * Only leaving the level or triggering an explicit restart resets collected keys back to 0/2.
+ */
+export function respawnFromDeathKeepingKeys(
+  prevRoom: RoomRuntimeState,
+  nextAttempt: number
+): RoomRuntimeState {
+  const fresh = createRoomRuntimeState(prevRoom.level, nextAttempt);
+  fresh.player.spawnGraceTimer = 0.35;
+  fresh.fragmentCollected = prevRoom.fragmentCollected;
+  fresh.anchorActive = prevRoom.anchorActive;
+
+  const collectedIds = new Set(
+    prevRoom.switches.filter((s) => s.activated).map((s) => s.def.id)
+  );
+  for (const sw of fresh.switches) {
+    if (collectedIds.has(sw.def.id)) {
+      sw.activated = true;
+      sw.hasRelocated = true;
+    }
+  }
+
+  const activeCount = fresh.switches.filter(
+    (s) => s.def.countsForDoor && s.activated
+  ).length;
+  fresh.activatedSymbols = activeCount;
+  if (activeCount >= fresh.requiredSymbols) {
+    fresh.doorState = 'OPEN';
+  }
+
   for (const plat of fresh.platforms) {
     plat.isSolid = evaluatePlatformSolidity(
       plat.def,
@@ -434,9 +481,34 @@ export function stepRoomSimulation(
     }
   }
 
-  // Allow entering an already-open Exit Door even during brief unlock hitstop
+  // Check Fake Exit Doors first (always fatal trap, never completes level)
+  for (const fd of state.fakeDoors) {
+    if (fd.triggered) continue;
+    if (
+      aabbIntersects(
+        state.player.x,
+        state.player.y,
+        state.player.w,
+        state.player.h,
+        fd.def.x + 2,
+        fd.def.y + 2,
+        fd.def.w - 4,
+        fd.def.h - 2
+      )
+    ) {
+      fd.triggered = true;
+      state.player.isDead = true;
+      state.player.deathTimer = 0.25;
+      state.player.deathReason = fd.def.vanishMessage ?? 'IT WAS A TROLL DOOR!';
+      state.player.animState = 'death';
+      state.cameraTrauma = 0.7;
+      events.push('player_death');
+      return { events, levelCompletedNow: false, levelFailedNow: false };
+    }
+  }
+
+  // Check player entry into Exit Door (requires all 2 keys; locked entry triggers death & restart)
   if (
-    (state.doorState === 'OPEN' || state.doorState === 'UNLOCKING') &&
     aabbIntersects(
       state.player.x,
       state.player.y,
@@ -448,13 +520,22 @@ export function stepRoomSimulation(
       earlyDoor.h - 2
     )
   ) {
-    state.doorState = 'COMPLETED';
-    state.player.vx = 0;
-    state.player.vy = 0;
-    state.player.animState = 'celebrate';
-    state.completedAtMs = Math.round(state.elapsedTime * 1000);
-    events.push('level_complete');
-    return { events, levelCompletedNow: true };
+    if (state.doorState === 'OPEN' || state.doorState === 'UNLOCKING') {
+      state.doorState = 'COMPLETED';
+      state.player.vx = 0;
+      state.player.vy = 0;
+      state.player.animState = 'celebrate';
+      state.completedAtMs = Math.round(state.elapsedTime * 1000);
+      events.push('level_complete');
+      return { events, levelCompletedNow: true };
+    }
+    state.player.isDead = true;
+    state.player.deathTimer = 0.25;
+    state.player.deathReason = 'DOOR LOCKED — NEED 2 KEYS!';
+    state.player.animState = 'death';
+    state.cameraTrauma = 0.7;
+    events.push('player_death');
+    return { events, levelCompletedNow: false, levelFailedNow: false };
   }
 
   if (state.hitstopTimer > 0) {
@@ -505,7 +586,7 @@ export function stepRoomSimulation(
     }
   }
 
-  // 5. Evaluate Fake Exit Doors
+  // 5. Evaluate Fake Exit Doors (always fatal trap, never completes level)
   for (const fd of state.fakeDoors) {
     if (fd.triggered) continue;
     if (
@@ -514,26 +595,20 @@ export function stepRoomSimulation(
         state.player.y,
         state.player.w,
         state.player.h,
-        fd.def.x,
-        fd.def.y,
-        fd.def.w,
-        fd.def.h
+        fd.def.x + 2,
+        fd.def.y + 2,
+        fd.def.w - 4,
+        fd.def.h - 2
       )
     ) {
       fd.triggered = true;
-      if (fd.def.lethalOnTouch) {
-        state.player.isDead = true;
-        state.player.deathTimer = 0.25;
-        state.player.deathReason = 'IT WAS A TROLL DOOR!';
-        state.player.animState = 'death';
-        state.cameraTrauma = 0.7;
-        events.push('player_death');
-        return { events, levelCompletedNow: false, levelFailedNow: false };
-      }
-      state.statusBanner = fd.def.vanishMessage ?? 'FAKE DOOR! FIND THE REAL EXIT!';
-      state.statusBannerTimer = 1.5;
-      state.cameraTrauma = Math.min(1, state.cameraTrauma + 0.3);
-      events.push('trap_warning');
+      state.player.isDead = true;
+      state.player.deathTimer = 0.25;
+      state.player.deathReason = fd.def.vanishMessage ?? 'IT WAS A TROLL DOOR!';
+      state.player.animState = 'death';
+      state.cameraTrauma = 0.7;
+      events.push('player_death');
+      return { events, levelCompletedNow: false, levelFailedNow: false };
     }
   }
 
@@ -1358,6 +1433,8 @@ export function stepRoomSimulation(
       typeof haz.def.dashTargetX === 'number' &&
       haz.def.type !== 'CHASING_SPIKE_WALL' &&
       haz.def.type !== 'CHASING_SAW_BLADE' &&
+      haz.def.type !== 'WALL_BLADE_EMERGE' &&
+      haz.def.type !== 'WALL_TRIDENT' &&
       !haz.dashTriggered &&
       onSameHazardDeck
     ) {
@@ -1380,7 +1457,9 @@ export function stepRoomSimulation(
       haz.dashTriggered &&
       typeof haz.def.dashTargetX === 'number' &&
       haz.def.type !== 'CHASING_SPIKE_WALL' &&
-      haz.def.type !== 'CHASING_SAW_BLADE'
+      haz.def.type !== 'CHASING_SAW_BLADE' &&
+      haz.def.type !== 'WALL_BLADE_EMERGE' &&
+      haz.def.type !== 'WALL_TRIDENT'
     ) {
       const dashSpd = haz.def.dashSpeed ?? 270;
       if (haz.currentX < haz.def.dashTargetX) {
@@ -1643,17 +1722,124 @@ export function stepRoomSimulation(
         haz.state = 'DORMANT';
         haz.isLethalNow = false;
       }
+    } else if (haz.def.type === 'WALL_BLADE_EMERGE') {
+      const targetX = haz.def.dashTargetX ?? 320;
+      const trigX = haz.def.triggerX ?? 320;
+      const spd = haz.def.dashSpeed ?? 185;
+      const chasesLeft = targetX < haz.def.x;
+      if (haz.state === 'DORMANT') {
+        haz.isLethalNow = false;
+        haz.currentX = haz.def.x;
+        haz.currentY = haz.def.y;
+        if (
+          (state.player.spawnGraceTimer ?? 0) <= 0 &&
+          !haz.dashTriggered &&
+          Math.abs(playerCy - hazCy) <= 84
+        ) {
+          const hit = chasesLeft
+            ? state.player.x >= trigX
+            : state.player.x <= trigX;
+          if (hit) {
+            haz.dashTriggered = true;
+            haz.state = 'ACTIVE';
+            haz.timer = 0;
+            haz.isLethalNow = true;
+            events.push('blade_chase');
+          }
+        }
+      } else if (haz.state === 'ACTIVE') {
+        haz.isLethalNow = true;
+        haz.spinAngle = (haz.spinAngle ?? 0) + 18 * dt;
+        if (haz.timer <= 0) {
+          const step = spd * dt;
+          if (Math.abs(targetX - haz.currentX) <= step) {
+            haz.currentX = targetX;
+            haz.timer = 0.25;
+          } else {
+            haz.currentX += Math.sign(targetX - haz.currentX) * step;
+          }
+        } else {
+          haz.timer -= dt;
+          if (haz.timer <= 0) {
+            haz.state = 'COOLDOWN';
+            haz.isLethalNow = false;
+          }
+        }
+      } else if (haz.state === 'COOLDOWN') {
+        haz.isLethalNow = false;
+        haz.spinAngle = (haz.spinAngle ?? 0) + 10 * dt;
+        const step = spd * 0.85 * dt;
+        if (Math.abs(haz.def.x - haz.currentX) <= step) {
+          haz.currentX = haz.def.x;
+          haz.state = 'DORMANT';
+        } else {
+          haz.currentX += Math.sign(haz.def.x - haz.currentX) * step;
+        }
+      }
+    } else if (haz.def.type === 'WALL_TRIDENT') {
+      const targetX = haz.def.dashTargetX ?? haz.def.x;
+      const trigX = haz.def.triggerX ?? haz.def.x;
+      const spd = haz.def.dashSpeed ?? 290;
+      const emergesLeftward = targetX < haz.def.x;
+      if (haz.state === 'DORMANT') {
+        haz.isLethalNow = false;
+        haz.currentX = haz.def.x;
+        haz.currentY = haz.def.y;
+        if (
+          (state.player.spawnGraceTimer ?? 0) <= 0 &&
+          !haz.dashTriggered &&
+          Math.abs(playerCy - hazCy) <= 68
+        ) {
+          const hit = emergesLeftward
+            ? state.player.x >= trigX
+            : state.player.x <= trigX;
+          if (hit) {
+            haz.dashTriggered = true;
+            haz.state = 'ACTIVE';
+            haz.timer = 0;
+            haz.isLethalNow = true;
+            events.push('trap_activate');
+          }
+        }
+      } else if (haz.state === 'ACTIVE') {
+        haz.isLethalNow = true;
+        if (haz.timer <= 0) {
+          const step = spd * dt;
+          if (Math.abs(targetX - haz.currentX) <= step) {
+            haz.currentX = targetX;
+            haz.timer = 0.65;
+          } else {
+            haz.currentX += Math.sign(targetX - haz.currentX) * step;
+          }
+        } else {
+          haz.timer -= dt;
+          if (haz.timer <= 0) {
+            haz.state = 'COOLDOWN';
+            haz.isLethalNow = false;
+          }
+        }
+      } else if (haz.state === 'COOLDOWN') {
+        haz.isLethalNow = false;
+        const step = spd * 0.68 * dt;
+        if (Math.abs(haz.def.x - haz.currentX) <= step) {
+          haz.currentX = haz.def.x;
+          haz.state = 'DORMANT';
+        } else {
+          haz.currentX += Math.sign(haz.def.x - haz.currentX) * step;
+        }
+      }
     } else if (haz.def.type !== 'CHASING_SAW_BLADE') {
       haz.state = 'ACTIVE';
       haz.isLethalNow = true;
     }
 
-    // Precision hitbox check: circular blade hitboxes for SAW_GEAR / CHASING_SAW_BLADE, AABB for spikes/walls
+    // Precision hitbox check: circular blade hitboxes for blade traps, AABB for spikes/walls/tridents
     let playerHitByHazard = false;
     if ((state.player.spawnGraceTimer ?? 0) <= 0 && haz.isLethalNow) {
       if (
         haz.def.type === 'SAW_GEAR' ||
-        haz.def.type === 'CHASING_SAW_BLADE'
+        haz.def.type === 'CHASING_SAW_BLADE' ||
+        haz.def.type === 'WALL_BLADE_EMERGE'
       ) {
         const bcx = haz.currentX + haz.def.w / 2;
         const bcy = haz.currentY + haz.def.h / 2;
@@ -1694,6 +1880,10 @@ export function stepRoomSimulation(
           ? 'CRUSHED BY ADVANCING SPIKE WALL!'
           : haz.def.type === 'CHASING_SAW_BLADE'
           ? 'SHREDDED BY CHASING CUTTING BLADE!'
+          : haz.def.type === 'WALL_BLADE_EMERGE'
+          ? 'SHREDDED BY SURPRISE BLADE!'
+          : haz.def.type === 'WALL_TRIDENT'
+          ? 'IMPALED BY WALL TRIDENT!'
           : haz.def.type === 'SAW_GEAR'
           ? 'SHREDDED BY CUTTING BLADE!'
           : 'IMPALED ON CRIMSON SPIKES!';
@@ -1869,12 +2059,11 @@ export function stepRoomSimulation(
     events.push('door_unlock');
   }
 
-  // 17. Check Player Entry Into Open Exit Door
+  // 17. Check Player Entry Into Exit Door (complete only with both keys; otherwise death & restart)
   const door = state.level.door;
   const isDoorOpen =
     state.doorState === 'OPEN' || state.doorState === 'UNLOCKING';
   if (
-    isDoorOpen &&
     aabbIntersects(
       state.player.x,
       state.player.y,
@@ -1886,13 +2075,22 @@ export function stepRoomSimulation(
       door.h - 2
     )
   ) {
-    state.doorState = 'COMPLETED';
-    state.player.vx = 0;
-    state.player.vy = 0;
-    state.player.animState = 'celebrate';
-    state.completedAtMs = Math.round(state.elapsedTime * 1000);
-    events.push('level_complete');
-    return { events, levelCompletedNow: true };
+    if (isDoorOpen) {
+      state.doorState = 'COMPLETED';
+      state.player.vx = 0;
+      state.player.vy = 0;
+      state.player.animState = 'celebrate';
+      state.completedAtMs = Math.round(state.elapsedTime * 1000);
+      events.push('level_complete');
+      return { events, levelCompletedNow: true };
+    }
+    state.player.isDead = true;
+    state.player.deathTimer = 0.25;
+    state.player.deathReason = 'DOOR LOCKED — NEED 2 KEYS!';
+    state.player.animState = 'death';
+    state.cameraTrauma = 0.7;
+    events.push('player_death');
+    return { events, levelCompletedNow: false, levelFailedNow: false };
   }
 
   return { events, levelCompletedNow: false };
