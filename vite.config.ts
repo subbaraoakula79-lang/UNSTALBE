@@ -13,6 +13,59 @@ export default defineConfig(() => {
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
       {
+        name: 'serve-android-deliverables',
+        configureServer(server) {
+          server.middlewares.use((req, res, next) => {
+            const urlPath = (req.url || '').split('?')[0];
+            const downloads: Record<string, {file: string; mime: string; name: string}> = {
+              '/downloads/UNSTABLE_debug.apk': {
+                file: path.resolve(__dirname, 'UNSTABLE_Android_Deliverable/UNSTABLE_debug.apk'),
+                mime: 'application/vnd.android.package-archive',
+                name: 'UNSTABLE_debug.apk',
+              },
+              '/downloads/UNSTABLE_godot_project.zip': {
+                file: path.resolve(__dirname, 'UNSTABLE_Android_Deliverable/UNSTABLE_godot_project.zip'),
+                mime: 'application/zip',
+                name: 'UNSTABLE_godot_project.zip',
+              },
+            };
+            const target = downloads[urlPath];
+            if (!target || !fs.existsSync(target.file)) {
+              return next();
+            }
+            const stat = fs.statSync(target.file);
+            res.statusCode = 200;
+            res.setHeader('Content-Type', target.mime);
+            res.setHeader('Content-Length', String(stat.size));
+            res.setHeader('Content-Disposition', `attachment; filename="${target.name}"`);
+            res.setHeader('Cache-Control', 'no-cache');
+            if (req.method === 'HEAD') {
+              res.end();
+              return;
+            }
+            fs.createReadStream(target.file).pipe(res);
+          });
+        },
+        closeBundle(error?: Error): void {
+          if (error) {
+            return;
+          }
+          const distDir = path.resolve(__dirname, 'dist');
+          const distDownloads = path.resolve(distDir, 'downloads');
+          const apkSrc = path.resolve(__dirname, 'UNSTABLE_Android_Deliverable/UNSTABLE_debug.apk');
+          const zipSrc = path.resolve(__dirname, 'UNSTABLE_Android_Deliverable/UNSTABLE_godot_project.zip');
+          if (fs.existsSync(distDir)) {
+            fs.mkdirSync(distDownloads, {recursive: true});
+            if (fs.existsSync(apkSrc)) {
+              fs.copyFileSync(apkSrc, path.resolve(distDownloads, 'UNSTABLE_debug.apk'));
+            }
+            if (fs.existsSync(zipSrc)) {
+              fs.copyFileSync(zipSrc, path.resolve(distDownloads, 'UNSTABLE_godot_project.zip'));
+            }
+          }
+        },
+      },
+      {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
         closeBundle(error?: Error): void {

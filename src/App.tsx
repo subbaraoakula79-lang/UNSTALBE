@@ -924,8 +924,26 @@ export default function App() {
           <div className="pointer-events-none fixed bottom-5 left-3 sm:left-5 h-10 w-16 sm:w-28 bg-[#24140B] border-t-[3px] border-r-[3px] border-[#140A05]" />
           <div className="pointer-events-none fixed bottom-5 right-3 sm:right-5 h-14 w-16 sm:w-28 bg-[#24140B] border-t-[3px] border-l-[3px] border-[#140A05]" />
 
-          {/* Top Bar: Clean Top-Right Exit Game Button Only */}
-          <div className="relative z-10 flex w-full items-center justify-end px-2 pt-1">
+          {/* Top Bar: Direct Android APK & Godot Project Downloads + Top-Right Exit Game Button */}
+          <div className="relative z-10 flex w-full items-center justify-between gap-2 px-2 pt-1">
+            <div className="flex items-center gap-2">
+              <a
+                href="/downloads/UNSTABLE_debug.apk"
+                download="UNSTABLE_debug.apk"
+                aria-label="Download UNSTABLE Android APK (46 MB)"
+                className="flex h-9 items-center gap-1.5 border-2 border-[#180C06] bg-[#9333EA] px-3 font-mono text-xs font-extrabold text-[#FFF7E6] shadow-[3px_3px_0_#180C06] hover:bg-[#A855F7] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+              >
+                <span>↓ DOWNLOAD APK (46 MB)</span>
+              </a>
+              <a
+                href="/downloads/UNSTABLE_godot_project.zip"
+                download="UNSTABLE_godot_project.zip"
+                aria-label="Download Godot 4.3 Project ZIP"
+                className="hidden sm:flex h-9 items-center gap-1.5 border-2 border-[#180C06] bg-[#24140B] px-3 font-mono text-xs font-extrabold text-[#FACC15] shadow-[3px_3px_0_#180C06] hover:bg-[#3A2112] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+              >
+                <span>↓ GODOT ZIP</span>
+              </a>
+            </div>
             <button
               type="button"
               onClick={() => setActiveModal('EXIT_CONFIRM')}
