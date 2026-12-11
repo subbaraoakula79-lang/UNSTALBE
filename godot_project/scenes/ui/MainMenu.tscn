@@ -18,15 +18,15 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.847059, 0.603922, 0.294118, 1)
+color = Color(0.105882, 0.0470588, 0.188235, 1)
 
 [node name="FrameBorderTop" type="ColorRect" parent="."]
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
-offset_bottom = 24.0
+offset_bottom = 14.0
 grow_horizontal = 2
-color = Color(0.141176, 0.0784314, 0.0431373, 1)
+color = Color(0.576471, 0.34902, 0.909804, 1)
 
 [node name="FrameBorderBottom" type="ColorRect" parent="."]
 layout_mode = 1
@@ -34,10 +34,10 @@ anchors_preset = 12
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -24.0
+offset_top = -14.0
 grow_horizontal = 2
 grow_vertical = 0
-color = Color(0.141176, 0.0784314, 0.0431373, 1)
+color = Color(0.909804, 0.47451, 0.976471, 1)
 
 [node name="SafeAreaMargin" type="MarginContainer" parent="."]
 layout_mode = 1
@@ -64,7 +64,7 @@ size_flags_vertical = 0
 [node name="StatusBadge" type="Label" parent="SafeAreaMargin/RootVBox/TopBar"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.141176, 0.0784314, 0.0431373, 1)
+theme_override_colors/font_color = Color(0.909804, 0.47451, 0.976471, 1)
 theme_override_font_sizes/font_size = 28
 text = "DOORS CLEARED: 0 / 100"
 vertical_alignment = 1
@@ -90,24 +90,24 @@ alignment = 1
 
 [node name="TitleLabel" type="Label" parent="SafeAreaMargin/RootVBox/CenterHBox/BrandColumn"]
 layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.968627, 0.901961, 1)
-theme_override_colors/font_shadow_color = Color(0.141176, 0.0784314, 0.0431373, 1)
-theme_override_constants/shadow_offset_x = 10
-theme_override_constants/shadow_offset_y = 10
+theme_override_colors/font_color = Color(0.960784, 0.952941, 1, 1)
+theme_override_colors/font_shadow_color = Color(0.576471, 0.34902, 0.909804, 1)
+theme_override_constants/shadow_offset_x = 8
+theme_override_constants/shadow_offset_y = 8
 theme_override_font_sizes/font_size = 116
 text = "UNSTABLE"
 horizontal_alignment = 1
 
 [node name="TaglineLabel" type="Label" parent="SafeAreaMargin/RootVBox/CenterHBox/BrandColumn"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.141176, 0.0784314, 0.0431373, 1)
+theme_override_colors/font_color = Color(0.909804, 0.47451, 0.976471, 1)
 theme_override_font_sizes/font_size = 28
 text = "10 WORLDS · 100 DOORS OF DECEPTION"
 horizontal_alignment = 1
 
 [node name="CharacterChip" type="Label" parent="SafeAreaMargin/RootVBox/CenterHBox/BrandColumn"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.24, 0.13, 0.07, 1)
+theme_override_colors/font_color = Color(0.980392, 0.8, 0.0823529, 1)
 theme_override_font_sizes/font_size = 26
 text = "RUNNER: NIKO"
 horizontal_alignment = 1
@@ -153,7 +153,7 @@ alignment = 1
 
 [node name="ProgressLabel" type="Label" parent="SafeAreaMargin/RootVBox/BottomBar"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.141176, 0.0784314, 0.0431373, 1)
+theme_override_colors/font_color = Color(0.768627, 0.709804, 0.992157, 1)
 theme_override_font_sizes/font_size = 24
 text = "10 WORLDS · 100 DOORS · OFFLINE ANDROID"
 
@@ -165,7 +165,7 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-color = Color(0.09, 0.05, 0.025, 0.88)
+color = Color(0.0509804, 0.0235294, 0.105882, 0.90)
 
 [node name="ModalMargin" type="MarginContainer" parent="ModalBackdrop"]
 layout_mode = 1

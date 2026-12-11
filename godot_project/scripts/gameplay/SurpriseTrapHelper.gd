@@ -97,7 +97,7 @@ static func step_wall_trident(
 				hz["state"] = "ACTIVE"
 				hz["timer"] = 0.0
 				hz["lethal"] = true
-				sound_cue = "trap_activate"
+				sound_cue = "trident_thrust"
 	elif state == "ACTIVE":
 		hz["lethal"] = true
 		if float(hz.get("timer", 0.0)) <= 0.0:

@@ -6,3 +6,9 @@ coverage/
 *.log
 .env*
 !.env.example
+godot_project/.godot/
+UNSTABLE_Android_Deliverable/godot_project/.godot/
+godot_project/builds/
+*.apk
+*.keystore
+*.jks

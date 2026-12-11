@@ -121,8 +121,8 @@ func _notification(what: int) -> void:
 
 func _style_overlays() -> void:
 	var panel_sb := StyleBoxFlat.new()
-	panel_sb.bg_color = Color("#140A05")
-	panel_sb.border_color = Color("#FACC15")
+	panel_sb.bg_color = Color("#160A29")
+	panel_sb.border_color = Color("#9359E8")
 	panel_sb.set_border_width_all(6)
 	panel_sb.set_content_margin_all(32)
 	pause_panel.add_theme_stylebox_override("panel", panel_sb)
@@ -130,15 +130,15 @@ func _style_overlays() -> void:
 
 	var btn_norm := StyleBoxFlat.new()
 	btn_norm.bg_color = Color("#FACC15")
-	btn_norm.border_color = Color("#180C06")
+	btn_norm.border_color = Color("#E879F9")
 	btn_norm.set_border_width_all(4)
 	btn_norm.set_content_margin_all(14)
 
 	var btn_hover := btn_norm.duplicate() as StyleBoxFlat
 	btn_hover.bg_color = Color("#FDE047")
 
-	for overlay in [pause_panel, clear_panel]:
-		var vbox := overlay.get_node_or_null("VBox")
+	for overlay: PanelContainer in [pause_panel, clear_panel]:
+		var vbox: Node = overlay.get_node_or_null("VBox")
 		if vbox == null:
 			continue
 		for child in vbox.get_children():
@@ -147,11 +147,11 @@ func _style_overlays() -> void:
 				b.add_theme_stylebox_override("normal", btn_norm)
 				b.add_theme_stylebox_override("hover", btn_hover)
 				b.add_theme_stylebox_override("pressed", btn_hover)
-				b.add_theme_color_override("font_color", Color("#180C06"))
-				b.add_theme_color_override("font_hover_color", Color("#180C06"))
-				b.add_theme_color_override("font_pressed_color", Color("#180C06"))
+				b.add_theme_color_override("font_color", Color("#160A29"))
+				b.add_theme_color_override("font_hover_color", Color("#160A29"))
+				b.add_theme_color_override("font_pressed_color", Color("#160A29"))
 			elif child is Label:
-				(child as Label).add_theme_color_override("font_color", Color("#FACC15"))
+				(child as Label).add_theme_color_override("font_color", Color("#F5F3FF"))
 
 func _get_viewport_size() -> Vector2:
 	var vp: Vector2 = get_viewport_rect().size
@@ -497,18 +497,19 @@ func _kill_player(reason: String) -> void:
 	if is_dead:
 		return
 	is_dead = true
-	death_timer = 0.28
+	death_timer = 0.34
 	death_reason = reason
 	AudioManager.play_sfx("player_death")
-	for i in range(10):
-		var ang: float = (TAU / 10.0) * float(i)
+	var spark_colors: Array[Color] = [Color("#E879F9"), Color("#A855F7"), Color("#FACC15")]
+	for i in range(12):
+		var ang: float = (TAU / 12.0) * float(i)
 		particles.append({
 			"x": px + pw * 0.5,
 			"y": py + ph * 0.5,
-			"vx": cos(ang) * 140.0,
-			"vy": sin(ang) * 140.0 - 40.0,
-			"life": 0.28,
-			"color": Color("#140A05")
+			"vx": cos(ang) * 145.0,
+			"vy": sin(ang) * 145.0 - 42.0,
+			"life": 0.34,
+			"color": spark_colors[i % spark_colors.size()]
 		})
 
 func _step_simulation(dt: float) -> void:
@@ -527,6 +528,7 @@ func _step_simulation(dt: float) -> void:
 		if death_timer <= 0.0:
 			# Respawn at level start while preserving collected keys (0/2, 1/2, or 2/2)
 			_load_room(ProgressManager.current_level_id, true)
+			AudioManager.play_sfx("respawn")
 		return
 
 	elapsed_time += dt
@@ -653,7 +655,7 @@ func _step_simulation(dt: float) -> void:
 			if float(plat["danger_timer"]) <= 0.0:
 				plat["is_dangerous"] = true
 				plat["danger_active"] = 1.35
-				AudioManager.play_sfx("trap_activate")
+				AudioManager.play_sfx("spike_emerge")
 		elif bool(plat["is_dangerous"]):
 			plat["danger_active"] = float(plat["danger_active"]) - dt
 			if float(plat["danger_active"]) <= 0.0:
@@ -930,7 +932,12 @@ func _step_simulation(dt: float) -> void:
 				var sid: String = str(sd.get("id", ""))
 				if sid != "" and not (sid in persisted_key_ids):
 					persisted_key_ids.append(sid)
-				AudioManager.play_sfx("switch")
+				AudioManager.play_sfx("key_collect")
+
+	activated_count = _count_activated_switches()
+	if activated_count >= int(door["required"]) and not bool(door["open"]):
+		door["open"] = true
+		AudioManager.play_sfx("door_unlock")
 
 	if not fragment_collected and fragment_pos.x > 0.0:
 		if Vector2(px + pw * 0.5 - fragment_pos.x, py + ph * 0.5 - fragment_pos.y).length() <= 18.0:
@@ -989,7 +996,7 @@ func _step_simulation(dt: float) -> void:
 				if float(hz["timer"]) <= 0.0:
 					hz["state"] = "ACTIVE"
 					hz["lethal"] = true
-					AudioManager.play_sfx("trap_activate")
+					AudioManager.play_sfx("spike_emerge")
 		elif ht == "FALLING_CEILING_SPIKE":
 			if str(hz["state"]) == "DORMANT":
 				if absf(pcx - hcx) <= float(hd.get("triggerDistance", 42.0)) and pcy > hcy:
@@ -1349,14 +1356,14 @@ func _draw() -> void:
 	_draw_touch_pad(rect_jump, "^", touch_jump)
 	_draw_touch_pad(rect_restart, "R", restart_flash_timer > 0.0)
 	_draw_touch_pad(rect_pause, "||", false)
-	_draw_touch_pad(rect_exit, "X", false, Color(0.498, 0.114, 0.114, 0.88))
+	_draw_touch_pad(rect_exit, "X", false, Color(0.545, 0.102, 0.220, 0.88))
 
 	# Top-left stage stamp + key counter ("0/2", "1/2", "2/2") scaled cleanly to 1080p
 	var badge := Rect2(stage_badge_pos, stage_badge_size)
 	var keys_got: int = _count_activated_switches()
 	var keys_req: int = int(door["required"])
-	draw_rect(badge, Color(0.141, 0.078, 0.043, 0.88))
-	draw_rect(badge, Color("#180C06"), false, 4.0)
+	draw_rect(badge, Color(0.086, 0.039, 0.161, 0.90))
+	draw_rect(badge, Color("#9359E8"), false, 4.0)
 	var stage_txt: String = "%s    %d/%d" % [str(level_def.get("ruleCardText", "1-1")), keys_got, keys_req]
 	var fsize: int = maxi(24, int(round(32.0 * (vp.y / 1080.0))))
 	var key_col: Color = Color("#4ADE80") if keys_got >= keys_req else Color("#FACC15")
@@ -1365,10 +1372,20 @@ func _draw() -> void:
 	var k_icon_x: float = badge.position.x + badge.size.x - 52.0
 	var k_icon_y: float = badge.position.y + badge.size.y * 0.30
 	draw_rect(Rect2(k_icon_x, k_icon_y, 14.0, 11.0), key_col)
-	draw_rect(Rect2(k_icon_x + 4.0, k_icon_y + 3.0, 6.0, 5.0), Color("#180C06"))
+	draw_rect(Rect2(k_icon_x + 4.0, k_icon_y + 3.0, 6.0, 5.0), Color("#160A29"))
 	draw_rect(Rect2(k_icon_x + 6.0, k_icon_y + 11.0, 4.0, 12.0), key_col)
 	draw_rect(Rect2(k_icon_x + 10.0, k_icon_y + 15.0, 4.0, 3.0), key_col)
 	draw_rect(Rect2(k_icon_x + 10.0, k_icon_y + 20.0, 3.0, 3.0), key_col)
+
+	# Brief unobtrusive death/respawn feedback banner (confirms keys preserved)
+	if is_dead and death_reason != "":
+		var toast_txt: String = "%s  ·  KEYS SAVED %d/%d" % [death_reason, keys_got, keys_req] if keys_got > 0 else death_reason
+		var tw_est: float = clampf(float(toast_txt.length()) * float(fsize) * 0.56 + 48.0, 360.0, vp.x * 0.62)
+		var th_est: float = badge.size.y * 0.92
+		var toast_rect := Rect2((vp.x - tw_est) * 0.5, stage_badge_pos.y, tw_est, th_est)
+		draw_rect(toast_rect, Color(0.086, 0.039, 0.161, 0.94))
+		draw_rect(toast_rect, Color("#E879F9"), false, 3.0)
+		draw_string(ThemeDB.fallback_font, Vector2(toast_rect.position.x + 20.0, toast_rect.position.y + toast_rect.size.y * 0.68), toast_txt, HORIZONTAL_ALIGNMENT_CENTER, toast_rect.size.x - 40.0, maxi(20, fsize - 4), Color("#F5F3FF"))
 
 func _draw_crimson_floor_spikes(hx: float, hy: float, hw: float, hh: float) -> void:
 	var sx: float = hx + 1.0
@@ -1388,9 +1405,9 @@ func _draw_crimson_ceiling_spikes(hx: float, hy: float, hw: float, hh: float) ->
 		draw_rect(Rect2(sx + 3.0, hy + 10.0, 4.0, minf(hh - 10.0, 4.0)), Color("#F87171"))
 		sx += 12.0
 
-func _draw_touch_pad(r: Rect2, label: String, active: bool, base_col: Color = Color(0.141, 0.078, 0.043, 0.78)) -> void:
+func _draw_touch_pad(r: Rect2, label: String, active: bool, base_col: Color = Color(0.086, 0.039, 0.161, 0.80)) -> void:
 	draw_rect(r, Color("#FACC15") if active else base_col)
-	draw_rect(r, Color("#180C06"), false, 4.0)
+	draw_rect(r, Color("#E879F9") if active else Color("#9359E8"), false, 4.0)
 	var font_sz: int = maxi(28, int(round(r.size.y * 0.42)))
-	var fg := Color("#180C06") if active else Color("#FFF7E6")
+	var fg := Color("#160A29") if active else Color("#F5F3FF")
 	draw_string(ThemeDB.fallback_font, r.position + Vector2(r.size.x * 0.5 - float(font_sz) * 0.45, r.size.y * 0.5 + float(font_sz) * 0.34), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_sz, fg)

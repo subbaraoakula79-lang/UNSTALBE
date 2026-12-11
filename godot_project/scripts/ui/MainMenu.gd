@@ -1,20 +1,21 @@
 extends Control
 
 ## Native Android Landscape Main Menu for UNSTABLE.
-## Features authentic Level Devil warm ochre / espresso geometry,
+## Features UNSTABLE's signature dark-purple neon violet/magenta pixel-art aesthetic,
 ## interactive 100-door Road Map (10 Worlds), 5-character selector,
 ## Settings (SFX, Vibration, Swap Controls, Reset All Levels),
 ## Android display cutout safe-area adaptation, and pause/resume lifecycle.
 
-const COL_OCHRE := Color(0.847, 0.604, 0.294, 1.0)
-const COL_ESPRESSO := Color(0.141, 0.078, 0.043, 1.0)
-const COL_ESPRESSO_LIGHT := Color(0.24, 0.137, 0.078, 1.0)
-const COL_CREAM := Color(1.0, 0.969, 0.902, 1.0)
-const COL_GOLD := Color(0.98, 0.8, 0.082, 1.0)
-const COL_GOLD_PRESSED := Color(0.85, 0.66, 0.05, 1.0)
-const COL_DANGER := Color(0.76, 0.18, 0.16, 1.0)
-const COL_LOCKED := Color(0.18, 0.12, 0.09, 1.0)
-const COL_CLEARED := Color(0.22, 0.56, 0.28, 1.0)
+const COL_OCHRE := Color("#9359E8")
+const COL_ESPRESSO := Color("#160A29")
+const COL_ESPRESSO_LIGHT := Color("#261245")
+const COL_CREAM := Color("#F5F3FF")
+const COL_GOLD := Color("#FACC15")
+const COL_GOLD_PRESSED := Color("#EAB308")
+const COL_MAGENTA := Color("#E879F9")
+const COL_DANGER := Color("#DC2626")
+const COL_LOCKED := Color("#120920")
+const COL_CLEARED := Color("#15803D")
 
 @onready var safe_margin: MarginContainer = $SafeAreaMargin
 @onready var status_badge: Label = $SafeAreaMargin/RootVBox/TopBar/StatusBadge
@@ -87,13 +88,13 @@ func _style_button(btn: Button, bg: Color, hover_bg: Color, fg: Color, border: C
 	btn.add_theme_color_override("font_disabled_color", Color(0.52, 0.44, 0.36, 1.0))
 
 func _apply_level_devil_theme() -> void:
-	_style_button(play_button, COL_GOLD, COL_GOLD_PRESSED, COL_ESPRESSO)
-	_style_button(roadmap_button, COL_ESPRESSO, COL_ESPRESSO_LIGHT, COL_CREAM)
-	_style_button(characters_button, COL_ESPRESSO, COL_ESPRESSO_LIGHT, COL_CREAM)
-	_style_button(settings_button, COL_ESPRESSO, COL_ESPRESSO_LIGHT, COL_CREAM)
-	_style_button(exit_button, COL_DANGER, COL_DANGER.lightened(0.1), COL_CREAM)
-	_style_button(close_modal_button, COL_DANGER, COL_DANGER.lightened(0.1), COL_CREAM)
-	modal_panel.add_theme_stylebox_override("panel", _make_box(COL_ESPRESSO, COL_GOLD, 6, 36, 28))
+	_style_button(play_button, COL_GOLD, COL_GOLD_PRESSED, COL_ESPRESSO, COL_MAGENTA)
+	_style_button(roadmap_button, COL_ESPRESSO_LIGHT, COL_OCHRE, COL_CREAM, COL_OCHRE)
+	_style_button(characters_button, COL_ESPRESSO_LIGHT, COL_OCHRE, COL_CREAM, COL_OCHRE)
+	_style_button(settings_button, COL_ESPRESSO_LIGHT, COL_OCHRE, COL_CREAM, COL_OCHRE)
+	_style_button(exit_button, COL_DANGER, COL_DANGER.lightened(0.1), COL_CREAM, COL_MAGENTA)
+	_style_button(close_modal_button, COL_DANGER, COL_DANGER.lightened(0.1), COL_CREAM, COL_MAGENTA)
+	modal_panel.add_theme_stylebox_override("panel", _make_box(COL_ESPRESSO, COL_OCHRE, 6, 36, 28))
 
 func _apply_android_safe_area() -> void:
 	var safe_rect: Rect2i = DisplayServer.get_display_safe_area()

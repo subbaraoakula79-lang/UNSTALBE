@@ -9,7 +9,7 @@ config/name="UNSTABLE"
 config/description="Native Android landscape 2D trap platformer with 100 rooms across 10 worlds, Level Devil traps, chasing cutting blades, and offline local saves."
 config/version="1.0.0"
 run/main_scene="res://scenes/ui/MainMenu.tscn"
-config/features=PackedStringArray("4.3", "Mobile")
+config/features=PackedStringArray("4.3", "GL Compatibility")
 config/icon="res://assets/ui/icon.png"
 
 [autoload]
@@ -63,7 +63,9 @@ pointing/emulate_touch_from_mouse=true
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0
-renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
 2d/snap/snap_2d_transforms_to_pixel=true
 2d/snap/snap_2d_vertices_to_pixel=true
 environment/defaults/default_clear_color=Color(0.101961, 0.054902, 0.180392, 1)
