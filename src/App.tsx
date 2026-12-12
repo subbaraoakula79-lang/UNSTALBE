@@ -45,6 +45,10 @@ import {
   RoomRuntimeState,
   SaveDataV1,
 } from './game/types';
+import {
+  computeDownloadProgress,
+  validateApkManifest,
+} from './utils/apkDownload';
 
 type ShellState = 'title' | 'playing' | 'paused' | 'gameover';
 
@@ -94,6 +98,11 @@ export default function App() {
     'VICTORY'
   );
   const [exitNotice, setExitNotice] = useState<boolean>(false);
+  const [apkDownloadState, setApkDownloadState] = useState<{
+    status: 'idle' | 'downloading' | 'verifying' | 'done' | 'error';
+    progress: number;
+    message?: string;
+  }>({ status: 'idle', progress: 0 });
   const [levelTransition, setLevelTransition] = useState<{
     phase: 'closing' | 'opening';
     stageLabel: string;
@@ -101,6 +110,92 @@ export default function App() {
     bgColor: string;
   } | null>(null);
   const transitionTimersRef = useRef<number[]>([]);
+
+  const handleDownloadApk = useCallback(async () => {
+    if (apkDownloadState.status === 'downloading' || apkDownloadState.status === 'verifying') {
+      return;
+    }
+    try {
+      setApkDownloadState({ status: 'downloading', progress: 0 });
+      const manifestRes = await fetch('/downloads/apk-manifest.json', { cache: 'no-store' });
+      if (!manifestRes.ok) {
+        throw new Error(`Manifest HTTP ${manifestRes.status}`);
+      }
+      const manifestContentType = manifestRes.headers.get('content-type') || '';
+      if (manifestContentType.includes('text/html')) {
+        throw new Error('Manifest returned HTML instead of JSON');
+      }
+      const manifest = validateApkManifest(await manifestRes.json());
+      const parts: ArrayBuffer[] = [];
+      let receivedBytes = 0;
+
+      const fetchChunkWithRetry = async (chunkIndex: number): Promise<ArrayBuffer> => {
+        let lastErr: Error | null = null;
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          try {
+            const res = await fetch(`/downloads/apk-chunk/${chunkIndex}`, { cache: 'no-store' });
+            if (!res.ok) {
+              throw new Error(`Chunk ${chunkIndex + 1}/${manifest.totalChunks} failed (HTTP ${res.status})`);
+            }
+            const chunkType = res.headers.get('content-type') || '';
+            if (chunkType.includes('text/html')) {
+              throw new Error(`Chunk ${chunkIndex + 1}/${manifest.totalChunks} returned HTML fallback`);
+            }
+            return await res.arrayBuffer();
+          } catch (chunkErr) {
+            lastErr = chunkErr instanceof Error ? chunkErr : new Error('Chunk fetch failed');
+            if (attempt < 2) {
+              await new Promise((resolve) => window.setTimeout(resolve, 350 * (attempt + 1)));
+            }
+          }
+        }
+        throw lastErr ?? new Error(`Chunk ${chunkIndex + 1}/${manifest.totalChunks} failed`);
+      };
+
+      for (let i = 0; i < manifest.totalChunks; i += 1) {
+        const buf = await fetchChunkWithRetry(i);
+        parts.push(buf);
+        receivedBytes += buf.byteLength;
+        setApkDownloadState({
+          status: 'downloading',
+          progress: computeDownloadProgress(receivedBytes, manifest.size),
+        });
+      }
+      setApkDownloadState({ status: 'verifying', progress: 99 });
+      if (receivedBytes !== manifest.size) {
+        throw new Error(`Size mismatch: got ${receivedBytes}, expected ${manifest.size}`);
+      }
+      const apkBlob = new Blob(parts, { type: 'application/vnd.android.package-archive' });
+      if (window.crypto && window.crypto.subtle) {
+        const fullBuf = await apkBlob.arrayBuffer();
+        const digestBuf = await window.crypto.subtle.digest('SHA-256', fullBuf);
+        const actualHash = Array.from(new Uint8Array(digestBuf))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join('');
+        if (actualHash !== manifest.sha256) {
+          throw new Error('SHA-256 verification failed');
+        }
+      }
+      const blobUrl = URL.createObjectURL(apkBlob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = manifest.filename || 'UNSTABLE_Android.apk';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+      setApkDownloadState({ status: 'done', progress: 100 });
+      window.setTimeout(() => {
+        setApkDownloadState((prev) => (prev.status === 'done' ? { status: 'idle', progress: 0 } : prev));
+      }, 4000);
+    } catch (err) {
+      setApkDownloadState({
+        status: 'error',
+        progress: 0,
+        message: err instanceof Error ? err.message : 'Download failed',
+      });
+    }
+  }, [apkDownloadState.status]);
 
   // Interactive Pixel-Art Game Loading Screen state (skips automatically if ?autostart=1)
   const [isBootLoading, setIsBootLoading] = useState<boolean>(() => {
@@ -927,17 +1022,29 @@ export default function App() {
           {/* Top Bar: Direct Android APK & Godot Project Downloads + Top-Right Exit Game Button */}
           <div className="relative z-10 flex w-full items-center justify-between gap-2 px-2 pt-1">
             <div className="flex items-center gap-2">
-              <a
-                href="/downloads/UNSTABLE_debug.apk"
-                download="UNSTABLE_debug.apk"
-                aria-label="Download UNSTABLE Android APK (46 MB)"
-                className="flex h-9 items-center gap-1.5 border-2 border-[#180C06] bg-[#9333EA] px-3 font-mono text-xs font-extrabold text-[#FFF7E6] shadow-[3px_3px_0_#180C06] hover:bg-[#A855F7] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+              <button
+                type="button"
+                onClick={handleDownloadApk}
+                disabled={apkDownloadState.status === 'downloading' || apkDownloadState.status === 'verifying'}
+                aria-label="Download UNSTABLE Android APK (47 MB)"
+                title={apkDownloadState.message || 'Download verified 47 MB signed UNSTABLE_Android.apk'}
+                className="flex h-9 items-center gap-1.5 rounded-md border border-[#35D6E8] bg-[#35D6E8] px-3 font-mono text-xs font-extrabold text-[#101820] hover:bg-[#5BE0EF] active:opacity-90 disabled:opacity-90 transition-all"
               >
-                <span>↓ DOWNLOAD APK (46 MB)</span>
-              </a>
+                <span>
+                  {apkDownloadState.status === 'downloading'
+                    ? `↓ DOWNLOADING ${apkDownloadState.progress}%`
+                    : apkDownloadState.status === 'verifying'
+                      ? '↓ VERIFYING SHA-256...'
+                      : apkDownloadState.status === 'done'
+                        ? '✓ SAVED APK (47 MB)'
+                        : apkDownloadState.status === 'error'
+                          ? 'RETRY APK DOWNLOAD'
+                          : '↓ DOWNLOAD APK (47 MB)'}
+                </span>
+              </button>
               <a
-                href="/downloads/UNSTABLE_godot_project.zip"
-                download="UNSTABLE_godot_project.zip"
+                href="/downloads/UNSTABLE_Godot_Project_FIXED.zip"
+                download="UNSTABLE_Godot_Project_FIXED.zip"
                 aria-label="Download Godot 4.3 Project ZIP"
                 className="hidden sm:flex h-9 items-center gap-1.5 border-2 border-[#180C06] bg-[#24140B] px-3 font-mono text-xs font-extrabold text-[#FACC15] shadow-[3px_3px_0_#180C06] hover:bg-[#3A2112] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
               >

@@ -15,6 +15,6 @@ func get_world(world_id: String) -> Dictionary:
 	return {
 		"id": "world_01",
 		"number": 1,
-		"title": "Violet Cavern",
+		"title": "Substation Zero",
 		"levelIds": []
 	}

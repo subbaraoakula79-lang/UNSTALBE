@@ -3,12 +3,14 @@ class_name SaveManagerSingleton
 
 ## Offline atomic local save manager for UNSTABLE (100 levels across 10 worlds).
 ## Uses Godot user:// storage with temporary-file flush + backup recovery.
+## Persists level completion, sequential unlocking, characters, audio/haptics,
+## and full customizable touch control layout (preset, size, opacity, custom positions).
 
 signal save_loaded(data: Dictionary)
 signal save_committed(data: Dictionary)
 signal save_corrupted_recovered()
 
-const SAVE_VERSION: int = 1
+const SAVE_VERSION: int = 2
 const TOTAL_LEVELS: int = 100
 const SAVE_PATH: String = "user://unstable_save_v1.json"
 const TEMP_PATH: String = "user://unstable_save_v1.tmp"
@@ -16,6 +18,12 @@ const BACKUP_PATH: String = "user://unstable_save_v1.bak"
 
 const VALID_CHARACTER_IDS: Array[String] = [
 	"char_niko", "char_pip", "char_mira", "char_bolt", "char_echo"
+]
+const VALID_CONTROL_LAYOUTS: Array[String] = [
+	"standard", "left_handed", "right_handed", "custom"
+]
+const VALID_BUTTON_SIZES: Array[String] = [
+	"small", "medium", "large"
 ]
 
 var valid_level_ids: Array[String] = []
@@ -33,6 +41,25 @@ func get_valid_level_ids() -> Array[String]:
 			valid_level_ids.append("level_%03d" % i)
 	return valid_level_ids
 
+func get_default_settings() -> Dictionary:
+	return {
+		"music_volume": 0.65,
+		"music_enabled": true,
+		"sfx_volume": 0.9,
+		"sfx_enabled": true,
+		"vibration_enabled": true,
+		"reduced_motion": false,
+		"touch_controls_visible": true,
+		"control_layout": "standard",
+		"button_size": "medium",
+		"control_scale": 1.0,
+		"button_opacity": 0.80,
+		"swap_controls": false,
+		"custom_left_pos": [0.085, 0.855],
+		"custom_right_pos": [0.192, 0.855],
+		"custom_jump_pos": [0.905, 0.850]
+	}
+
 func get_default_save() -> Dictionary:
 	return {
 		"save_version": SAVE_VERSION,
@@ -43,15 +70,34 @@ func get_default_save() -> Dictionary:
 		"world_fragments": 0,
 		"collected_fragment_levels": [],
 		"best_times_ms": {},
-		"settings": {
-			"music_volume": 0.8,
-			"sfx_volume": 0.9,
-			"vibration_enabled": true,
-			"reduced_motion": false,
-			"control_scale": 1.0,
-			"swap_controls": false
-		}
+		"settings": get_default_settings()
 	}
+
+func _sanitize_norm_pos(raw_val: Variant, fallback: Array) -> Array:
+	if typeof(raw_val) == TYPE_ARRAY:
+		var arr: Array = raw_val
+		if arr.size() >= 2:
+			return [
+				clampf(float(arr[0]), 0.05, 0.95),
+				clampf(float(arr[1]), 0.22, 0.94)
+			]
+	return [float(fallback[0]), float(fallback[1])]
+
+func _size_to_scale(sz: String) -> float:
+	match sz:
+		"small":
+			return 0.85
+		"large":
+			return 1.20
+		_:
+			return 1.0
+
+func _scale_to_size(sc: float) -> String:
+	if sc <= 0.92:
+		return "small"
+	if sc >= 1.12:
+		return "large"
+	return "medium"
 
 func validate_and_sanitize(raw: Variant) -> Dictionary:
 	var clean: Dictionary = get_default_save()
@@ -95,13 +141,37 @@ func validate_and_sanitize(raw: Variant) -> Dictionary:
 
 	if typeof(dict.get("settings")) == TYPE_DICTIONARY:
 		var s: Dictionary = dict["settings"]
+		var m_vol: float = clampf(float(s.get("music_volume", 0.65)), 0.0, 1.0)
+		var s_vol: float = clampf(float(s.get("sfx_volume", 0.9)), 0.0, 1.0)
+		var legacy_swap: bool = bool(s.get("swap_controls", false))
+		var layout_str: String = str(s.get("control_layout", "left_handed" if legacy_swap else "standard"))
+		if not (layout_str in VALID_CONTROL_LAYOUTS):
+			layout_str = "standard"
+
+		var raw_scale: float = clampf(float(s.get("control_scale", 1.0)), 0.80, 1.30)
+		var btn_sz: String = str(s.get("button_size", _scale_to_size(raw_scale)))
+		if not (btn_sz in VALID_BUTTON_SIZES):
+			btn_sz = _scale_to_size(raw_scale)
+		if not s.has("control_scale"):
+			raw_scale = _size_to_scale(btn_sz)
+
+		var btn_op: float = clampf(float(s.get("button_opacity", 0.80)), 0.35, 1.0)
 		clean["settings"] = {
-			"music_volume": clampf(float(s.get("music_volume", 0.8)), 0.0, 1.0),
-			"sfx_volume": clampf(float(s.get("sfx_volume", 0.9)), 0.0, 1.0),
+			"music_volume": m_vol,
+			"music_enabled": bool(s.get("music_enabled", m_vol > 0.01)),
+			"sfx_volume": s_vol,
+			"sfx_enabled": bool(s.get("sfx_enabled", s_vol > 0.01)),
 			"vibration_enabled": bool(s.get("vibration_enabled", true)),
 			"reduced_motion": bool(s.get("reduced_motion", false)),
-			"control_scale": clampf(float(s.get("control_scale", 1.0)), 0.75, 1.35),
-			"swap_controls": bool(s.get("swap_controls", false))
+			"touch_controls_visible": bool(s.get("touch_controls_visible", true)),
+			"control_layout": layout_str,
+			"button_size": btn_sz,
+			"control_scale": raw_scale,
+			"button_opacity": btn_op,
+			"swap_controls": (layout_str == "left_handed"),
+			"custom_left_pos": _sanitize_norm_pos(s.get("custom_left_pos"), [0.085, 0.855]),
+			"custom_right_pos": _sanitize_norm_pos(s.get("custom_right_pos"), [0.192, 0.855]),
+			"custom_jump_pos": _sanitize_norm_pos(s.get("custom_jump_pos"), [0.905, 0.850])
 		}
 
 	return clean
@@ -132,7 +202,7 @@ func save_game() -> bool:
 	return commit_save(_current_data)
 
 func reset_all_progress() -> Dictionary:
-	var preserved_settings: Dictionary = _current_data.get("settings", get_default_save()["settings"])
+	var preserved_settings: Dictionary = _current_data.get("settings", get_default_settings())
 	var fresh: Dictionary = get_default_save()
 	fresh["settings"] = preserved_settings
 	commit_save(fresh)

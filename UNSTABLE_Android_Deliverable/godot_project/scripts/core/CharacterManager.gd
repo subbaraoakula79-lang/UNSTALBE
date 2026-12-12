@@ -1,74 +1,74 @@
 extends Node
 class_name CharacterManagerSingleton
 
-## Manages the 5 original playable characters, their pixel-art sprite frames, and optional non-blocking abilities.
-## Implements PRD Section 6 (Characters and abilities).
+## Manages the 5 original playable characters and their modern minimal colour metadata.
+## All 5 characters share identical physics and collision hitboxes.
 
 const CHARACTERS: Dictionary = {
 	"char_niko": {
 		"id": "char_niko",
 		"name": "Niko",
 		"role": "The Runner",
-		"personality": "Quick, fearless, and always ready for a sudden floor trap",
+		"personality": "Quick, fearless, and ready for sudden floor traps",
 		"ability_name": "Trap Sense",
-		"ability_desc": "Standard balanced Level Devil runner with crisp jump response.",
-		"unlock_text": "Default Character (Unlocked)",
-		"primary_color": "#181826",
-		"secondary_color": "#38BDF8",
-		"accent_color": "#FFFFFF",
-		"outline_color": "#38BDF8"
+		"ability_desc": "Balanced precision runner with crisp jump response.",
+		"unlock_text": "Unlocked by default",
+		"primary_color": "#314654",
+		"secondary_color": "#35D6E8",
+		"accent_color": "#F4F7F8",
+		"outline_color": "#35D6E8"
 	},
 	"char_pip": {
 		"id": "char_pip",
 		"name": "Pip",
-		"role": "The Scout Bot",
+		"role": "Scout Bot",
 		"personality": "Compact, analytical, and built to survive falling ceilings",
 		"ability_name": "Hazard Scanner",
-		"ability_desc": "Robotic frame with high-contrast visor for spotting hidden traps.",
+		"ability_desc": "High-contrast pearl chassis with electric-cyan visor.",
 		"unlock_text": "Complete World 1 (Level 10)",
-		"primary_color": "#F8FAFC",
-		"secondary_color": "#94A3B8",
-		"accent_color": "#38BDF8",
-		"outline_color": "#0F172A"
+		"primary_color": "#F4F7F8",
+		"secondary_color": "#9BAAB3",
+		"accent_color": "#35D6E8",
+		"outline_color": "#35D6E8"
 	},
 	"char_mira": {
 		"id": "char_mira",
 		"name": "Mira",
-		"role": "The Pathfinder",
-		"personality": "Calm and observant along the winding road of 100 rooms",
-		"ability_name": "Road Mapper",
-		"ability_desc": "Cloaked explorer who reads moving platforms and sudden pits.",
+		"role": "Pathfinder",
+		"personality": "Calm and observant along the 100-door route",
+		"ability_name": "Route Mapper",
+		"ability_desc": "Cloaked explorer built for moving platforms and sudden pits.",
 		"unlock_text": "Complete World 3 (Level 30)",
-		"primary_color": "#DB2777",
-		"secondary_color": "#4C1D95",
-		"accent_color": "#FDE68A",
-		"outline_color": "#FBCFE8"
+		"primary_color": "#E07A5F",
+		"secondary_color": "#2B4150",
+		"accent_color": "#FFC857",
+		"outline_color": "#F7C59F"
 	},
 	"char_bolt": {
 		"id": "char_bolt",
 		"name": "Bolt",
-		"role": "The Daredevil",
-		"personality": "Energetic mechanic who sprints past saw gears and spike walls",
+		"role": "Kineticist",
+		"personality": "Energetic runner who sprints past blades and spike walls",
 		"ability_name": "Gear Runner",
-		"ability_desc": "Built for high-speed escapes from advancing spike walls.",
-		"unlock_text": "Complete 50 Levels or Collect 20 Fragments",
-		"primary_color": "#22C55E",
-		"secondary_color": "#EA580C",
-		"accent_color": "#F59E0B",
-		"outline_color": "#FEF08A"
+		"ability_desc": "Acid-lime and slate kinetic suit built for fast escapes.",
+		"unlock_text": "Complete 50 Levels or 20 Fragments",
+		"primary_color": "#C5F36A",
+		"secondary_color": "#304D5E",
+		"accent_color": "#FFC857",
+		"outline_color": "#F4F7F8"
 	},
 	"char_echo": {
 		"id": "char_echo",
 		"name": "Phantom",
-		"role": "Grandmaster of Lies",
-		"personality": "Legend who conquered every trap along the 100-level road",
+		"role": "Grandmaster",
+		"personality": "Legend who conquered every trap across all 100 doors",
 		"ability_name": "Crown of 100",
-		"ability_desc": "Radiant spectral runner unlocked after conquering Level 100.",
-		"unlock_text": "Complete Level 100 (All 10 Worlds)",
-		"primary_color": "#E0F2FE",
-		"secondary_color": "#38BDF8",
-		"accent_color": "#FACC15",
-		"outline_color": "#7DD3FC"
+		"ability_desc": "Radiant frost-cyan runner unlocked after Level 100.",
+		"unlock_text": "Complete Level 100",
+		"primary_color": "#E6FAFF",
+		"secondary_color": "#35D6E8",
+		"accent_color": "#FFC857",
+		"outline_color": "#35D6E8"
 	}
 }
 
