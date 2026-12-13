@@ -1,23 +1,25 @@
 extends RefCounted
 class_name BladeBehaviorSystem
 
-## Reusable deterministic multi-mode blade & fast wall-emerging blade system for UNSTABLE 2.0.
-## Supports 7 authored, non-random blade behaviors:
-##   1. WALL_EMERGE          - Hidden inside left/right wall; fast horizontal thrust, brief pause, smooth retract.
-##   2. VERTICAL_WALL_EMERGE - Hidden inside ceiling/floor; fast vertical thrust, brief pause, smooth retract.
-##   3. TRIGGER_ACTIVATE     - Hidden/dormant until player enters invisible trigger (with >=42px safe clearance),
-##                             optionally behind player or after activationDelay / chainAfterTrapId.
+## Reusable deterministic multi-mode blade & fast wall-emerging blade system for UNSTABLE.
+## Supports 7 authored, non-random blade behaviors across multi-section scrolling rooms:
+##   1. WALL_EMERGE          - Hidden inside left/right wall; fast horizontal thrust, brief hold, smooth retract.
+##   2. VERTICAL_WALL_EMERGE - Hidden inside ceiling/floor; fast vertical thrust, brief hold, smooth retract.
+##   3. TRIGGER_ACTIVATE     - Hidden/dormant until invisible trigger fires (with >=42px safe clearance),
+##                             supporting triggerRect, triggerOnLandPlatformId, triggerX, triggerDistance,
+##                             triggerAtTime, activationDelay, triggerBehind, or chainAfterTrapId.
 ##   4. TIMED_SURGE          - Deterministic wait -> rapid surge -> hold -> smooth return.
 ##   5. PATROL_HORIZONTAL    - Deterministic horizontal patrol with varied speed, range, phase & endpoint pause.
 ##   6. PATROL_VERTICAL      - Deterministic vertical patrol with varied speed, range, phase & endpoint pause.
 ##   7. STATIONARY_SPIN      - Fixed spinning anchor saw.
 
-const COL_TOOTH := Color("#FF633F")
-const COL_TOOTH_HIGHLIGHT := Color("#FF9C66")
-const COL_DISC := Color("#E4F1FA")
-const COL_DISC_SHADE := Color("#8BA5B8")
-const COL_HUB := Color("#092441")
-const COL_HUB_CORE := Color("#FFD21C")
+# Sun-Baked Vault hazard palette (zero purple/cyan)
+const COL_TOOTH := Color("#E53935")
+const COL_TOOTH_HIGHLIGHT := Color("#FF6B5A")
+const COL_DISC := Color("#FFF4D9")
+const COL_DISC_SHADE := Color("#C9B491")
+const COL_HUB := Color("#23150C")
+const COL_HUB_CORE := Color("#FACC15")
 const MIN_SAFE_SPAWN_CLEARANCE: float = 42.0
 
 
@@ -47,12 +49,42 @@ static func init_blade_runtime(hz: Dictionary, hd: Dictionary, htype: String) ->
 	hz["delay_timer"] = 0.0
 	hz["active_elapsed"] = 0.0
 	hz["completed_once"] = false
+	hz["dash_triggered"] = false
 	if is_initially_dormant(hd, htype):
 		hz["state"] = "DORMANT"
 		hz["lethal"] = false
 	else:
 		hz["state"] = "ACTIVE"
 		hz["lethal"] = true
+
+
+static func _check_extra_triggers(
+	hd: Dictionary,
+	px: float,
+	py: float,
+	pw: float,
+	ph: float,
+	elapsed_time: float,
+	completed_trap_ids: Dictionary,
+	landed_platform_ids: Dictionary
+) -> bool:
+	var chain_id: String = str(hd.get("chainAfterTrapId", ""))
+	if chain_id != "":
+		return bool(completed_trap_ids.get(chain_id, false))
+	var land_pid: String = str(hd.get("triggerOnLandPlatformId", ""))
+	if land_pid != "" and bool(landed_platform_ids.get(land_pid, false)):
+		return true
+	if hd.has("triggerAtTime") and elapsed_time >= float(hd["triggerAtTime"]):
+		return true
+	if typeof(hd.get("triggerRect", null)) == TYPE_DICTIONARY:
+		var tr: Dictionary = hd["triggerRect"]
+		var rx: float = float(tr.get("x", 0.0))
+		var ry: float = float(tr.get("y", 0.0))
+		var rw: float = float(tr.get("w", 0.0))
+		var rh: float = float(tr.get("h", 0.0))
+		if px < rx + rw and px + pw > rx and py < ry + rh and py + ph > ry:
+			return true
+	return false
 
 
 static func step_blade(
@@ -65,7 +97,12 @@ static func step_blade(
 	elapsed_time: float,
 	spawn_grace: float,
 	dt: float,
-	completed_trap_ids: Dictionary = {}
+	completed_trap_ids: Dictionary = {},
+	landed_platform_ids: Dictionary = {},
+	pvx: float = 0.0,
+	pvy: float = 0.0,
+	room_w: float = 640.0,
+	room_h: float = 360.0
 ) -> String:
 	var mode: String = str(hz.get("blade_mode", resolve_blade_mode(hd, str(hz.get("type", "SAW_GEAR")))))
 	var ox: float = float(hd.get("x", 0.0))
@@ -161,12 +198,11 @@ static func step_blade(
 		"WALL_EMERGE":
 			var target_x: float = float(hd.get("dashTargetX", 320.0))
 			var trig_x: float = float(hd.get("triggerX", 320.0))
-			var spd: float = float(hd.get("dashSpeed", 285.0))
+			var spd: float = float(hd.get("dashSpeed", 300.0))
 			var hold_d: float = float(hd.get("holdDuration", 0.24))
-			var ret_mult: float = float(hd.get("retractMultiplier", 0.78))
-			var band_y: float = float(hd.get("triggerBandY", 88.0))
+			var ret_mult: float = float(hd.get("retractMultiplier", 0.80))
+			var band_y: float = float(hd.get("triggerBandY", 92.0))
 			var delay_s: float = float(hd.get("activationDelay", 0.0))
-			var chain_id: String = str(hd.get("chainAfterTrapId", ""))
 			var behind_mode: bool = bool(hd.get("triggerBehind", false))
 			var chases_left: bool = target_x < ox
 			var hcy: float = oy + hh * 0.5
@@ -177,35 +213,45 @@ static func step_blade(
 				hz["x"] = ox
 				hz["y"] = oy
 				if spawn_grace <= 0.0 and not bool(hz.get("dash_triggered", false)):
+					var dist_mouth: float = Vector2(pcx - (ox + hw * 0.5), pcy - hcy).length()
 					var hit_trig: bool = false
-					if chain_id != "":
-						hit_trig = bool(completed_trap_ids.get(chain_id, false))
-					elif absf(pcy - hcy) <= band_y:
-						if behind_mode:
-							hit_trig = (px >= trig_x) if not chases_left else (px <= trig_x)
-						else:
-							hit_trig = (px >= trig_x) if chases_left else (px <= trig_x)
+					if dist_mouth >= 26.0:
+						if str(hd.get("chainAfterTrapId", "")) != "" or str(hd.get("triggerOnLandPlatformId", "")) != "" or hd.has("triggerAtTime") or typeof(hd.get("triggerRect", null)) == TYPE_DICTIONARY:
+							hit_trig = _check_extra_triggers(hd, px, py, pw, ph, elapsed_time, completed_trap_ids, landed_platform_ids)
+						elif absf(pcy - hcy) <= band_y:
+							if behind_mode:
+								hit_trig = (px >= trig_x) if not chases_left else (px <= trig_x)
+							else:
+								hit_trig = (px >= trig_x) if chases_left else (px <= trig_x)
 					if hit_trig:
 						hz["dash_triggered"] = true
+						if bool(hd.get("predictiveFollow", false)):
+							var lead: float = float(hd.get("predictiveLead", 0.24))
+							var pred_y: float = pcy + pvy * lead - hh * 0.5
+							hz["y"] = clampf(pred_y, maxf(24.0, oy - 48.0), minf(room_h - 40.0, oy + 48.0))
 						if delay_s > 0.01:
 							hz["state"] = "DELAY"
 							hz["delay_timer"] = delay_s
 						else:
 							hz["state"] = "ACTIVE"
 							hz["timer"] = 0.0
-							hz["lethal"] = true
+							hz["lethal"] = not bool(hd.get("isFakeDecoy", false))
 							sound_cue = "blade_chase"
 			elif state_w == "DELAY":
 				hz["lethal"] = false
 				hz["delay_timer"] = float(hz.get("delay_timer", 0.0)) - dt
 				if float(hz["delay_timer"]) <= 0.0:
+					if bool(hd.get("predictiveFollow", false)):
+						var lead_d: float = float(hd.get("predictiveLead", 0.24))
+						var pred_yd: float = pcy + pvy * lead_d - hh * 0.5
+						hz["y"] = clampf(pred_yd, maxf(24.0, oy - 48.0), minf(room_h - 40.0, oy + 48.0))
 					hz["state"] = "ACTIVE"
 					hz["timer"] = 0.0
-					hz["lethal"] = true
+					hz["lethal"] = not bool(hd.get("isFakeDecoy", false))
 					sound_cue = "blade_chase"
 			elif state_w == "ACTIVE":
-				hz["lethal"] = true
-				hz["spin"] = float(hz.get("spin", 0.0)) + 24.0 * spin_dir * dt
+				hz["lethal"] = not bool(hd.get("isFakeDecoy", false))
+				hz["spin"] = float(hz.get("spin", 0.0)) + 26.0 * spin_dir * dt
 				if float(hz.get("timer", 0.0)) <= 0.0:
 					hz["x"] = move_toward(float(hz["x"]), target_x, spd * dt)
 					if absf(float(hz["x"]) - target_x) <= 1.2:
@@ -218,7 +264,7 @@ static func step_blade(
 						hz["lethal"] = false
 			elif state_w == "COOLDOWN":
 				hz["lethal"] = false
-				hz["spin"] = float(hz.get("spin", 0.0)) + 14.0 * spin_dir * dt
+				hz["spin"] = float(hz.get("spin", 0.0)) + 15.0 * spin_dir * dt
 				hz["x"] = move_toward(float(hz["x"]), ox, spd * ret_mult * dt)
 				if absf(float(hz["x"]) - ox) <= 1.2:
 					hz["x"] = ox
@@ -228,12 +274,11 @@ static func step_blade(
 		"VERTICAL_WALL_EMERGE":
 			var target_y: float = float(hd.get("dashTargetY", 180.0))
 			var trig_x_v: float = float(hd.get("triggerX", ox))
-			var spd_v: float = float(hd.get("dashSpeed", 275.0))
+			var spd_v: float = float(hd.get("dashSpeed", 300.0))
 			var hold_v: float = float(hd.get("holdDuration", 0.24))
-			var ret_mult_v: float = float(hd.get("retractMultiplier", 0.78))
-			var band_x: float = float(hd.get("triggerBandX", 64.0))
+			var ret_mult_v: float = float(hd.get("retractMultiplier", 0.80))
+			var band_x: float = float(hd.get("triggerBandX", 60.0))
 			var delay_v: float = float(hd.get("activationDelay", 0.0))
-			var chain_v: String = str(hd.get("chainAfterTrapId", ""))
 			var state_v: String = str(hz.get("state", "DORMANT"))
 			var hcx_v: float = ox + hw * 0.5
 
@@ -244,34 +289,42 @@ static func step_blade(
 				if spawn_grace <= 0.0 and not bool(hz.get("dash_triggered", false)):
 					var dist_origin: float = Vector2(pcx - hcx_v, pcy - (oy + hh * 0.5)).length()
 					var hit_v: bool = false
-					if chain_v != "":
-						hit_v = bool(completed_trap_ids.get(chain_v, false))
-					elif dist_origin >= MIN_SAFE_SPAWN_CLEARANCE:
-						if hd.has("triggerX"):
+					if dist_origin >= MIN_SAFE_SPAWN_CLEARANCE:
+						if str(hd.get("chainAfterTrapId", "")) != "" or str(hd.get("triggerOnLandPlatformId", "")) != "" or hd.has("triggerAtTime") or typeof(hd.get("triggerRect", null)) == TYPE_DICTIONARY:
+							hit_v = _check_extra_triggers(hd, px, py, pw, ph, elapsed_time, completed_trap_ids, landed_platform_ids)
+						elif hd.has("triggerX"):
 							hit_v = absf(pcx - trig_x_v) <= band_x
 						else:
 							hit_v = absf(pcx - hcx_v) <= band_x
 					if hit_v:
 						hz["dash_triggered"] = true
+						if bool(hd.get("predictiveFollow", false)):
+							var lead_v: float = float(hd.get("predictiveLead", 0.28))
+							var pred_x: float = pcx + pvx * lead_v - hw * 0.5
+							hz["x"] = clampf(pred_x, maxf(20.0, ox - 56.0), minf(room_w - 44.0, ox + 56.0))
 						if delay_v > 0.01:
 							hz["state"] = "DELAY"
 							hz["delay_timer"] = delay_v
 						else:
 							hz["state"] = "ACTIVE"
 							hz["timer"] = 0.0
-							hz["lethal"] = true
+							hz["lethal"] = not bool(hd.get("isFakeDecoy", false))
 							sound_cue = "blade_chase"
 			elif state_v == "DELAY":
 				hz["lethal"] = false
 				hz["delay_timer"] = float(hz.get("delay_timer", 0.0)) - dt
 				if float(hz["delay_timer"]) <= 0.0:
+					if bool(hd.get("predictiveFollow", false)):
+						var lead_vd: float = float(hd.get("predictiveLead", 0.28))
+						var pred_xd: float = pcx + pvx * lead_vd - hw * 0.5
+						hz["x"] = clampf(pred_xd, maxf(20.0, ox - 56.0), minf(room_w - 44.0, ox + 56.0))
 					hz["state"] = "ACTIVE"
 					hz["timer"] = 0.0
-					hz["lethal"] = true
+					hz["lethal"] = not bool(hd.get("isFakeDecoy", false))
 					sound_cue = "blade_chase"
 			elif state_v == "ACTIVE":
-				hz["lethal"] = true
-				hz["spin"] = float(hz.get("spin", 0.0)) + 24.0 * spin_dir * dt
+				hz["lethal"] = not bool(hd.get("isFakeDecoy", false))
+				hz["spin"] = float(hz.get("spin", 0.0)) + 26.0 * spin_dir * dt
 				if float(hz.get("timer", 0.0)) <= 0.0:
 					hz["y"] = move_toward(float(hz["y"]), target_y, spd_v * dt)
 					if absf(float(hz["y"]) - target_y) <= 1.2:
@@ -284,7 +337,7 @@ static func step_blade(
 						hz["lethal"] = false
 			elif state_v == "COOLDOWN":
 				hz["lethal"] = false
-				hz["spin"] = float(hz.get("spin", 0.0)) + 14.0 * spin_dir * dt
+				hz["spin"] = float(hz.get("spin", 0.0)) + 15.0 * spin_dir * dt
 				hz["y"] = move_toward(float(hz["y"]), oy, spd_v * ret_mult_v * dt)
 				if absf(float(hz["y"]) - oy) <= 1.2:
 					hz["y"] = oy
@@ -295,7 +348,6 @@ static func step_blade(
 			var state_t: String = str(hz.get("state", "DORMANT"))
 			var origin_c := Vector2(ox + hw * 0.5, oy + hh * 0.5)
 			var delay_t: float = float(hd.get("activationDelay", 0.0))
-			var chain_t: String = str(hd.get("chainAfterTrapId", ""))
 			if state_t == "DORMANT":
 				hz["lethal"] = false
 				hz["x"] = ox
@@ -305,8 +357,8 @@ static func step_blade(
 					var safe_clearance: bool = dist_p >= MIN_SAFE_SPAWN_CLEARANCE
 					var trig_hit: bool = false
 					if safe_clearance:
-						if chain_t != "":
-							trig_hit = bool(completed_trap_ids.get(chain_t, false))
+						if str(hd.get("chainAfterTrapId", "")) != "" or str(hd.get("triggerOnLandPlatformId", "")) != "" or hd.has("triggerAtTime") or typeof(hd.get("triggerRect", null)) == TYPE_DICTIONARY:
+							trig_hit = _check_extra_triggers(hd, px, py, pw, ph, elapsed_time, completed_trap_ids, landed_platform_ids)
 						elif hd.has("triggerX"):
 							var tx_t: float = float(hd["triggerX"])
 							var band_t: float = float(hd.get("triggerBandY", 92.0))
@@ -387,7 +439,7 @@ static func _shaped_patrol_wave(angle: float, endpoint_pause: float) -> float:
 	return clampf(s * k, -1.0, 1.0)
 
 
-static func is_visible_in_room(hz: Dictionary) -> bool:
+static func is_visible_in_room(hz: Dictionary, room_w: float = 640.0, room_h: float = 360.0) -> bool:
 	var state: String = str(hz.get("state", "ACTIVE"))
 	if state == "DORMANT" or state == "DELAY":
 		return false
@@ -395,13 +447,13 @@ static func is_visible_in_room(hz: Dictionary) -> bool:
 	var hy: float = float(hz.get("y", 0.0))
 	var hw: float = float(hz.get("w", 24.0))
 	var hh: float = float(hz.get("h", 24.0))
-	if hx + hw <= 16.0 or hx >= 624.0 or hy + hh <= 16.0 or hy >= 348.0:
+	if hx + hw <= 16.0 or hx >= room_w - 16.0 or hy + hh <= 20.0 or hy >= room_h - 8.0:
 		return false
 	return true
 
 
-static func draw_blade(canvas: CanvasItem, hz: Dictionary) -> void:
-	if not is_visible_in_room(hz):
+static func draw_blade(canvas: CanvasItem, hz: Dictionary, room_w: float = 640.0, room_h: float = 360.0) -> void:
+	if not is_visible_in_room(hz, room_w, room_h):
 		return
 	var hx: float = roundf(float(hz["x"]))
 	var hy: float = roundf(float(hz["y"]))
@@ -412,7 +464,7 @@ static func draw_blade(canvas: CanvasItem, hz: Dictionary) -> void:
 	var rad: float = minf(hw, hh) * 0.5
 	var spin: float = float(hz.get("spin", 0.0))
 
-	# Clean pixel-art serrated coral-orange teeth (zero excessive outlines)
+	# Clean Sun-Baked Vault serrated crimson teeth
 	for t in range(10):
 		var a: float = spin + (TAU / 10.0) * float(t)
 		var p1 := Vector2(cx + cos(a - 0.22) * (rad * 0.70), cy + sin(a - 0.22) * (rad * 0.70))
@@ -420,7 +472,7 @@ static func draw_blade(canvas: CanvasItem, hz: Dictionary) -> void:
 		var p3 := Vector2(cx + cos(a + 0.22) * (rad * 0.70), cy + sin(a + 0.22) * (rad * 0.70))
 		canvas.draw_colored_polygon(PackedVector2Array([p1, p2, p3]), COL_TOOTH if (t % 2 == 0) else COL_TOOTH_HIGHLIGHT)
 
-	# Crisp steel inner disc + deep navy mechanical hub + bright yellow axle pin
+	# Warm cream disc + espresso mechanical hub + golden axle pin
 	canvas.draw_circle(Vector2(cx, cy), rad * 0.76, COL_DISC)
 	canvas.draw_circle(Vector2(cx, cy), rad * 0.52, COL_DISC_SHADE)
 	canvas.draw_circle(Vector2(cx, cy), rad * 0.32, COL_HUB)

@@ -38,12 +38,6 @@ theme_override_constants/separation = 16
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="ExitButton" type="Button" parent="SafeAreaMargin/RootVBox/TopBar"]
-custom_minimum_size = Vector2(118, 48)
-layout_mode = 2
-theme_override_font_sizes/font_size = 19
-text = "EXIT"
-
 [node name="CenterHBox" type="HBoxContainer" parent="SafeAreaMargin/RootVBox"]
 layout_mode = 2
 size_flags_horizontal = 3
@@ -153,14 +147,14 @@ theme_override_constants/separation = 18
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.823529, 0.109804, 1)
 theme_override_font_sizes/font_size = 21
-text = "★  DOORS CLEARED: 00 / 100"
+text = "★  DOORS CLEARED: 00 / 20"
 vertical_alignment = 1
 
 [node name="ProgressBar" type="ProgressBar" parent="SafeAreaMargin/RootVBox/BottomBar"]
 custom_minimum_size = Vector2(200, 8)
 layout_mode = 2
 size_flags_vertical = 4
-max_value = 100.0
+max_value = 20.0
 show_percentage = false
 
 [node name="BottomSpacer" type="Control" parent="SafeAreaMargin/RootVBox/BottomBar"]
@@ -171,7 +165,7 @@ size_flags_horizontal = 3
 layout_mode = 2
 theme_override_colors/font_color = Color(0.603922, 0.713726, 0.8, 1)
 theme_override_font_sizes/font_size = 18
-text = "10 Worlds  ·  100 Doors  ·  Offline Save"
+text = "4 Worlds  ·  20 Doors  ·  Offline Save"
 
 [node name="ModalBackdrop" type="ColorRect" parent="."]
 visible = false
@@ -239,7 +233,6 @@ grow_horizontal = 2
 grow_vertical = 2
 color = Color(0.0235294, 0.0823529, 0.168627, 0)
 
-[connection signal="pressed" from="SafeAreaMargin/RootVBox/TopBar/ExitButton" to="." method="_on_exit_pressed"]
 [connection signal="pressed" from="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/PlayButton" to="." method="_on_play_pressed"]
 [connection signal="pressed" from="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/RoadMapButton" to="." method="_on_roadmap_pressed"]
 [connection signal="pressed" from="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/CharactersButton" to="." method="_on_characters_pressed"]

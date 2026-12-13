@@ -1,7 +1,7 @@
 extends Node
 class_name WorldManagerSingleton
 
-## Manages the 10 themed worlds (10 levels per world, 100 total) loaded from LevelDatabase.
+## Manages the 4 themed worlds (5 levels per world, 20 total) loaded from LevelDatabase.
 
 func get_all_worlds() -> Array:
 	return LevelDatabase.worlds
@@ -15,6 +15,6 @@ func get_world(world_id: String) -> Dictionary:
 	return {
 		"id": "world_01",
 		"number": 1,
-		"title": "Substation Zero",
+		"title": "The Forgotten Vault",
 		"levelIds": []
 	}

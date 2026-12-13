@@ -1,17 +1,18 @@
 extends Node
 class_name SaveManagerSingleton
 
-## Offline atomic local save manager for UNSTABLE (100 levels across 10 worlds).
+## Offline atomic local save manager for UNSTABLE (20 levels across 4 worlds).
 ## Uses Godot user:// storage with temporary-file flush + backup recovery.
-## Persists level completion, sequential unlocking, characters, audio/haptics,
-## and full customizable touch control layout (preset, size, opacity, custom positions).
+## Save v3 persists level completion, sequential unlocking, 5 characters, audio/haptics,
+## and independent per-button customizable touch controls (position, size/scale, 3 shapes,
+## individual opacity, and layout presets) with seamless v1/v2 migration.
 
 signal save_loaded(data: Dictionary)
 signal save_committed(data: Dictionary)
 signal save_corrupted_recovered()
 
-const SAVE_VERSION: int = 2
-const TOTAL_LEVELS: int = 100
+const SAVE_VERSION: int = 3
+const TOTAL_LEVELS: int = 20
 const SAVE_PATH: String = "user://unstable_save_v1.json"
 const TEMP_PATH: String = "user://unstable_save_v1.tmp"
 const BACKUP_PATH: String = "user://unstable_save_v1.bak"
@@ -23,7 +24,10 @@ const VALID_CONTROL_LAYOUTS: Array[String] = [
 	"standard", "left_handed", "right_handed", "custom"
 ]
 const VALID_BUTTON_SIZES: Array[String] = [
-	"small", "medium", "large"
+	"small", "medium", "large", "custom"
+]
+const VALID_BUTTON_SHAPES: Array[String] = [
+	"circle", "rounded_square", "pill"
 ]
 
 var valid_level_ids: Array[String] = []
@@ -41,6 +45,31 @@ func get_valid_level_ids() -> Array[String]:
 			valid_level_ids.append("level_%03d" % i)
 	return valid_level_ids
 
+func get_default_controls_map() -> Dictionary:
+	return {
+		"left": {
+			"pos": [0.085, 0.855],
+			"size_preset": "medium",
+			"scale": 1.0,
+			"shape": "circle",
+			"opacity": 0.80
+		},
+		"right": {
+			"pos": [0.192, 0.855],
+			"size_preset": "medium",
+			"scale": 1.0,
+			"shape": "circle",
+			"opacity": 0.80
+		},
+		"jump": {
+			"pos": [0.905, 0.850],
+			"size_preset": "medium",
+			"scale": 1.0,
+			"shape": "circle",
+			"opacity": 0.80
+		}
+	}
+
 func get_default_settings() -> Dictionary:
 	return {
 		"music_volume": 0.65,
@@ -57,7 +86,8 @@ func get_default_settings() -> Dictionary:
 		"swap_controls": false,
 		"custom_left_pos": [0.085, 0.855],
 		"custom_right_pos": [0.192, 0.855],
-		"custom_jump_pos": [0.905, 0.850]
+		"custom_jump_pos": [0.905, 0.850],
+		"controls": get_default_controls_map()
 	}
 
 func get_default_save() -> Dictionary:
@@ -78,26 +108,46 @@ func _sanitize_norm_pos(raw_val: Variant, fallback: Array) -> Array:
 		var arr: Array = raw_val
 		if arr.size() >= 2:
 			return [
-				clampf(float(arr[0]), 0.05, 0.95),
-				clampf(float(arr[1]), 0.22, 0.94)
+				clampf(float(arr[0]), 0.04, 0.96),
+				clampf(float(arr[1]), 0.16, 0.95)
 			]
 	return [float(fallback[0]), float(fallback[1])]
 
 func _size_to_scale(sz: String) -> float:
 	match sz:
 		"small":
-			return 0.85
+			return 0.84
 		"large":
-			return 1.20
+			return 1.22
 		_:
 			return 1.0
 
 func _scale_to_size(sc: float) -> String:
-	if sc <= 0.92:
+	if absf(sc - 0.84) <= 0.03:
 		return "small"
-	if sc >= 1.12:
+	if absf(sc - 1.0) <= 0.03:
+		return "medium"
+	if absf(sc - 1.22) <= 0.03:
 		return "large"
-	return "medium"
+	return "custom"
+
+func _sanitize_button_cfg(raw_cfg: Variant, fallback_pos: Array, fallback_scale: float, fallback_opacity: float) -> Dictionary:
+	var cfg: Dictionary = raw_cfg if typeof(raw_cfg) == TYPE_DICTIONARY else {}
+	var sc: float = clampf(float(cfg.get("scale", fallback_scale)), 0.72, 1.45)
+	var sz_p: String = str(cfg.get("size_preset", _scale_to_size(sc)))
+	if not (sz_p in VALID_BUTTON_SIZES):
+		sz_p = _scale_to_size(sc)
+	var shp: String = str(cfg.get("shape", "circle"))
+	if not (shp in VALID_BUTTON_SHAPES):
+		shp = "circle"
+	var op: float = clampf(float(cfg.get("opacity", fallback_opacity)), 0.30, 1.0)
+	return {
+		"pos": _sanitize_norm_pos(cfg.get("pos"), fallback_pos),
+		"size_preset": sz_p,
+		"scale": sc,
+		"shape": shp,
+		"opacity": op
+	}
 
 func validate_and_sanitize(raw: Variant) -> Dictionary:
 	var clean: Dictionary = get_default_save()
@@ -139,6 +189,14 @@ func validate_and_sanitize(raw: Variant) -> Dictionary:
 	clean["selected_character_id"] = sel_char if sel_char in unlocked_chars else "char_niko"
 	clean["world_fragments"] = clampi(int(dict.get("world_fragments", 0)), 0, TOTAL_LEVELS)
 
+	if typeof(dict.get("best_times_ms")) == TYPE_DICTIONARY:
+		var bt_clean: Dictionary = {}
+		var raw_bt: Dictionary = dict["best_times_ms"]
+		for k in raw_bt.keys():
+			if str(k) in ids:
+				bt_clean[str(k)] = maxi(0, int(raw_bt[k]))
+		clean["best_times_ms"] = bt_clean
+
 	if typeof(dict.get("settings")) == TYPE_DICTIONARY:
 		var s: Dictionary = dict["settings"]
 		var m_vol: float = clampf(float(s.get("music_volume", 0.65)), 0.0, 1.0)
@@ -148,14 +206,25 @@ func validate_and_sanitize(raw: Variant) -> Dictionary:
 		if not (layout_str in VALID_CONTROL_LAYOUTS):
 			layout_str = "standard"
 
-		var raw_scale: float = clampf(float(s.get("control_scale", 1.0)), 0.80, 1.30)
+		var raw_scale: float = clampf(float(s.get("control_scale", 1.0)), 0.72, 1.45)
 		var btn_sz: String = str(s.get("button_size", _scale_to_size(raw_scale)))
 		if not (btn_sz in VALID_BUTTON_SIZES):
 			btn_sz = _scale_to_size(raw_scale)
-		if not s.has("control_scale"):
+		if not s.has("control_scale") and btn_sz != "custom":
 			raw_scale = _size_to_scale(btn_sz)
 
-		var btn_op: float = clampf(float(s.get("button_opacity", 0.80)), 0.35, 1.0)
+		var btn_op: float = clampf(float(s.get("button_opacity", 0.80)), 0.30, 1.0)
+		var cl_pos: Array = _sanitize_norm_pos(s.get("custom_left_pos"), [0.085, 0.855])
+		var cr_pos: Array = _sanitize_norm_pos(s.get("custom_right_pos"), [0.192, 0.855])
+		var cj_pos: Array = _sanitize_norm_pos(s.get("custom_jump_pos"), [0.905, 0.850])
+
+		var raw_ctrls: Dictionary = s.get("controls", {}) if typeof(s.get("controls")) == TYPE_DICTIONARY else {}
+		var clean_ctrls: Dictionary = {
+			"left": _sanitize_button_cfg(raw_ctrls.get("left"), cl_pos, raw_scale, btn_op),
+			"right": _sanitize_button_cfg(raw_ctrls.get("right"), cr_pos, raw_scale, btn_op),
+			"jump": _sanitize_button_cfg(raw_ctrls.get("jump"), cj_pos, raw_scale, btn_op)
+		}
+
 		clean["settings"] = {
 			"music_volume": m_vol,
 			"music_enabled": bool(s.get("music_enabled", m_vol > 0.01)),
@@ -169,9 +238,10 @@ func validate_and_sanitize(raw: Variant) -> Dictionary:
 			"control_scale": raw_scale,
 			"button_opacity": btn_op,
 			"swap_controls": (layout_str == "left_handed"),
-			"custom_left_pos": _sanitize_norm_pos(s.get("custom_left_pos"), [0.085, 0.855]),
-			"custom_right_pos": _sanitize_norm_pos(s.get("custom_right_pos"), [0.192, 0.855]),
-			"custom_jump_pos": _sanitize_norm_pos(s.get("custom_jump_pos"), [0.905, 0.850])
+			"custom_left_pos": clean_ctrls["left"]["pos"].duplicate(),
+			"custom_right_pos": clean_ctrls["right"]["pos"].duplicate(),
+			"custom_jump_pos": clean_ctrls["jump"]["pos"].duplicate(),
+			"controls": clean_ctrls
 		}
 
 	return clean

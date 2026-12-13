@@ -1,6 +1,6 @@
 # UNSTABLE — Native Android APK Build & Installation Guide (Godot 4.3+)
 
-> **Honest Build Status**: This repository contains the complete Godot 4.3+ GDScript project source, all 100 verified levels (`data/levels_100.json`), landscape-locked Android export presets (`export_presets.cfg`), and launcher icons (`assets/ui/icon.png`, `assets/ui/icon_adaptive.png`). Because the cloud sandbox does not include the Godot 4.x binary, OpenJDK 17, or Android SDK/Gradle, **no `.apk` binary has been compiled or tested on an Android device yet**. Follow the steps below on a machine with Godot 4.3+ and the Android SDK to produce and verify the actual `.apk`.
+> **Honest Build Status**: This repository contains the complete Godot 4.3+ GDScript project source, all 20 levels across 4 worlds (`data/levels_20.json`), landscape-locked Android export presets (`export_presets.cfg`), and launcher icons (`assets/ui/icon.png`, `assets/ui/icon_adaptive.png`). Because this cloud sandbox does not include the Godot 4.x binary, OpenJDK 17, or Android SDK/Gradle, **no updated `.apk` binary has been compiled inside this sandbox**. Follow the steps below on a machine with Godot 4.3+ and the Android SDK to produce and verify the actual `.apk`.
 
 ## 1. Prerequisites
 - **Godot Engine 4.3+** (Standard edition) + Android Export Templates installed (`Editor → Manage Export Templates…`).

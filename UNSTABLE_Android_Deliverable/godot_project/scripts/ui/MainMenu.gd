@@ -9,7 +9,6 @@ extends Control
 @onready var safe_margin: MarginContainer = $SafeAreaMargin
 @onready var status_badge: Label = $SafeAreaMargin/RootVBox/BottomBar/StatusBadge
 @onready var progress_bar: ProgressBar = $SafeAreaMargin/RootVBox/BottomBar/ProgressBar
-@onready var exit_button: Button = $SafeAreaMargin/RootVBox/TopBar/ExitButton
 @onready var title_label: Label = $SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/TitleBlock/TitleLabel
 @onready var tagline_label: Label = $SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/TitleBlock/TaglineLabel
 @onready var play_button: Button = $SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/PlayButton
@@ -102,54 +101,65 @@ func _draw() -> void:
 	if vp.x <= 1.0 or vp.y <= 1.0:
 		return
 
-	# Exact reference twilight sky gradient (deep navy -> luminous twilight cyan-blue, ZERO purple)
-	var bands: int = 14
+	# Sun-Baked Vault: warm ochre/sandstone flat chamber backdrop tinted subtly by active world
+	var rec_lvl_bg: Dictionary = LevelDatabase.get_level_by_id(ProgressManager.get_recommended_level_id())
+	var rec_num_bg: int = int(rec_lvl_bg.get("number", 1))
+	var active_w_bg: int = clampi(int((rec_num_bg - 1) / 5) + 1, 1, 4)
+	var bg_top_c: Color = UITheme.get_world_sandstone_top(active_w_bg)
+	var bg_bot_c: Color = UITheme.get_world_sandstone_bot(active_w_bg)
+	var bands: int = 8
 	for b in range(bands):
 		var t: float = float(b) / float(bands - 1)
 		var y0: float = (float(b) / float(bands)) * vp.y
 		var bh: float = vp.y / float(bands) + 2.0
-		draw_rect(Rect2(0.0, y0, vp.x, bh), UITheme.BG_PRIMARY.lerp(Color("#154572"), t))
+		draw_rect(Rect2(0.0, y0, vp.x, bh), bg_top_c.lerp(bg_bot_c, t))
 
-	# Bright moonlit pixel sky disc in upper-right behind castle spires
-	var moon_c := Vector2(vp.x * 0.74, vp.y * 0.25)
-	var moon_r: float = vp.y * 0.155
-	draw_circle(moon_c, moon_r * 1.55, Color(0.125, 0.867, 0.961, 0.09))
-	draw_circle(moon_c, moon_r * 1.24, Color(0.50, 0.92, 1.0, 0.15))
-	draw_circle(moon_c, moon_r, Color("#C6F3FC"))
-	draw_circle(moon_c + Vector2(-moon_r * 0.24, -moon_r * 0.16), moon_r * 0.20, Color("#A4E0F0"))
-	draw_circle(moon_c + Vector2(moon_r * 0.28, moon_r * 0.20), moon_r * 0.14, Color("#A4E0F0"))
-	draw_circle(moon_c + Vector2(-moon_r * 0.04, moon_r * 0.34), moon_r * 0.10, Color("#A4E0F0"))
+	# Subtle crisp sandstone pixel-stone grid lines
+	var grid_col := Color(0.137, 0.082, 0.047, 0.08)
+	var cell: float = maxf(28.0, roundf(vp.y * 0.045))
+	var gx: float = cell
+	while gx < vp.x:
+		draw_line(Vector2(gx, 0.0), Vector2(gx, vp.y), grid_col, 1.0)
+		gx += cell
+	var gy: float = cell
+	while gy < vp.y:
+		draw_line(Vector2(0.0, gy), Vector2(vp.x, gy), grid_col, 1.0)
+		gy += cell
 
-	# Distant layered pixel-art gothic castle & city silhouettes
-	var far_sil := Color(0.055, 0.165, 0.285, 0.76)
-	var near_sil := Color(0.032, 0.102, 0.192, 0.92)
-	var base_y: float = vp.y * 0.93
-	var far_towers: Array[Array] = [
-		[0.01, 0.07, 0.24], [0.09, 0.05, 0.34], [0.16, 0.08, 0.21],
-		[0.42, 0.06, 0.28], [0.50, 0.08, 0.36], [0.60, 0.06, 0.27],
-		[0.71, 0.10, 0.45], [0.745, 0.035, 0.60], [0.84, 0.09, 0.38]
-	]
-	for tw in far_towers:
-		var tx: float = roundf(vp.x * float(tw[0]))
-		var tw_w: float = roundf(vp.x * float(tw[1]))
-		var tw_h: float = roundf(vp.y * float(tw[2]))
-		draw_rect(Rect2(tx, base_y - tw_h, tw_w, tw_h + vp.y * 0.12), far_sil)
-		# Crisp spire cap
-		draw_rect(Rect2(tx + tw_w * 0.25, base_y - tw_h - vp.y * 0.035, tw_w * 0.5, vp.y * 0.035), far_sil)
-	var near_blocks: Array[Array] = [
-		[0.00, 0.16, 0.15], [0.22, 0.12, 0.13], [0.53, 0.18, 0.20], [0.79, 0.22, 0.25]
-	]
-	for nb in near_blocks:
-		draw_rect(Rect2(roundf(vp.x * float(nb[0])), base_y - roundf(vp.y * float(nb[2])), roundf(vp.x * float(nb[1])), roundf(vp.y * float(nb[2])) + vp.y * 0.12), near_sil)
+	# Thick solid espresso vault perimeter framing (ceiling, floor, left & right walls)
+	var wall_h_top: float = roundf(vp.y * 0.028)
+	var wall_h_bot: float = roundf(vp.y * 0.036)
+	var wall_w_side: float = roundf(vp.x * 0.018)
+	draw_rect(Rect2(0.0, 0.0, vp.x, wall_h_top), UITheme.BG_SECONDARY)
+	draw_rect(Rect2(0.0, wall_h_top - 3.0, vp.x, 3.0), UITheme.BG_PRIMARY)
+	draw_rect(Rect2(0.0, vp.y - wall_h_bot, vp.x, wall_h_bot), UITheme.BG_SECONDARY)
+	draw_rect(Rect2(0.0, vp.y - wall_h_bot, vp.x, 3.0), UITheme.BG_PRIMARY)
+	draw_rect(Rect2(0.0, 0.0, wall_w_side, vp.y), UITheme.BG_SECONDARY)
+	draw_rect(Rect2(wall_w_side - 3.0, 0.0, 3.0, vp.y), UITheme.BG_PRIMARY)
+	draw_rect(Rect2(vp.x - wall_w_side, 0.0, wall_w_side, vp.y), UITheme.BG_SECONDARY)
+	draw_rect(Rect2(vp.x - wall_w_side, 0.0, 3.0, vp.y), UITheme.BG_PRIMARY)
 
-	# Drifting pixel fireflies/motes (cyan, yellow, lime — zero purple)
+	# Stepped espresso corner blocks along bottom floor (iconic Level Devil chamber silhouette)
+	var step_l_w: float = roundf(vp.x * 0.075)
+	var step_l_h: float = roundf(vp.y * 0.065)
+	draw_rect(Rect2(wall_w_side, vp.y - wall_h_bot - step_l_h, step_l_w, step_l_h), UITheme.BG_SECONDARY)
+	draw_rect(Rect2(wall_w_side, vp.y - wall_h_bot - step_l_h, step_l_w, 3.0), UITheme.BG_PRIMARY)
+	draw_rect(Rect2(wall_w_side + step_l_w - 3.0, vp.y - wall_h_bot - step_l_h, 3.0, step_l_h), UITheme.BG_PRIMARY)
+
+	var step_r_w: float = roundf(vp.x * 0.085)
+	var step_r_h: float = roundf(vp.y * 0.095)
+	draw_rect(Rect2(vp.x - wall_w_side - step_r_w, vp.y - wall_h_bot - step_r_h, step_r_w, step_r_h), UITheme.BG_SECONDARY)
+	draw_rect(Rect2(vp.x - wall_w_side - step_r_w, vp.y - wall_h_bot - step_r_h, step_r_w, 3.0), UITheme.BG_PRIMARY)
+	draw_rect(Rect2(vp.x - wall_w_side - step_r_w, vp.y - wall_h_bot - step_r_h, 3.0, step_r_h), UITheme.BG_PRIMARY)
+
+	# Subtle warm sandstone dust motes (very light, never distracting)
 	for i in range(_dust.size()):
 		var d: Dictionary = _dust[i]
 		var mx: float = float(d["nx"]) * vp.x
 		var my: float = fposmod(float(d["ny"]) - _bg_time * float(d["spd"]), 1.0) * vp.y
 		var sz: float = float(d["size"])
-		var alpha: float = 0.15 + 0.10 * sin(_bg_time * 1.5 + mx * 0.01)
-		var base_c: Color = UITheme.ACCENT_CYAN if (i % 3 == 0) else (UITheme.ACCENT_YELLOW if (i % 3 == 1) else UITheme.ACCENT_LIME)
+		var alpha: float = 0.14 + 0.08 * sin(_bg_time * 1.4 + mx * 0.01)
+		var base_c: Color = UITheme.TEXT_MAIN if (i % 2 == 0) else UITheme.BG_SECONDARY
 		draw_rect(Rect2(roundf(mx), roundf(my), sz, sz), Color(base_c.r, base_c.g, base_c.b, alpha))
 
 func _play_intro_fade() -> void:
@@ -179,35 +189,32 @@ func _notification(what: int) -> void:
 				_control_editor.cancel_and_close()
 			elif modal_backdrop.visible:
 				_on_close_modal_pressed()
-			else:
-				_on_exit_pressed()
 
 func _apply_reference_theme() -> void:
-	UITheme.apply_label(title_label, 88, UITheme.TEXT_MAIN, 700, 4)
-	title_label.add_theme_color_override("font_shadow_color", Color("#030A14"))
-	title_label.add_theme_constant_override("shadow_offset_x", 5)
+	UITheme.apply_label(title_label, 88, UITheme.TEXT_MAIN, 800, 4)
+	title_label.add_theme_color_override("font_shadow_color", UITheme.BG_PRIMARY)
+	title_label.add_theme_constant_override("shadow_offset_x", 6)
 	title_label.add_theme_constant_override("shadow_offset_y", 6)
-	title_label.add_theme_color_override("font_outline_color", Color("#071C36"))
+	title_label.add_theme_color_override("font_outline_color", UITheme.BG_SECONDARY)
 	title_label.add_theme_constant_override("outline_size", 6)
 
-	UITheme.apply_label(tagline_label, 22, UITheme.TEXT_MAIN, 600, 3)
-	UITheme.apply_label(status_badge, 21, UITheme.ACCENT_YELLOW, 700, 1)
-	UITheme.apply_label(character_chip, 20, UITheme.TEXT_MAIN, 700, 1)
-	UITheme.apply_label(world_status_label, 19, UITheme.TEXT_SECONDARY, 500, 1)
-	UITheme.apply_label(progress_label, 18, UITheme.TEXT_SECONDARY, 400, 0)
+	UITheme.apply_label(tagline_label, 22, UITheme.BG_SECONDARY, 700, 3)
+	UITheme.apply_label(status_badge, 21, UITheme.BG_PRIMARY, 800, 1)
+	UITheme.apply_label(character_chip, 20, UITheme.BG_PRIMARY, 800, 1)
+	UITheme.apply_label(world_status_label, 19, UITheme.BG_SECONDARY, 700, 1)
+	UITheme.apply_label(progress_label, 18, UITheme.BG_SECONDARY, 600, 0)
 	UITheme.apply_label(modal_title, 34, UITheme.TEXT_MAIN, 700, 2)
 
 	UITheme.style_primary_button(play_button, 30)
-	UITheme.style_secondary_button(roadmap_button, 23, UITheme.HAIRLINE_LIGHT)
-	UITheme.style_secondary_button(characters_button, 23, UITheme.HAIRLINE_LIGHT)
-	UITheme.style_secondary_button(settings_button, 23, UITheme.HAIRLINE_LIGHT)
-	UITheme.style_ghost_button(exit_button, 19)
+	UITheme.style_secondary_button(roadmap_button, 23, UITheme.BG_PRIMARY)
+	UITheme.style_secondary_button(characters_button, 23, UITheme.BG_PRIMARY)
+	UITheme.style_secondary_button(settings_button, 23, UITheme.BG_PRIMARY)
 	UITheme.style_ghost_button(close_modal_button, 20)
 
-	UITheme.style_panel(modal_panel, UITheme.BG_SECONDARY, UITheme.ACCENT_CYAN, 2, 32, 24, 16)
+	UITheme.style_panel(modal_panel, UITheme.BG_SECONDARY, UITheme.BG_PRIMARY, 3, 32, 24, 4)
 
-	var pb_bg := UITheme.make_stylebox(UITheme.SURFACE, UITheme.HAIRLINE, 1, 0, 0, 4)
-	var pb_fill := UITheme.make_stylebox(UITheme.ACCENT_CYAN, Color(0, 0, 0, 0), 0, 0, 0, 4)
+	var pb_bg := UITheme.make_stylebox(UITheme.BG_SECONDARY, UITheme.BG_PRIMARY, 2, 0, 0, 2, 0)
+	var pb_fill := UITheme.make_stylebox(UITheme.ACCENT_YELLOW, Color(0, 0, 0, 0), 0, 0, 0, 2, 0)
 	progress_bar.add_theme_stylebox_override("background", pb_bg)
 	progress_bar.add_theme_stylebox_override("fill", pb_fill)
 
@@ -237,15 +244,15 @@ func _refresh_labels() -> void:
 	var next_id: String = ProgressManager.get_recommended_level_id()
 	var next_lvl: Dictionary = LevelDatabase.get_level_by_id(next_id)
 	var next_num: int = int(next_lvl.get("number", 1))
-	var cur_world_num: int = clampi(int((next_num - 1) / 10) + 1, 1, 10)
-	var cur_lvl_in_world: int = ((next_num - 1) % 10) + 1
+	var cur_world_num: int = clampi(int((next_num - 1) / 5) + 1, 1, 4)
+	var cur_lvl_in_world: int = ((next_num - 1) % 5) + 1
 
 	play_button.text = "▶   PLAY"
 	status_badge.text = "★  DOORS CLEARED: %02d / %d" % [done, total]
 	progress_bar.max_value = float(maxi(1, total))
 	progress_bar.value = float(done)
 	world_status_label.text = "WORLD %d  -  LEVEL %d" % [cur_world_num, cur_lvl_in_world]
-	progress_label.text = "10 Worlds  ·  %d Doors  ·  Offline Save" % total
+	progress_label.text = "4 Worlds  ·  %d Doors  ·  Offline Save" % total
 
 	var char_name: String = "NIKO"
 	for c in LevelDatabase.characters:
@@ -261,33 +268,45 @@ func _draw_hero_showcase() -> void:
 	if sz.x <= 1.0 or sz.y <= 1.0:
 		return
 
-	# Reference grassy pixel-art cliff ledge overlooking twilight castle (ZERO floating keys!)
-	var floor_y: float = sz.y - 72.0
-	runner_preview.draw_rect(Rect2(14.0, floor_y, sz.x - 28.0, 62.0), Color("#102940"))
-	runner_preview.draw_rect(Rect2(26.0, floor_y + 44.0, sz.x - 52.0, 24.0), Color("#0A1B2E"))
-	runner_preview.draw_rect(Rect2(14.0, floor_y, sz.x - 28.0, 8.0), UITheme.ACCENT_LIME)
-	runner_preview.draw_rect(Rect2(14.0, floor_y + 8.0, sz.x - 28.0, 4.0), Color("#46993A"))
+	# Sun-Baked Vault: framed geometric sandstone diorama with espresso ledge, crimson spikes, runner & golden doorway
+	var box_rect := Rect2(8.0, 12.0, sz.x - 16.0, sz.y - 24.0)
+	# Crisp 4px hard espresso drop shadow
+	runner_preview.draw_rect(Rect2(box_rect.position + Vector2(6.0, 6.0), box_rect.size), UITheme.BG_PRIMARY)
+	runner_preview.draw_rect(box_rect, UITheme.BG_SANDSTONE)
+	runner_preview.draw_rect(box_rect, UITheme.BG_PRIMARY, false, 4.0)
 
-	# Stepped pixel grass overhang tufts & recessed stone brick accents
-	var px_x: float = 22.0
-	var idx_g: int = 0
-	while px_x < sz.x - 42.0:
-		if idx_g % 2 == 0:
-			runner_preview.draw_rect(Rect2(px_x, floor_y + 12.0, 14.0, 5.0), Color("#46993A"))
-		runner_preview.draw_rect(Rect2(px_x + 6.0, floor_y + 24.0, 20.0, 5.0), Color("#0B1D30"))
-		runner_preview.draw_rect(Rect2(px_x + 24.0, floor_y + 39.0, 16.0, 5.0), Color("#0B1D30"))
-		px_x += 48.0
-		idx_g += 1
+	# Espresso floor slab with deceptive gap in center
+	var floor_y: float = box_rect.end.y - 54.0
+	var gap_x: float = box_rect.position.x + box_rect.size.x * 0.44
+	var gap_w: float = 54.0
+	runner_preview.draw_rect(Rect2(box_rect.position.x + 2.0, floor_y, gap_x - box_rect.position.x - 2.0, 52.0), UITheme.BG_SECONDARY)
+	runner_preview.draw_rect(Rect2(gap_x + gap_w, floor_y, box_rect.end.x - (gap_x + gap_w) - 2.0, 52.0), UITheme.BG_SECONDARY)
+	# Subtle stone top rim on espresso blocks
+	runner_preview.draw_rect(Rect2(box_rect.position.x + 2.0, floor_y, gap_x - box_rect.position.x - 2.0, 4.0), UITheme.SURFACE)
+	runner_preview.draw_rect(Rect2(gap_x + gap_w, floor_y, box_rect.end.x - (gap_x + gap_w) - 2.0, 4.0), UITheme.SURFACE)
 
-	# Golden glowing doorway on right side of cliff
-	var door_scale: float = 2.7
-	runner_preview.draw_set_transform(Vector2(sz.x - 122.0, floor_y - 38.0 * door_scale), 0.0, Vector2(door_scale, door_scale))
+	# Sharp crimson hazard spikes peeking inside the deceptive pit
+	for s_i in range(3):
+		var sx: float = gap_x + 4.0 + float(s_i) * 16.0
+		var sy: float = box_rect.end.y - 4.0
+		runner_preview.draw_colored_polygon(
+			PackedVector2Array([Vector2(sx, sy), Vector2(sx + 7.0, sy - 26.0), Vector2(sx + 14.0, sy)]),
+			UITheme.DANGER
+		)
+		runner_preview.draw_colored_polygon(
+			PackedVector2Array([Vector2(sx + 4.0, sy - 10.0), Vector2(sx + 7.0, sy - 26.0), Vector2(sx + 10.0, sy - 10.0)]),
+			UITheme.TEXT_MAIN
+		)
+
+	# Golden glowing doorway on right side of chamber
+	var door_scale: float = 2.6
+	runner_preview.draw_set_transform(Vector2(box_rect.end.x - 112.0, floor_y - 38.0 * door_scale), 0.0, Vector2(door_scale, door_scale))
 	DoorVisual.draw_identical_door(runner_preview, 0.0, 0.0, 28.0, 38.0, _bg_time)
 	runner_preview.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# Selected character standing proudly on the grassy cliff (aspect-correct uniform scale)
-	var char_scale: float = 4.6
-	runner_preview.draw_set_transform(Vector2(88.0, floor_y - 22.0 * char_scale), 0.0, Vector2(char_scale, char_scale))
+	# Selected character standing on left espresso ledge facing the doorway
+	var char_scale: float = 4.4
+	runner_preview.draw_set_transform(Vector2(box_rect.position.x + 68.0, floor_y - 22.0 * char_scale), 0.0, Vector2(char_scale, char_scale))
 	CharacterSpriteDrawer.draw_character(
 		runner_preview,
 		ProgressManager.selected_character_id,
@@ -329,12 +348,12 @@ func _on_roadmap_pressed() -> void:
 	AudioManager.play_sfx("ui_click")
 	var rec_lvl: Dictionary = LevelDatabase.get_level_by_id(ProgressManager.get_recommended_level_id())
 	var lvl_num: int = int(rec_lvl.get("number", 1))
-	_selected_world_index = clampi(int((lvl_num - 1) / 10), 0, maxi(0, LevelDatabase.worlds.size() - 1))
+	_selected_world_index = clampi(int((lvl_num - 1) / 5), 0, maxi(0, LevelDatabase.worlds.size() - 1))
 	_open_modal("roadmap", "LEVEL MAP")
 
 func _on_characters_pressed() -> void:
 	AudioManager.play_sfx("ui_click")
-	_open_modal("characters", "//   SELECT CHARACTER   //")
+	_open_modal("characters", "SELECT CHARACTER")
 
 func _on_settings_pressed() -> void:
 	AudioManager.play_sfx("ui_click")
@@ -347,10 +366,6 @@ func _on_close_modal_pressed() -> void:
 	_confirming_reset = false
 	_character_portraits.clear()
 	modal_backdrop.visible = false
-
-func _on_exit_pressed() -> void:
-	SaveManager.save_game()
-	get_tree().quit()
 
 func _open_modal(kind: String, title_text: String) -> void:
 	_active_modal = kind
@@ -381,7 +396,7 @@ func _build_roadmap_ui() -> void:
 	var worlds: Array = LevelDatabase.worlds
 	if worlds.is_empty():
 		var empty_lbl := Label.new()
-		empty_lbl.text = "No worlds loaded from res://data/levels_100.json."
+		empty_lbl.text = "No worlds loaded from res://data/levels_20.json."
 		UITheme.apply_label(empty_lbl, 22, UITheme.TEXT_SECONDARY, 400)
 		modal_content.add_child(empty_lbl)
 		return
@@ -392,7 +407,7 @@ func _build_roadmap_ui() -> void:
 	var w_done: int = ProgressManager.get_world_completed_count(w_num)
 	var w_title: String = String(world_dict.get("title", "")).to_upper()
 
-	# Reference header: WORLD X : THE BEGINNING + ★ X / 10 badge
+	# Header: WORLD X : WORLD NAME + ★ X / 5 badge
 	var header_row := HBoxContainer.new()
 	header_row.add_theme_constant_override("separation", 14)
 	modal_content.add_child(header_row)
@@ -409,7 +424,7 @@ func _build_roadmap_ui() -> void:
 	header_row.add_child(w_name_lbl)
 
 	var score_lbl := Label.new()
-	score_lbl.text = "★  %d / 10" % w_done
+	score_lbl.text = "★  %d / 5" % w_done
 	UITheme.apply_label(score_lbl, 24, UITheme.ACCENT_YELLOW if w_done > 0 else UITheme.TEXT_SECONDARY, 700, 1)
 	header_row.add_child(score_lbl)
 
@@ -491,30 +506,30 @@ func _build_roadmap_ui() -> void:
 	)
 	center_row.add_child(next_w_btn)
 
-	# Bottom compact 10-World quick selector strip (W01 .. W10)
+	# Bottom 4-World quick selector strip (W01 .. W04)
 	var tabs_row := HBoxContainer.new()
-	tabs_row.add_theme_constant_override("separation", 8)
+	tabs_row.add_theme_constant_override("separation", 14)
 	tabs_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	modal_content.add_child(tabs_row)
 
 	for i in range(worlds.size()):
 		var w_num_i: int = i + 1
 		var w_done_i: int = ProgressManager.get_world_completed_count(w_num_i)
-		var first_lvl_id: String = "level_%03d" % (i * 10 + 1)
+		var first_lvl_id: String = "level_%03d" % (i * 5 + 1)
 		var w_unlocked: bool = ProgressManager.is_level_unlocked(first_lvl_id)
 
 		var w_btn := Button.new()
 		w_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		w_btn.custom_minimum_size = Vector2(0, 48)
+		w_btn.custom_minimum_size = Vector2(0, 56)
 		w_btn.text = "W%02d" % w_num_i
 		if i == _selected_world_index:
-			UITheme.style_state_button(w_btn, UITheme.ACCENT_CYAN, UITheme.ACCENT_CYAN_HOVER, UITheme.BG_PRIMARY, UITheme.ACCENT_CYAN, 1, 17, 700)
-		elif w_done_i == 10:
-			UITheme.style_state_button(w_btn, UITheme.SURFACE, UITheme.SURFACE_HOVER, UITheme.ACCENT_YELLOW, UITheme.ACCENT_YELLOW, 1, 17, 700)
+			UITheme.style_state_button(w_btn, UITheme.ACCENT_CYAN, UITheme.ACCENT_CYAN_HOVER, UITheme.BG_PRIMARY, UITheme.ACCENT_CYAN, 1, 19, 700)
+		elif w_done_i == 5:
+			UITheme.style_state_button(w_btn, UITheme.SURFACE, UITheme.SURFACE_HOVER, UITheme.ACCENT_YELLOW, UITheme.ACCENT_YELLOW, 1, 19, 700)
 		elif w_unlocked:
-			UITheme.style_state_button(w_btn, UITheme.SURFACE, UITheme.SURFACE_HOVER, UITheme.TEXT_MAIN, UITheme.HAIRLINE, 1, 17, 600)
+			UITheme.style_state_button(w_btn, UITheme.SURFACE, UITheme.SURFACE_HOVER, UITheme.TEXT_MAIN, UITheme.HAIRLINE, 1, 19, 600)
 		else:
-			UITheme.style_state_button(w_btn, UITheme.LOCKED_BG, UITheme.SURFACE, UITheme.LOCKED, Color(0.30, 0.40, 0.50, 0.30), 1, 17, 500)
+			UITheme.style_state_button(w_btn, UITheme.LOCKED_BG, UITheme.SURFACE, UITheme.LOCKED, Color(0.30, 0.40, 0.50, 0.30), 1, 19, 500)
 		var captured_i := i
 		w_btn.pressed.connect(func():
 			AudioManager.play_sfx("ui_click")

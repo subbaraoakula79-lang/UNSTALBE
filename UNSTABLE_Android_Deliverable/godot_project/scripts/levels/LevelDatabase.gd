@@ -1,7 +1,7 @@
 extends Node
 
-## Loads all 10 worlds, 5 characters, and 100 verified levels from res://data/levels_100.json.
-const DATA_PATH := "res://data/levels_100.json"
+## Loads all 4 worlds, 5 characters, and 20 verified levels from res://data/levels_20.json.
+const DATA_PATH := "res://data/levels_20.json"
 
 var worlds: Array = []
 var characters: Array = []
@@ -26,6 +26,8 @@ func _load_database() -> void:
 		return
 	worlds = parsed.get("worlds", [])
 	characters = parsed.get("characters", [])
+	if characters.is_empty():
+		characters = CharacterManager.CHARACTERS.values()
 	levels = parsed.get("levels", [])
 	_levels_by_id.clear()
 	for lvl in levels:

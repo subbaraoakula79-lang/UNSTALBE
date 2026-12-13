@@ -6,8 +6,8 @@ config_version=5
 [application]
 
 config/name="UNSTABLE"
-config/description="Native Android landscape 2D trap platformer with 100 rooms across 10 worlds, Level Devil traps, chasing cutting blades, and offline local saves."
-config/version="1.0.0"
+config/description="Native Android landscape 2D trap platformer with 20 levels across 4 worlds, zero-hint surprise traps, rotating rooms, and The Core Warden boss encounter."
+config/version="1.0.4"
 run/main_scene="res://scenes/ui/MainMenu.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/icon="res://assets/ui/icon.png"
@@ -72,4 +72,4 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 2d/snap/snap_2d_transforms_to_pixel=true
 2d/snap/snap_2d_vertices_to_pixel=true
-environment/defaults/default_clear_color=Color(0.062745, 0.094118, 0.12549, 1)
+environment/defaults/default_clear_color=Color(0.094118, 0.05098, 0.027451, 1)

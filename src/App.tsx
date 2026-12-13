@@ -6,20 +6,35 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActiveModalType,
+  ApkDownloadModal,
+  ApkDownloadModalState,
   CharacterSelectModal,
   ProgressDashboardModal,
   SettingsModal,
   WorldLevelSelectModal,
 } from './components/GameModals';
 import {
+  BootLoadingContent,
+  StagePreviewCard,
+  UnstableLogoSvg,
+} from './components/TitleArtwork';
+import {
+  getShapeGeometry,
+  TouchButtonGlyph,
+  TouchControlStudioModal,
+} from './components/TouchControlStudioModal';
+import {
+  getCharacterById,
   getLevelById,
   getWorldById,
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
   WORLDS,
 } from './game/levelsData';
+import { getAmberBlueprintStyle, HAZARD_STRIPE_STYLE } from './game/theme';
 import {
   createRoomRuntimeState,
+  respawnFromDeathKeepingKeys,
   StepInputState,
   stepRoomSimulation,
 } from './game/physicsEngine';
@@ -44,6 +59,7 @@ import {
   RealityState,
   RoomRuntimeState,
   SaveDataV1,
+  TouchButtonId,
 } from './game/types';
 import {
   computeDownloadProgress,
@@ -65,13 +81,20 @@ interface HudSnapshot {
   echoEnabled: boolean;
   echoMode: EchoMode;
   doorState: DoorState;
-  activatedSymbols: number;
-  requiredSymbols: number;
+  doorSequenceIndex: number;
+  doorStepTotal: number;
+  isEnteringDoor: boolean;
   statusBanner: string | null;
   elapsedSeconds: number;
   fragmentCollected: boolean;
   attemptCount: number;
   hasCheckpoint: boolean;
+  bossActive: boolean;
+  bossName: string;
+  bossPhase: number;
+  bossMaxPhases: number;
+  bossLabel: string;
+  bossCoreColor: string;
 }
 
 export default function App() {
@@ -97,12 +120,27 @@ export default function App() {
   const [outcomeMode, setOutcomeMode] = useState<'VICTORY' | 'DEFEAT'>(
     'VICTORY'
   );
-  const [exitNotice, setExitNotice] = useState<boolean>(false);
-  const [apkDownloadState, setApkDownloadState] = useState<{
-    status: 'idle' | 'downloading' | 'verifying' | 'done' | 'error';
-    progress: number;
-    message?: string;
-  }>({ status: 'idle', progress: 0 });
+  const [viewportWidth, setViewportWidth] = useState<number>(() =>
+    typeof window !== 'undefined' ? window.innerWidth : 1024
+  );
+  const [pressedTouchBtns, setPressedTouchBtns] = useState<{
+    left: boolean;
+    right: boolean;
+    jump: boolean;
+  }>({ left: false, right: false, jump: false });
+  const [apkDownloadState, setApkDownloadState] = useState<ApkDownloadModalState>({
+    status: 'idle',
+    progress: 0,
+    completedChunks: 0,
+    totalChunks: 12,
+    receivedBytes: 0,
+    totalBytes: 0,
+    filename: 'UNSTABLE_Android.apk',
+    sha256: '',
+    blobUrl: null,
+    directAvailable: false,
+  });
+  const apkBlobUrlRef = useRef<string | null>(null);
   const [levelTransition, setLevelTransition] = useState<{
     phase: 'closing' | 'opening';
     stageLabel: string;
@@ -111,12 +149,56 @@ export default function App() {
   } | null>(null);
   const transitionTimersRef = useRef<number[]>([]);
 
+  useEffect(() => {
+    return () => {
+      if (apkBlobUrlRef.current) {
+        URL.revokeObjectURL(apkBlobUrlRef.current);
+        apkBlobUrlRef.current = null;
+      }
+    };
+  }, []);
+
+  const triggerBrowserSave = useCallback((url: string, filename: string) => {
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }, []);
+
   const handleDownloadApk = useCallback(async () => {
+    setActiveModal('APK_DOWNLOAD');
+
     if (apkDownloadState.status === 'downloading' || apkDownloadState.status === 'verifying') {
       return;
     }
+    if (apkDownloadState.status === 'done' && apkDownloadState.blobUrl) {
+      triggerBrowserSave(apkDownloadState.blobUrl, apkDownloadState.filename);
+      return;
+    }
+
     try {
-      setApkDownloadState({ status: 'downloading', progress: 0 });
+      setApkDownloadState((prev) => ({
+        ...prev,
+        status: 'downloading',
+        progress: 0,
+        completedChunks: 0,
+        receivedBytes: 0,
+        message: undefined,
+      }));
+
+      const directProbePromise = fetch('/downloads/UNSTABLE_Android.apk', {
+        method: 'HEAD',
+        cache: 'no-store',
+      })
+        .then((res) => {
+          const ct = (res.headers.get('content-type') || '').toLowerCase();
+          return res.ok && !ct.includes('text/html');
+        })
+        .catch(() => false);
+
       const manifestRes = await fetch('/downloads/apk-manifest.json', { cache: 'no-store' });
       if (!manifestRes.ok) {
         throw new Error(`Manifest HTTP ${manifestRes.status}`);
@@ -126,10 +208,22 @@ export default function App() {
         throw new Error('Manifest returned HTML instead of JSON');
       }
       const manifest = validateApkManifest(await manifestRes.json());
-      const parts: ArrayBuffer[] = [];
-      let receivedBytes = 0;
+      const directAvailable = await directProbePromise;
 
-      const fetchChunkWithRetry = async (chunkIndex: number): Promise<ArrayBuffer> => {
+      setApkDownloadState((prev) => ({
+        ...prev,
+        filename: manifest.filename,
+        totalChunks: manifest.totalChunks,
+        totalBytes: manifest.size,
+        sha256: manifest.sha256,
+        directAvailable,
+      }));
+
+      const combined = new Uint8Array(manifest.size);
+      let receivedBytes = 0;
+      let completedChunks = 0;
+
+      const fetchChunkWithRetry = async (chunkIndex: number): Promise<Uint8Array> => {
         let lastErr: Error | null = null;
         for (let attempt = 0; attempt < 3; attempt += 1) {
           try {
@@ -141,7 +235,21 @@ export default function App() {
             if (chunkType.includes('text/html')) {
               throw new Error(`Chunk ${chunkIndex + 1}/${manifest.totalChunks} returned HTML fallback`);
             }
-            return await res.arrayBuffer();
+            const bytes = new Uint8Array(await res.arrayBuffer());
+            if (bytes.byteLength === 0) {
+              throw new Error(`Chunk ${chunkIndex + 1}/${manifest.totalChunks} was empty`);
+            }
+            if (
+              chunkIndex === 0 &&
+              (bytes.byteLength < 4 ||
+                bytes[0] !== 0x50 ||
+                bytes[1] !== 0x4b ||
+                bytes[2] !== 0x03 ||
+                bytes[3] !== 0x04)
+            ) {
+              throw new Error('APK header signature invalid (proxy returned non-APK data)');
+            }
+            return bytes;
           } catch (chunkErr) {
             lastErr = chunkErr instanceof Error ? chunkErr : new Error('Chunk fetch failed');
             if (attempt < 2) {
@@ -152,23 +260,46 @@ export default function App() {
         throw lastErr ?? new Error(`Chunk ${chunkIndex + 1}/${manifest.totalChunks} failed`);
       };
 
-      for (let i = 0; i < manifest.totalChunks; i += 1) {
-        const buf = await fetchChunkWithRetry(i);
-        parts.push(buf);
-        receivedBytes += buf.byteLength;
-        setApkDownloadState({
-          status: 'downloading',
-          progress: computeDownloadProgress(receivedBytes, manifest.size),
-        });
-      }
-      setApkDownloadState({ status: 'verifying', progress: 99 });
+      const concurrency = 3;
+      let nextChunkIndex = 0;
+      const runWorker = async () => {
+        while (nextChunkIndex < manifest.totalChunks) {
+          const idx = nextChunkIndex;
+          nextChunkIndex += 1;
+          const chunkBytes = await fetchChunkWithRetry(idx);
+          const offset = idx * manifest.chunkSize;
+          if (offset + chunkBytes.byteLength > manifest.size) {
+            throw new Error(`Chunk ${idx + 1} overflowed expected APK size`);
+          }
+          combined.set(chunkBytes, offset);
+          receivedBytes += chunkBytes.byteLength;
+          completedChunks += 1;
+          setApkDownloadState((prev) => ({
+            ...prev,
+            status: 'downloading',
+            completedChunks,
+            receivedBytes,
+            progress: computeDownloadProgress(receivedBytes, manifest.size),
+          }));
+        }
+      };
+
+      await Promise.all(
+        Array.from({ length: Math.min(concurrency, manifest.totalChunks) }, () => runWorker())
+      );
+
+      setApkDownloadState((prev) => ({
+        ...prev,
+        status: 'verifying',
+        progress: 99,
+      }));
+
       if (receivedBytes !== manifest.size) {
         throw new Error(`Size mismatch: got ${receivedBytes}, expected ${manifest.size}`);
       }
-      const apkBlob = new Blob(parts, { type: 'application/vnd.android.package-archive' });
+
       if (window.crypto && window.crypto.subtle) {
-        const fullBuf = await apkBlob.arrayBuffer();
-        const digestBuf = await window.crypto.subtle.digest('SHA-256', fullBuf);
+        const digestBuf = await window.crypto.subtle.digest('SHA-256', combined);
         const actualHash = Array.from(new Uint8Array(digestBuf))
           .map((b) => b.toString(16).padStart(2, '0'))
           .join('');
@@ -176,26 +307,52 @@ export default function App() {
           throw new Error('SHA-256 verification failed');
         }
       }
+
+      if (apkBlobUrlRef.current) {
+        URL.revokeObjectURL(apkBlobUrlRef.current);
+      }
+      const apkBlob = new Blob([combined], { type: 'application/vnd.android.package-archive' });
       const blobUrl = URL.createObjectURL(apkBlob);
-      const link = document.createElement('a');
-      link.href = blobUrl;
-      link.download = manifest.filename || 'UNSTABLE_Android.apk';
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
-      setApkDownloadState({ status: 'done', progress: 100 });
-      window.setTimeout(() => {
-        setApkDownloadState((prev) => (prev.status === 'done' ? { status: 'idle', progress: 0 } : prev));
-      }, 4000);
-    } catch (err) {
+      apkBlobUrlRef.current = blobUrl;
+
       setApkDownloadState({
+        status: 'done',
+        progress: 100,
+        completedChunks: manifest.totalChunks,
+        totalChunks: manifest.totalChunks,
+        receivedBytes,
+        totalBytes: manifest.size,
+        filename: manifest.filename || 'UNSTABLE_Android.apk',
+        sha256: manifest.sha256,
+        blobUrl,
+        directAvailable,
+      });
+
+      triggerBrowserSave(blobUrl, manifest.filename || 'UNSTABLE_Android.apk');
+    } catch (err) {
+      const directAvailable = await fetch('/downloads/UNSTABLE_Android.apk', {
+        method: 'HEAD',
+        cache: 'no-store',
+      })
+        .then((res) => {
+          const ct = (res.headers.get('content-type') || '').toLowerCase();
+          return res.ok && !ct.includes('text/html');
+        })
+        .catch(() => false);
+      setApkDownloadState((prev) => ({
+        ...prev,
         status: 'error',
         progress: 0,
+        directAvailable,
         message: err instanceof Error ? err.message : 'Download failed',
-      });
+      }));
     }
-  }, [apkDownloadState.status]);
+  }, [
+    apkDownloadState.blobUrl,
+    apkDownloadState.filename,
+    apkDownloadState.status,
+    triggerBrowserSave,
+  ]);
 
   // Interactive Pixel-Art Game Loading Screen state (skips automatically if ?autostart=1)
   const [isBootLoading, setIsBootLoading] = useState<boolean>(() => {
@@ -244,6 +401,7 @@ export default function App() {
       jump: false,
     }
   );
+  const touchPointerMapRef = useRef<Map<number, TouchButtonId>>(new Map());
   const edgeQueueRef = useRef<{
     jumpPressed: boolean;
     jumpReleased: boolean;
@@ -257,6 +415,28 @@ export default function App() {
     echoPressed: false,
     abilityPulsePressed: false,
   });
+
+  const recomputeTouchHeld = useCallback(() => {
+    let left = false;
+    let right = false;
+    let jump = false;
+    for (const btnId of touchPointerMapRef.current.values()) {
+      if (btnId === 'left') left = true;
+      else if (btnId === 'right') right = true;
+      else if (btnId === 'jump') jump = true;
+    }
+    const prev = touchHeldRef.current;
+    touchHeldRef.current = { left, right, jump };
+    if (prev.left !== left || prev.right !== right || prev.jump !== jump) {
+      setPressedTouchBtns({ left, right, jump });
+    }
+  }, []);
+
+  useEffect(() => {
+    const onResize = () => setViewportWidth(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   const createHudSnapshot = (st: RoomRuntimeState): HudSnapshot => {
     const world = getWorldById(st.level.worldId);
@@ -274,13 +454,20 @@ export default function App() {
       echoEnabled: st.level.echoEnabled,
       echoMode: st.echoMode,
       doorState: st.doorState,
-      activatedSymbols: st.activatedSymbols,
-      requiredSymbols: st.requiredSymbols,
+      doorSequenceIndex: st.doorSequenceIndex,
+      doorStepTotal: st.doorSequence.length,
+      isEnteringDoor: st.doorEntryPhase !== '',
       statusBanner: st.statusBanner,
       elapsedSeconds: Math.floor(st.elapsedTime),
       fragmentCollected: st.fragmentCollected,
       attemptCount: st.attemptCount,
       hasCheckpoint: Boolean(st.activeCheckpoint),
+      bossActive: Boolean(st.bossState?.active && !st.bossState.defeated),
+      bossName: st.bossState?.name ?? '',
+      bossPhase: st.bossState?.phase ?? 1,
+      bossMaxPhases: st.bossState?.maxPhases ?? 5,
+      bossLabel: st.bossState?.label ?? '',
+      bossCoreColor: st.bossState?.coreColor ?? '#E63946',
     };
   };
 
@@ -306,25 +493,46 @@ export default function App() {
     );
   }, [saveData]);
 
-  // Animated 10-Stage Boot Loading Screen progression
+  const bootDismissedRef = useRef(false);
+  const completeBootLoading = useCallback(() => {
+    if (bootDismissedRef.current) return;
+    bootDismissedRef.current = true;
+    setIsBootLoading(false);
+    if (!saveDataRef.current.settings.reduced_motion) {
+      setLevelTransition({
+        phase: 'opening',
+        stageLabel: 'READY',
+        accentColor: '#F5C724',
+        bgColor: '#18120C',
+      });
+      const t = window.setTimeout(() => {
+        setLevelTransition(null);
+      }, 240);
+      transitionTimersRef.current.push(t);
+    }
+  }, []);
+
+  // Animated Boot Loading Screen progression (~1.5s smooth fill, then shutter wipe into Main Menu)
   useEffect(() => {
     if (!isBootLoading) return;
     const interval = window.setInterval(() => {
       setBootProgress((prev) => {
         if (prev >= 100) {
           window.clearInterval(interval);
-          setIsBootLoading(false);
+          completeBootLoading();
           return 100;
         }
-        return Math.min(100, prev + 18);
+        return Math.min(100, prev + 8);
       });
-    }, 140);
+    }, 125);
     return () => window.clearInterval(interval);
-  }, [isBootLoading]);
+  }, [completeBootLoading, isBootLoading]);
 
   const clearAllHeldInputs = useCallback(() => {
     keysHeldRef.current.clear();
+    touchPointerMapRef.current.clear();
     touchHeldRef.current = { left: false, right: false, jump: false };
+    setPressedTouchBtns({ left: false, right: false, jump: false });
     edgeQueueRef.current = {
       jumpPressed: false,
       jumpReleased: false,
@@ -417,11 +625,11 @@ export default function App() {
           accentColor: world.palette.tileBorder,
           bgColor: world.palette.bgTop,
         });
-      }, 215);
+      }, 185);
 
       const tDone = window.setTimeout(() => {
         setLevelTransition(null);
-      }, 475);
+      }, 415);
 
       transitionTimersRef.current = [tMid, tDone];
     },
@@ -471,10 +679,6 @@ export default function App() {
         }
         if (shellStateRef.current === 'gameover') {
           setShellState('title');
-          return;
-        }
-        if (shellStateRef.current === 'title') {
-          setActiveModal('EXIT_CONFIRM');
           return;
         }
       }
@@ -639,11 +843,20 @@ export default function App() {
         const prevDoorState = room.doorState;
         const prevReality = room.realityState;
         const prevEcho = room.echoMode;
-        const prevSymbols = room.activatedSymbols;
+        const prevDoorSeqIdx = room.doorSequenceIndex;
+        const prevEnteringDoor = room.doorEntryPhase !== '';
         const prevBanner = room.statusBanner;
         const prevSec = Math.floor(room.elapsedTime);
+        const prevCheckpoint = Boolean(room.activeCheckpoint);
+        const prevBossPhase = room.bossState?.phase ?? 0;
+        const prevBossActive = Boolean(room.bossState?.active && !room.bossState.defeated);
 
-        const result = stepRoomSimulation(room, dt, stepInput);
+        const result = stepRoomSimulation(
+          room,
+          dt,
+          stepInput,
+          saveDataRef.current.settings.reduced_motion
+        );
         renderer.updateParticles(dt);
 
         // Trigger synchronized audio + pooled particle bursts
@@ -669,66 +882,102 @@ export default function App() {
               65,
               2
             );
-          } else if (ev === 'switch' || ev === 'switch_relocate') {
-            renderer.spawnBurst(px, py, 12, '#C084FC', 95, 3);
-          } else if (ev === 'reality_flip') {
-            renderer.spawnBurst(px, py, 16, '#A855F7', 120, 3);
-          } else if (ev === 'trap_activate') {
-            renderer.spawnBurst(px, py + 10, 10, '#F43F5E', 85, 3);
-          } else if (ev === 'blade_chase') {
-            for (const h of room.hazards) {
-              if (
-                (h.def.type === 'CHASING_SAW_BLADE' || h.def.type === 'SAW_GEAR') &&
-                (h.state === 'TELEGRAPHING' || h.dashTriggered)
-              ) {
-                const bx = h.currentX + h.def.w / 2;
-                const by = h.currentY + h.def.h / 2;
-                renderer.spawnBurst(bx, by, 14, '#FDE047', 135, 2);
-                renderer.spawnBurst(bx, by, 8, '#FB923C', 110, 3);
-              }
-            }
-          } else if (ev === 'player_death') {
-            renderer.spawnBurst(px, py, 18, '#F43F5E', 155, 3);
-            renderer.spawnBurst(px, py, 14, '#09090B', 130, 4);
-            renderer.spawnBurst(px, py, 8, '#FDE047', 120, 2);
-          } else if (ev === 'door_unlock') {
+          } else if (ev === 'crumble') {
+            renderer.spawnBurst(
+              px,
+              room.player.y + room.player.h + 2,
+              10,
+              '#18120C',
+              85,
+              3
+            );
+            renderer.spawnBurst(
+              px,
+              room.player.y + room.player.h + 2,
+              7,
+              '#F5C724',
+              70,
+              2
+            );
+          } else if (ev === 'bounce' || ev === 'teleport') {
+            renderer.spawnBurst(px, py, 10, '#FACC15', 95, 3);
+          } else if (ev === 'door_appear' || ev === 'door_open') {
             renderer.spawnBurst(
               room.doorX + room.level.door.w / 2,
               room.doorY + room.level.door.h / 2,
-              22,
-              '#C084FC',
-              130,
+              14,
+              '#FACC15',
+              110,
               3
             );
-          } else if (ev === 'fragment') {
-            renderer.spawnBurst(px, py, 14, '#E9D5FF', 110, 3);
+          } else if (ev === 'door_vanish') {
+            renderer.spawnBurst(
+              room.doorX + room.level.door.w / 2,
+              room.doorY + room.level.door.h / 2,
+              16,
+              '#FFF4D9',
+              120,
+              3
+            );
+          } else if (ev === 'trap_activate' || ev === 'spike_emerge' || ev === 'crush_slam' || ev === 'trident_thrust') {
+            renderer.spawnBurst(px, py + 8, 10, '#E53935', 90, 3);
+          } else if (ev === 'blade_chase') {
+            for (const h of room.hazards) {
+              if (
+                (h.def.type === 'CHASING_SAW_BLADE' || h.def.type === 'SAW_GEAR' || h.def.type === 'WALL_BLADE_EMERGE') &&
+                (h.state === 'TELEGRAPHING' || h.state === 'ACTIVE' || h.dashTriggered)
+              ) {
+                const bx = h.currentX + h.def.w / 2;
+                const by = h.currentY + h.def.h / 2;
+                renderer.spawnBurst(bx, by, 14, '#FACC15', 135, 2);
+                renderer.spawnBurst(bx, by, 8, '#E53935', 110, 3);
+              }
+            }
+          } else if (ev === 'checkpoint') {
+            renderer.spawnBurst(px, py, 16, '#F5C724', 120, 3);
+            renderer.spawnBurst(px, py, 8, '#F7F3E8', 90, 2);
+          } else if (ev === 'room_rotate' || ev === 'boss_phase') {
+            renderer.spawnBurst(px, py, 16, '#E63946', 130, 3);
+            renderer.spawnBurst(px, py, 10, '#F5C724', 110, 3);
+          } else if (ev === 'player_death') {
+            renderer.spawnBurst(px, py, 18, '#E53935', 155, 3);
+            renderer.spawnBurst(px, py, 14, '#23150C', 130, 4);
+            renderer.spawnBurst(px, py, 8, '#FFF4D9', 120, 2);
           } else if (ev === 'level_complete') {
             renderer.spawnBurst(
               room.doorX + room.level.door.w / 2,
               room.doorY + room.level.door.h / 2,
               28,
-              '#A855F7',
+              '#FACC15',
               150,
               4
             );
           }
         }
 
+        const enteringDoorNow = room.doorEntryPhase !== '';
+        if (enteringDoorNow && !prevEnteringDoor) {
+          clearAllHeldInputs();
+        }
+
         if (
           room.doorState !== prevDoorState ||
           room.realityState !== prevReality ||
           room.echoMode !== prevEcho ||
-          room.activatedSymbols !== prevSymbols ||
+          room.doorSequenceIndex !== prevDoorSeqIdx ||
+          enteringDoorNow !== prevEnteringDoor ||
           room.statusBanner !== prevBanner ||
+          Boolean(room.activeCheckpoint) !== prevCheckpoint ||
+          (room.bossState?.phase ?? 0) !== prevBossPhase ||
+          Boolean(room.bossState?.active && !room.bossState.defeated) !== prevBossActive ||
           Math.floor(room.elapsedTime) !== prevSec
         ) {
           setHud(createHudSnapshot(room));
         }
 
-        // Handle Trap Failure / Death Transition -> Full Room Restart (resets keys to 0/2, traps, platforms & doors)
-        if (result.levelFailedNow) {
-          const nextAttempt = room.attemptCount + 1;
-          const freshRoom = createRoomRuntimeState(room.level, nextAttempt);
+        // Handle Trap Failure / Death Transition -> Crisp Auto-Restart at Checkpoint or Spawn
+        if (result.levelFailedNow || (room.player.isDead && room.player.deathTimer <= 0)) {
+          const freshRoom = respawnFromDeathKeepingKeys(room);
           freshRoom.player.spawnGraceTimer = 0.25;
           edgeQueueRef.current.jumpPressed = false;
           edgeQueueRef.current.jumpReleased = false;
@@ -736,7 +985,7 @@ export default function App() {
           setHud(createHudSnapshot(freshRoom));
         }
 
-        // Handle Level Completion Transition -> Screen 6 (LEVEL COMPLETE!)
+        // Handle Level Completion Transition -> Screen 6 (DOOR CLEARED!)
         if (result.levelCompletedNow) {
           const updatedSave = recordLevelCompletionPure(
             saveDataRef.current,
@@ -773,8 +1022,6 @@ export default function App() {
             allWorldsCleared:
               updatedSave.completed_level_ids.length >= TOTAL_LEVELS,
             attemptCount: room.attemptCount,
-            activatedSymbols: room.activatedSymbols,
-            requiredSymbols: room.requiredSymbols,
           });
           clearAllHeldInputs();
           setShellState('gameover');
@@ -848,15 +1095,21 @@ export default function App() {
   };
 
   const totalCompletedCount = saveData.completed_level_ids.length;
-  const controlScale = saveData.settings.control_scale;
-  const swapControls = saveData.settings.swap_controls;
+  const savedPadded = String(totalCompletedCount).padStart(2, '0');
+  const touchControlsMap = saveData.settings.controls;
+  const touchControlsVisible = saveData.settings.touch_controls_visible;
+  const selectedCharacter = getCharacterById(saveData.selected_character_id);
+  const previewLevel = getLevelById(currentLevelId);
+  const previewWorld = getWorldById(previewLevel.worldId);
+  const previewStageIdx = ((previewLevel.number - 1) % LEVELS_PER_WORLD) + 1;
+  const deathsCount = Math.max(0, hud.attemptCount - 1);
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-[#0A0812] select-none">
+    <main className="relative h-screen w-screen overflow-hidden bg-[#18120C] select-none">
       {/* ====================================================================
-          FULL-VIEWPORT 16:9 LANDSCAPE PIXEL-ART CANVAS (Screen 4)
+          FULL-VIEWPORT 16:9 LANDSCAPE PIXEL-ART CANVAS
           ==================================================================== */}
-      <div className="absolute inset-0 flex items-center justify-center bg-[#0A0812]">
+      <div className="absolute inset-0 flex items-center justify-center bg-[#18120C]">
         <canvas
           ref={canvasRef}
           width={LOGICAL_WIDTH}
@@ -867,658 +1120,418 @@ export default function App() {
       </div>
 
       {/* ====================================================================
-          ANIMATED PIXEL-ART GAME LOADING SCREEN (Interactive Boot Diorama)
+          BOOT / LOADING SCREEN (Warm Amber Blueprint Grid + Niko + Cracked Block)
           ==================================================================== */}
       {isBootLoading && (
         <div
-          onClick={() => setIsBootLoading(false)}
+          onClick={completeBootLoading}
           role="button"
           tabIndex={0}
           aria-label="Game Loading Screen — Tap to Start"
           onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') setIsBootLoading(false);
+            if (e.key === 'Enter' || e.key === ' ') completeBootLoading();
           }}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-between overflow-hidden p-5 sm:p-8 cursor-pointer select-none"
-          style={{
-            backgroundColor: '#D89A4B',
-            backgroundImage:
-              'linear-gradient(rgba(36,20,11,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(36,20,11,0.08) 1px, transparent 1px)',
-            backgroundSize: '24px 24px',
-          }}
+          className="fixed inset-0 z-50 flex flex-col items-center justify-between overflow-hidden cursor-pointer select-none"
+          style={getAmberBlueprintStyle(hud.worldNumber)}
         >
-          {/* Authentic Level Devil Solid Espresso Ceiling & Floor Framing */}
-          <div className="pointer-events-none fixed inset-x-0 top-0 h-5 bg-[#24140B] border-b-[3px] border-[#140A05]" />
-          <div className="pointer-events-none fixed inset-x-0 bottom-0 h-6 bg-[#24140B] border-t-[3px] border-[#140A05]" />
-
-          <div className="relative z-10 mt-2 border-2 border-[#180C06] bg-[#24140B] px-3 py-1 font-mono text-[10px] sm:text-xs font-extrabold tracking-widest text-[#FFE6B8] shadow-[3px_3px_0_#180C06]">
-            10 WORLDS · 100 DOORS · TRUST NOTHING
+          {/* Top Espresso Architectural Trim */}
+          <div className="flex h-10 w-full shrink-0 items-center justify-between border-b-[3px] border-[#0D0906] bg-[#18120C] px-4 sm:px-6 font-mono text-[11px] font-bold tracking-widest text-[#D49A42]">
+            <span>LOADING PROTOCOL</span>
+            <span>BUILD v1.0.4</span>
           </div>
 
-          {/* Center Level Devil Chamber Diorama */}
-          <div className="relative z-10 flex flex-col items-center gap-3 sm:gap-4">
-            <h1
-              className="font-display text-4xl sm:text-6xl font-black tracking-[0.14em] text-[#FFF7E6]"
-              style={{
-                textShadow: '4px 4px 0 #180C06, -2px -2px 0 #24140B',
-              }}
-            >
-              UNSTABLE
-            </h1>
+          <BootLoadingContent progress={bootProgress} />
 
-            <div className="relative border-[3px] border-[#180C06] bg-[#24140B] p-3 sm:p-4 shadow-[6px_6px_0_#180C06]">
-              <svg
-                width="290"
-                height="96"
-                viewBox="0 0 145 48"
-                shapeRendering="crispEdges"
-                aria-hidden="true"
-                className="block border-2 border-[#140A05]"
-              >
-                {/* Warm Level Devil Ochre Wall */}
-                <rect x="0" y="0" width="145" height="48" fill="#D89A4B" />
-                {/* Dark Espresso Ceiling & Trap Spikes */}
-                <rect x="0" y="0" width="145" height="5" fill="#24140B" />
-                <polygon points="54,5 57,11 60,5" fill="#DC2626" />
-                <polygon points="61,5 64,11 67,5" fill="#DC2626" />
-
-                {/* Left Start Ledge */}
-                <rect x="0" y="34" width="32" height="14" fill="#24140B" />
-                {/* Dropping Middle Floor Trap */}
-                <rect
-                  x="35"
-                  y={bootProgress > 42 ? 41 : 34}
-                  width="20"
-                  height="14"
-                  fill="#3B1D0E"
-                  stroke="#180C06"
-                  strokeWidth="1"
-                />
-                {/* Center Ledge + Switch */}
-                <rect x="58" y="32" width="26" height="16" fill="#24140B" />
-                <rect x="67" y="29" width="8" height="3" fill="#22C55E" />
-
-                {/* Right Exit Floor + Peeking Crimson Saw Blade + Golden Level Devil Door */}
-                <rect x="88" y="30" width="57" height="18" fill="#24140B" />
-                {/* Spinning Cutting Blade Motif */}
-                <circle cx="101" cy="30" r="5" fill="#CBD5E1" stroke="#180C06" strokeWidth="1" />
-                <circle cx="101" cy="30" r="2" fill="#DC2626" />
-
-                {/* Iconic Level Devil Golden Doorway */}
-                <rect x="118" y="13" width="15" height="17" fill="#180C06" />
-                <rect x="120" y="15" width="11" height="15" fill="#FACC15" />
-                <rect x="122" y="17" width="7" height="13" fill="#24140B" />
-                <rect x="127" y="22" width="1.5" height="2" fill="#FACC15" />
-
-                {/* Dark Silhouette Runner Sprinting & Jumping */}
-                <g
-                  transform={`translate(${Math.min(
-                    98,
-                    Math.round((bootProgress / 100) * 90)
-                  )}, ${bootProgress > 32 && bootProgress < 64 ? -8 : 0})`}
-                >
-                  <rect x="12" y="22" width="8" height="12" fill="#140A05" />
-                  <rect x="14" y="24" width="2" height="2" fill="#FFF7E6" />
-                  <rect x="17" y="24" width="2" height="2" fill="#FFF7E6" />
-                </g>
-              </svg>
-
-              {/* Segmented 10-World Pixel Progress Bar */}
-              <div className="mt-3 flex flex-col gap-1.5">
-                <div className="grid grid-cols-10 gap-1">
-                  {WORLDS.map((w, idx) => {
-                    const active = bootProgress >= (idx + 1) * 10;
-                    return (
-                      <div
-                        key={w.id}
-                        className="h-2.5 border border-[#140A05] transition-all duration-100"
-                        style={{
-                          backgroundColor: active ? '#FACC15' : '#3B2314',
-                        }}
-                      />
-                    );
-                  })}
-                </div>
-                <div className="flex items-center justify-between font-mono text-[10px] font-extrabold">
-                  <span className="text-[#FFE6B8]">
-                    ARMING TRAPS & CUTTING BLADES...
-                  </span>
-                  <span className="text-[#FACC15] tabular-nums">
-                    {bootProgress}%
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="relative z-10 mb-3 border-2 border-[#180C06] bg-[#FACC15] px-5 py-1.5 font-display text-xs font-black tracking-wider text-[#180C06] shadow-[4px_4px_0_#180C06] animate-pulse">
-            TAP ANYWHERE TO ENTER ➔
+          {/* Bottom Espresso Architectural Trim */}
+          <div className="flex h-10 w-full shrink-0 items-center justify-between border-t-[3px] border-[#0D0906] bg-[#18120C] px-4 sm:px-6 font-mono text-[11px] font-bold tracking-widest text-[#D49A42]">
+            <span className="tabular-nums">
+              SAVED: {savedPadded} / {TOTAL_LEVELS}
+            </span>
+            <span>4 WORLDS · {TOTAL_LEVELS} LEVELS</span>
           </div>
         </div>
       )}
 
       {/* ====================================================================
-          SCREEN 1 — MAIN MENU (Authentic Level Devil Warm Ochre & Espresso Chamber)
+          MAIN MENU — Clean 2-Column Balanced Blueprint Architecture
           ==================================================================== */}
       {shellState === 'title' && (
         <div
-          className="fixed inset-0 z-20 flex flex-col items-center justify-between overflow-hidden p-4 sm:p-6 select-none"
-          style={{
-            backgroundColor: '#D89A4B',
-            backgroundImage:
-              'linear-gradient(rgba(36,20,11,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(36,20,11,0.08) 1px, transparent 1px)',
-            backgroundSize: '28px 28px',
-          }}
+          className="fixed inset-0 z-20 flex flex-col justify-between overflow-y-auto select-none"
+          style={getAmberBlueprintStyle(hud.worldNumber)}
         >
-          {/* Authentic Level Devil Stepped Espresso Room Framing (Ceiling, Floor, Side Pillars) */}
-          <div className="pointer-events-none fixed inset-x-0 top-0 h-4 bg-[#24140B] border-b-[3px] border-[#140A05]" />
-          <div className="pointer-events-none fixed inset-x-0 bottom-0 h-5 bg-[#24140B] border-t-[3px] border-[#140A05]" />
-          <div className="pointer-events-none fixed inset-y-0 left-0 w-3 sm:w-5 bg-[#24140B] border-r-[3px] border-[#140A05]" />
-          <div className="pointer-events-none fixed inset-y-0 right-0 w-3 sm:w-5 bg-[#24140B] border-l-[3px] border-[#140A05]" />
-
-          {/* Decorative Stepped Espresso Floor Silhouette on Left & Right */}
-          <div className="pointer-events-none fixed bottom-5 left-3 sm:left-5 h-10 w-16 sm:w-28 bg-[#24140B] border-t-[3px] border-r-[3px] border-[#140A05]" />
-          <div className="pointer-events-none fixed bottom-5 right-3 sm:right-5 h-14 w-16 sm:w-28 bg-[#24140B] border-t-[3px] border-l-[3px] border-[#140A05]" />
-
-          {/* Top Bar: Direct Android APK & Godot Project Downloads + Top-Right Exit Game Button */}
-          <div className="relative z-10 flex w-full items-center justify-between gap-2 px-2 pt-1">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleDownloadApk}
-                disabled={apkDownloadState.status === 'downloading' || apkDownloadState.status === 'verifying'}
-                aria-label="Download UNSTABLE Android APK (47 MB)"
-                title={apkDownloadState.message || 'Download verified 47 MB signed UNSTABLE_Android.apk'}
-                className="flex h-9 items-center gap-1.5 rounded-md border border-[#35D6E8] bg-[#35D6E8] px-3 font-mono text-xs font-extrabold text-[#101820] hover:bg-[#5BE0EF] active:opacity-90 disabled:opacity-90 transition-all"
-              >
-                <span>
-                  {apkDownloadState.status === 'downloading'
-                    ? `↓ DOWNLOADING ${apkDownloadState.progress}%`
-                    : apkDownloadState.status === 'verifying'
-                      ? '↓ VERIFYING SHA-256...'
-                      : apkDownloadState.status === 'done'
-                        ? '✓ SAVED APK (47 MB)'
-                        : apkDownloadState.status === 'error'
-                          ? 'RETRY APK DOWNLOAD'
-                          : '↓ DOWNLOAD APK (47 MB)'}
-                </span>
-              </button>
-              <a
-                href="/downloads/UNSTABLE_Godot_Project_FIXED.zip"
-                download="UNSTABLE_Godot_Project_FIXED.zip"
-                aria-label="Download Godot 4.3 Project ZIP"
-                className="hidden sm:flex h-9 items-center gap-1.5 border-2 border-[#180C06] bg-[#24140B] px-3 font-mono text-xs font-extrabold text-[#FACC15] shadow-[3px_3px_0_#180C06] hover:bg-[#3A2112] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
-              >
-                <span>↓ GODOT ZIP</span>
-              </a>
-            </div>
+          {/* Top Architectural Espresso & Hazard-Stripe Trim Bar */}
+          <div className="relative flex h-8 [@media(max-height:540px)]:h-6 w-full shrink-0 items-center justify-end border-b-[3px] border-[#0D0906] bg-[#18120C] px-10 sm:px-14">
+            <div
+              className="pointer-events-none absolute left-0 top-0 h-full w-8 sm:w-12 border-r-2 border-[#0D0906]"
+              style={HAZARD_STRIPE_STYLE}
+            />
+            <div
+              className="pointer-events-none absolute right-0 top-0 h-full w-8 sm:w-12 border-l-2 border-[#0D0906]"
+              style={HAZARD_STRIPE_STYLE}
+            />
             <button
               type="button"
-              onClick={() => setActiveModal('EXIT_CONFIRM')}
-              aria-label="Exit Game"
-              title="Exit Game"
-              className="flex h-9 items-center gap-1.5 border-2 border-[#180C06] bg-[#24140B] px-3 font-mono text-xs font-extrabold text-[#FFE6B8] shadow-[3px_3px_0_#180C06] hover:bg-[#DC2626] hover:text-white active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+              onClick={handleDownloadApk}
+              aria-label="Download UNSTABLE Android APK (47 MB)"
+              className="font-mono text-[10px] font-black tracking-wider text-[#F5C724] hover:text-[#F7F3E8] transition-colors whitespace-nowrap"
             >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 16 16"
-                shapeRendering="crispEdges"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <rect x="2" y="2" width="7" height="2" />
-                <rect x="2" y="4" width="2" height="8" />
-                <rect x="2" y="12" width="7" height="2" />
-                <rect x="7" y="7" width="6" height="2" />
-                <rect x="11" y="5" width="2" height="2" />
-                <rect x="11" y="9" width="2" height="2" />
-              </svg>
-              <span>EXIT</span>
+              {apkDownloadState.status === 'downloading'
+                ? `↓ APK ${apkDownloadState.progress}%`
+                : apkDownloadState.status === 'done'
+                ? '↓ SAVE APK'
+                : '↓ ANDROID APK'}
             </button>
           </div>
 
-          {/* Center Level Devil Title Showcase + Iconic Doorway Silhouette + Crisp Menu Buttons */}
-          <div className="relative z-10 flex w-full max-w-2xl flex-col sm:flex-row items-center justify-center gap-4 sm:gap-10 px-4">
-            {/* Left Column: Bold UNSTABLE Logo + Authentic Level Devil Doorway & Saw Vignette */}
-            <div className="flex flex-col items-center">
-              <h1
-                className="font-display text-4xl sm:text-6xl font-black tracking-[0.12em] text-[#FFF7E6] leading-none"
-                style={{
-                  textShadow: '5px 5px 0 #180C06, -2px -2px 0 #24140B',
-                }}
+          {/* Balanced Two-Column Hero Content */}
+          <div className="safe-area-shell mx-auto flex w-full max-w-5xl flex-1 flex-col md:flex-row items-center justify-center gap-8 [@media(max-height:540px)]:gap-5 lg:gap-12 py-4 [@media(max-height:540px)]:py-2">
+            {/* Left Column: Logo + 4 Uniform 16px-Spaced Buttons */}
+            <div className="flex w-full max-w-[360px] [@media(max-height:540px)]:max-w-[270px] flex-col items-start">
+              <UnstableLogoSvg />
+
+              <nav
+                aria-label="Main Menu"
+                className="mt-6 [@media(max-height:540px)]:mt-2.5 flex w-full flex-col gap-4 [@media(max-height:540px)]:gap-2"
               >
-                UNSTABLE
-              </h1>
-              <div className="mt-1.5 border-2 border-[#180C06] bg-[#24140B] px-2.5 py-0.5 font-mono text-[10px] font-extrabold tracking-[0.18em] text-[#FACC15] shadow-[3px_3px_0_#180C06]">
-                100 TRAP ROOMS · 10 WORLDS
-              </div>
-
-              {/* Authentic Level Devil Pixel Chamber Vignette (Doorway + Runner + Spikes + Saw) */}
-              <div className="mt-3 border-[3px] border-[#180C06] bg-[#C48336] p-1.5 shadow-[5px_5px_0_#180C06]">
-                <svg
-                  width="184"
-                  height="88"
-                  viewBox="0 0 92 44"
-                  shapeRendering="crispEdges"
-                  aria-hidden="true"
-                  className="block"
+                <button
+                  type="button"
+                  data-start="true"
+                  onClick={handleStartFromTitle}
+                  className="flex h-14 [@media(max-height:540px)]:h-10 w-full items-center justify-center gap-3 rounded-xl border-[3px] border-[#18120C] bg-[#F5C724] font-display text-lg [@media(max-height:540px)]:text-sm font-black tracking-wider text-[#18120C] shadow-[0_5px_0_#18120C] [@media(max-height:540px)]:shadow-[0_3px_0_#18120C] hover:bg-[#FDE047] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap"
                 >
-                  {/* Warm Ochre Inner Room */}
-                  <rect x="0" y="0" width="92" height="44" fill="#E5A952" />
-                  {/* Subtle brick lines */}
-                  <rect x="0" y="12" width="92" height="1" fill="#D2923E" />
-                  <rect x="0" y="24" width="92" height="1" fill="#D2923E" />
-                  <rect x="24" y="0" width="1" height="12" fill="#D2923E" />
-                  <rect x="64" y="12" width="1" height="12" fill="#D2923E" />
+                  <svg width="16" height="18" viewBox="0 0 16 18" fill="currentColor" aria-hidden="true">
+                    <polygon points="2,1 15,9 2,17" />
+                  </svg>
+                  <span>PLAY</span>
+                </button>
 
-                  {/* Solid Espresso Stepped Floor */}
-                  <rect x="0" y="34" width="38" height="10" fill="#24140B" />
-                  <rect x="52" y="34" width="40" height="10" fill="#24140B" />
-                  {/* Pit Warning Spikes */}
-                  <polygon points="40,44 43,37 46,44" fill="#DC2626" />
-                  <polygon points="46,44 49,37 52,44" fill="#DC2626" />
+                <button
+                  type="button"
+                  onClick={() => setActiveModal('WORLD_LEVEL_SELECT')}
+                  className="flex h-14 [@media(max-height:540px)]:h-10 w-full items-center justify-center gap-3 rounded-xl border-[3px] border-[#18120C] bg-[#18120C] font-display text-base [@media(max-height:540px)]:text-xs font-extrabold tracking-wider text-[#F7F3E8] shadow-[0_5px_0_rgba(24,18,12,0.5)] [@media(max-height:540px)]:shadow-[0_3px_0_rgba(24,18,12,0.5)] hover:bg-[#241A11] hover:text-[#F5C724] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <path d="M9 4v16M15 4v16M3 10h18" />
+                  </svg>
+                  <span>LEVEL MAP</span>
+                </button>
 
-                  {/* Iconic Spinning Level Devil Saw Blade Peeking from Floor Slot */}
-                  <circle cx="59" cy="34" r="5" fill="#E2E8F0" stroke="#180C06" strokeWidth="1" />
-                  <circle cx="59" cy="34" r="2" fill="#DC2626" />
+                <button
+                  type="button"
+                  onClick={() => setActiveModal('CHARACTER_SELECT')}
+                  className="flex h-14 [@media(max-height:540px)]:h-10 w-full items-center justify-center gap-3 rounded-xl border-[3px] border-[#18120C] bg-[#18120C] font-display text-base [@media(max-height:540px)]:text-xs font-extrabold tracking-wider text-[#F7F3E8] shadow-[0_5px_0_rgba(24,18,12,0.5)] [@media(max-height:540px)]:shadow-[0_3px_0_rgba(24,18,12,0.5)] hover:bg-[#241A11] hover:text-[#F5C724] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <rect x="8" y="3" width="8" height="7" rx="1" />
+                    <rect x="6" y="11" width="12" height="7" rx="1" />
+                    <rect x="7" y="18" width="3.5" height="4" />
+                    <rect x="13.5" y="18" width="3.5" height="4" />
+                  </svg>
+                  <span>CHARACTERS</span>
+                </button>
 
-                  {/* Iconic Level Devil Golden Rectangular Doorway */}
-                  <rect x="68" y="12" width="16" height="22" fill="#180C06" />
-                  <rect x="70" y="14" width="12" height="20" fill="#FACC15" />
-                  <rect x="72" y="16" width="8" height="18" fill="#24140B" />
-                  <rect x="77" y="24" width="2" height="2" fill="#FACC15" />
-
-                  {/* Dark Silhouette Runner Hero */}
-                  <rect x="16" y="20" width="10" height="14" fill="#140A05" />
-                  <rect x="19" y="23" width="2" height="3" fill="#FFF7E6" />
-                  <rect x="23" y="23" width="2" height="3" fill="#FFF7E6" />
-                </svg>
-              </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveModal('SETTINGS')}
+                  className="flex h-14 [@media(max-height:540px)]:h-10 w-full items-center justify-center gap-3 rounded-xl border-[3px] border-[#18120C] bg-[#18120C] font-display text-base [@media(max-height:540px)]:text-xs font-extrabold tracking-wider text-[#F7F3E8] shadow-[0_5px_0_rgba(24,18,12,0.5)] [@media(max-height:540px)]:shadow-[0_3px_0_rgba(24,18,12,0.5)] hover:bg-[#241A11] hover:text-[#F5C724] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                  </svg>
+                  <span>SETTINGS</span>
+                </button>
+              </nav>
             </div>
 
-            {/* Right Column: 4 Crisp Flat Geometric Level Devil Menu Buttons */}
-            <nav
-              aria-label="Main Menu"
-              className="flex w-56 sm:w-64 flex-col gap-2.5"
-            >
-              <button
-                type="button"
-                data-start="true"
-                onClick={handleStartFromTitle}
-                className="w-full border-[3px] border-[#180C06] bg-[#FACC15] py-2.5 sm:py-3 font-display text-base sm:text-lg font-black tracking-wider text-[#180C06] shadow-[4px_4px_0_#180C06] hover:bg-[#FEF08A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
-              >
-                PLAY ({hud.worldNumber}-{hud.worldStageIndex})
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveModal('WORLD_LEVEL_SELECT')}
-                className="w-full border-[3px] border-[#180C06] bg-[#24140B] py-2.5 font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#FFF7E6] shadow-[4px_4px_0_#180C06] hover:bg-[#3A2112] hover:text-[#FACC15] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
-              >
-                ROAD MAP (100 DOORS)
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveModal('CHARACTER_SELECT')}
-                className="w-full border-[3px] border-[#180C06] bg-[#24140B] py-2.5 font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#FFF7E6] shadow-[4px_4px_0_#180C06] hover:bg-[#3A2112] hover:text-[#FACC15] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
-              >
-                CHARACTERS
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveModal('SETTINGS')}
-                className="w-full border-[3px] border-[#180C06] bg-[#24140B] py-2.5 font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#FFF7E6] shadow-[4px_4px_0_#180C06] hover:bg-[#3A2112] hover:text-[#FACC15] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
-              >
-                SETTINGS
-              </button>
-            </nav>
+            {/* Right Column: Framed Live Stage Preview Card */}
+            <div className="flex w-full max-w-[460px] [@media(max-height:540px)]:max-w-[330px] justify-center">
+              <StagePreviewCard
+                worldNumber={previewWorld.number}
+                stageNumber={previewStageIdx}
+                worldTitle={previewWorld.title}
+                character={selectedCharacter}
+                onStartPreview={handleStartFromTitle}
+              />
+            </div>
           </div>
 
-          {/* Bottom Centered 10-World Door Progress Strip (Reset lives in Settings) */}
-          <div className="relative z-10 mb-2 flex w-full items-center justify-center">
+          {/* Bottom Progress Bar Strip (Symmetrically Centered) */}
+          <footer className="relative flex min-h-[46px] [@media(max-height:540px)]:min-h-[34px] w-full shrink-0 items-center justify-between gap-4 border-t-[3px] border-[#0D0906] bg-[#18120C] px-10 sm:px-14 py-2 [@media(max-height:540px)]:py-1">
+            <div
+              className="pointer-events-none absolute left-0 top-0 h-full w-8 sm:w-12 border-r-2 border-[#0D0906]"
+              style={HAZARD_STRIPE_STYLE}
+            />
+            <div
+              className="pointer-events-none absolute right-0 top-0 h-full w-8 sm:w-12 border-l-2 border-[#0D0906]"
+              style={HAZARD_STRIPE_STYLE}
+            />
+
             <button
               type="button"
-              onClick={() => setActiveModal('WORLD_LEVEL_SELECT')}
-              aria-label={`Road Progress ${totalCompletedCount} of ${TOTAL_LEVELS}`}
-              className="flex items-center gap-2.5 border-2 border-[#180C06] bg-[#24140B] px-3.5 py-1.5 font-mono text-xs sm:text-sm font-extrabold text-[#FFF7E6] shadow-[4px_4px_0_#180C06] hover:bg-[#3A2112] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+              onClick={() => setActiveModal('PROGRESS')}
+              aria-label={`Saved Progress ${totalCompletedCount} of ${TOTAL_LEVELS}`}
+              className="flex flex-1 items-center justify-between gap-3 sm:gap-5 text-left min-w-0"
             >
-              <span className="text-[#FACC15] tabular-nums">
-                ★ {totalCompletedCount} / {TOTAL_LEVELS}
+              <span className="font-mono text-[11px] sm:text-xs font-black tracking-wider text-[#F7F3E8] tabular-nums whitespace-nowrap">
+                SAVED: {savedPadded} / {TOTAL_LEVELS}
               </span>
-              {/* Mini 10-World Rectangular Level Devil Door Nodes */}
-              <span className="hidden sm:flex items-center">
-                {WORLDS.map((w, idx) => {
-                  const wNum = w.number;
-                  const wId = w.id;
-                  const wDone = getWorldProgressCount(saveData, wId);
-                  const isActiveWorld = hud.worldNumber === wNum;
+              <div
+                className="mx-auto grid flex-1 max-w-[140px] sm:max-w-md gap-px sm:gap-0.5 rounded border border-[#4D3B29] bg-[#241A11] p-1"
+                style={{ gridTemplateColumns: 'repeat(20, minmax(0, 1fr))' }}
+              >
+                {Array.from({ length: 20 }).map((_, seg) => {
+                  const filled = totalCompletedCount >= seg + 1;
                   return (
-                    <React.Fragment key={wId}>
-                      {idx > 0 && (
-                        <span
-                          className={`inline-block h-0.5 w-1.5 ${
-                            wDone > 0 ? 'bg-[#FACC15]' : 'bg-[#57351E]'
-                          }`}
-                        />
-                      )}
-                      <span
-                        className={`inline-flex h-5 w-4 items-center justify-center border text-[9px] font-black ${
-                          isActiveWorld
-                            ? 'border-[#180C06] bg-[#FACC15] text-[#180C06]'
-                            : wDone === LEVELS_PER_WORLD
-                            ? 'border-[#22C55E] bg-[#14532D] text-[#86EFAC]'
-                            : 'border-[#57351E] bg-[#3A2112] text-[#D8B48A]'
-                        }`}
-                      >
-                        {wNum}
-                      </span>
-                    </React.Fragment>
+                    <div
+                      key={seg}
+                      className="h-2 sm:h-2.5"
+                      style={{
+                        backgroundColor: filled ? '#F5C724' : '#352619',
+                      }}
+                    />
                   );
                 })}
+              </div>
+              <span className="font-mono text-[10px] sm:text-xs font-bold tracking-wider text-[#D49A42] whitespace-nowrap">
+                4 WORLDS · {TOTAL_LEVELS} STAGES
               </span>
-              <span className="text-[11px] text-[#FACC15]">DOORS ➔</span>
             </button>
-          </div>
+          </footer>
         </div>
       )}
 
       {/* ====================================================================
-          SCREEN 4 — GAMEPLAY SCREEN (Ultra-Clean Level Devil HUD: No Top Level Bar)
+          GAMEPLAY SCREEN — Minimalist HUD + Ergonomic Tactile Touch Controls
           ==================================================================== */}
       {shellState === 'playing' && (
-        <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between px-3 py-2 sm:px-5 sm:py-2.5">
-          {/* Ultra-Clean Top HUD: Compact Stage Tag Left + Pause & Exit Top-Right */}
-          <div className="relative flex items-center justify-between gap-2">
-            {/* Top-Left: Flat Geometric Level Devil Door Stamp + Compact Switch Counter */}
-            <div className="pointer-events-auto flex items-center gap-2">
+        <div className="safe-area-hud pointer-events-none fixed inset-0 z-10 flex flex-col justify-between">
+          {/* Top HUD: Compact W1 - LVL 1 + Deaths Pill Left | Two Circular Controls Right */}
+          <div className="relative flex items-center justify-between gap-3">
+            <div className="pointer-events-auto flex items-center">
               <div
-                className="flex items-center gap-1.5 border-2 border-[#180C06] bg-[#24140B]/92 px-2 py-0.5 font-mono text-xs sm:text-sm font-black text-[#FFF7E6] shadow-[3px_3px_0_#180C06]"
-                aria-label={`Stage ${hud.worldNumber}-${hud.worldStageIndex}`}
+                data-testid="hud-world-level"
+                className="flex h-10 sm:h-11 items-center gap-3 rounded-xl border-2 border-[#4D3B29] bg-[#18120C]/92 px-3.5 font-mono text-xs sm:text-sm font-black text-[#F7F3E8] shadow-[0_3px_0_rgba(13,9,6,0.75)]"
+                aria-label={`World ${hud.worldNumber} Level ${hud.worldStageIndex}`}
               >
-                <svg
-                  width="11"
-                  height="13"
-                  viewBox="0 0 11 13"
-                  shapeRendering="crispEdges"
-                  aria-hidden="true"
+                <span className="tracking-tight text-[#F5C724] tabular-nums whitespace-nowrap">
+                  W{hud.worldNumber} - LVL {hud.worldStageIndex}
+                </span>
+                {hud.hasCheckpoint && (
+                  <>
+                    <span className="h-3.5 w-px bg-[#4D3B29]" aria-hidden="true" />
+                    <span
+                      data-testid="hud-checkpoint-badge"
+                      className="font-mono text-[10px] font-black text-[#22C55E]"
+                    >
+                      CP
+                    </span>
+                  </>
+                )}
+                <span className="h-3.5 w-px bg-[#4D3B29]" aria-hidden="true" />
+                <span
+                  data-testid="hud-death-counter"
+                  className="flex items-center gap-1.5 text-[#F7F3E8] tabular-nums whitespace-nowrap"
+                  aria-label={`Deaths ${deathsCount}`}
                 >
-                  <rect x="0" y="0" width="11" height="13" fill="#FACC15" />
-                  <rect x="2" y="2" width="7" height="11" fill="#24140B" />
-                  <rect x="6" y="6" width="2" height="2" fill="#FACC15" />
-                </svg>
-                <span className="tracking-tight tabular-nums whitespace-nowrap">
-                  {hud.worldNumber}-{hud.worldStageIndex}
+                  <svg width="13" height="13" viewBox="0 0 16 16" fill="#E63946" aria-hidden="true">
+                    <path d="M8 1.5C4.5 1.5 2 4 2 7.2c0 1.9.9 3.5 2.3 4.5V14h2.2v-1.5h1V14h1v-1.5h1V14h2.2v-2.3c1.4-1 2.3-2.6 2.3-4.5C14 4 11.5 1.5 8 1.5zM5.6 8.6a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6zm4.8 0a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6z" />
+                  </svg>
+                  <span>{deathsCount}</span>
                 </span>
               </div>
 
-              <div
-                aria-label={`Keys collected ${hud.activatedSymbols} of ${hud.requiredSymbols}`}
-                className={`flex items-center gap-1.5 border-2 border-[#180C06] px-2 py-0.5 font-mono text-[11px] sm:text-xs font-black tabular-nums shadow-[3px_3px_0_#180C06] ${
-                  hud.activatedSymbols >= hud.requiredSymbols
-                    ? 'bg-[#15803D] text-[#FFF7E6]'
-                    : 'bg-[#24140B]/92 text-[#FACC15]'
-                }`}
-              >
-                <svg
-                  width="11"
-                  height="11"
-                  viewBox="0 0 11 11"
-                  shapeRendering="crispEdges"
-                  fill="currentColor"
-                  aria-hidden="true"
+              {hud.bossActive && (
+                <div
+                  data-testid="hud-boss-bar"
+                  className="ml-3 hidden sm:flex items-center gap-2 rounded-xl border-2 border-[#E63946] bg-[#18120C]/92 px-3 py-1 font-mono text-[11px] font-black text-[#F7F3E8]"
                 >
-                  <rect x="1" y="1" width="5" height="5" />
-                  <rect x="2" y="2" width="3" height="3" fill="#180C06" />
-                  <rect x="6" y="3" width="4" height="2" />
-                  <rect x="8" y="5" width="2" height="2" />
-                </svg>
-                <span>
-                  {hud.activatedSymbols}/{hud.requiredSymbols}
-                </span>
-              </div>
+                  <span className="h-2 w-2 rounded-full bg-[#E63946]" />
+                  <span className="text-[#F5C724]">{hud.bossLabel || hud.bossName}</span>
+                  <span className="text-[#D6C8B0] tabular-nums">
+                    {hud.bossPhase}/{hud.bossMaxPhases}
+                  </span>
+                </div>
+              )}
             </div>
 
-            {/* Top-Right Corner: Flat Level Devil Pause (||) + Game Exit Button */}
-            <div className="pointer-events-auto flex items-center gap-2">
-              <button
-                type="button"
-                tabIndex={-1}
-                aria-label="Pause Game"
-                title="Pause"
-                onClick={(e) => {
-                  e.currentTarget.blur();
-                  handleTogglePause();
-                }}
-                className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center border-2 border-[#180C06] bg-[#24140B]/92 text-[#FFF7E6] shadow-[3px_3px_0_#180C06] hover:bg-[#3A2112] hover:text-[#FACC15] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all"
-              >
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 16 16"
-                  shapeRendering="crispEdges"
-                  fill="currentColor"
-                >
-                  <rect x="3" y="3" width="3" height="10" />
-                  <rect x="10" y="3" width="3" height="10" />
-                </svg>
-              </button>
-
-              <button
-                type="button"
-                tabIndex={-1}
-                aria-label="Exit Game"
-                title="Exit Game"
-                onClick={(e) => {
-                  e.currentTarget.blur();
-                  clearAllHeldInputs();
-                  setActiveModal('EXIT_CONFIRM');
-                }}
-                className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center border-2 border-[#180C06] bg-[#7F1D1D]/95 text-[#FFF7E6] shadow-[3px_3px_0_#180C06] hover:bg-[#DC2626] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all"
-              >
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 16 16"
-                  shapeRendering="crispEdges"
-                  fill="currentColor"
-                >
-                  <rect x="2" y="2" width="7" height="2" />
-                  <rect x="2" y="4" width="2" height="8" />
-                  <rect x="2" y="12" width="7" height="2" />
-                  <rect x="7" y="7" width="6" height="2" />
-                  <rect x="11" y="5" width="2" height="2" />
-                  <rect x="11" y="9" width="2" height="2" />
-                </svg>
-              </button>
-            </div>
-          </div>
-
-          {/* Bottom Android Landscape Level Devil Minimalist Geometric Touch Pads */}
-          <div
-            className={`flex items-end justify-between gap-4 pb-0.5 ${
-              swapControls ? 'flex-row-reverse' : 'flex-row'
-            }`}
-          >
-            {/* Bottom-Left: Crisp Flat Level Devil Left (<) & Right (>) Pads */}
-            <div
-              className="pointer-events-auto flex items-center gap-2.5 sm:gap-3.5"
-              style={{
-                transform: `scale(${controlScale})`,
-                transformOrigin: swapControls ? 'bottom right' : 'bottom left',
-              }}
-            >
-              <button
-                type="button"
-                tabIndex={-1}
-                aria-label="Move Left"
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  touchHeldRef.current.left = true;
-                }}
-                onPointerUp={() => {
-                  touchHeldRef.current.left = false;
-                }}
-                onPointerLeave={() => {
-                  touchHeldRef.current.left = false;
-                }}
-                onPointerCancel={() => {
-                  touchHeldRef.current.left = false;
-                }}
-                className="flex h-12 w-16 sm:h-14 sm:w-20 items-center justify-center border-2 border-[#180C06] bg-[#24140B]/78 text-[#FFE6B8] shadow-[3px_3px_0_rgba(24,12,6,0.9)] active:bg-[#FACC15] active:text-[#180C06] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-colors"
-              >
-                <svg
-                  width="24"
-                  height="24"
-                  viewBox="0 0 16 16"
-                  shapeRendering="crispEdges"
-                  fill="currentColor"
-                >
-                  <rect x="8" y="3" width="2" height="2" />
-                  <rect x="6" y="5" width="2" height="2" />
-                  <rect x="4" y="7" width="3" height="2" />
-                  <rect x="6" y="9" width="2" height="2" />
-                  <rect x="8" y="11" width="2" height="2" />
-                </svg>
-              </button>
-
-              <button
-                type="button"
-                tabIndex={-1}
-                aria-label="Move Right"
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  touchHeldRef.current.right = true;
-                }}
-                onPointerUp={() => {
-                  touchHeldRef.current.right = false;
-                }}
-                onPointerLeave={() => {
-                  touchHeldRef.current.right = false;
-                }}
-                onPointerCancel={() => {
-                  touchHeldRef.current.right = false;
-                }}
-                className="flex h-12 w-16 sm:h-14 sm:w-20 items-center justify-center border-2 border-[#180C06] bg-[#24140B]/78 text-[#FFE6B8] shadow-[3px_3px_0_rgba(24,12,6,0.9)] active:bg-[#FACC15] active:text-[#180C06] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-colors"
-              >
-                <svg
-                  width="24"
-                  height="24"
-                  viewBox="0 0 16 16"
-                  shapeRendering="crispEdges"
-                  fill="currentColor"
-                >
-                  <rect x="6" y="3" width="2" height="2" />
-                  <rect x="8" y="5" width="2" height="2" />
-                  <rect x="9" y="7" width="3" height="2" />
-                  <rect x="8" y="9" width="2" height="2" />
-                  <rect x="6" y="11" width="2" height="2" />
-                </svg>
-              </button>
-            </div>
-
-            {/* Bottom-Right: Crisp Flat Level Devil Jump (▲) & Quick Restart (↻) */}
-            <div
-              className="pointer-events-auto flex items-center gap-2.5 sm:gap-3"
-              style={{
-                transform: `scale(${controlScale})`,
-                transformOrigin: swapControls ? 'bottom left' : 'bottom right',
-              }}
-            >
-              <button
-                type="button"
-                tabIndex={-1}
-                aria-label="Jump"
-                onPointerDown={(e) => {
-                  e.preventDefault();
-                  touchHeldRef.current.jump = true;
-                  edgeQueueRef.current.jumpPressed = true;
-                }}
-                onPointerUp={() => {
-                  touchHeldRef.current.jump = false;
-                  edgeQueueRef.current.jumpReleased = true;
-                }}
-                onPointerLeave={() => {
-                  if (touchHeldRef.current.jump) {
-                    touchHeldRef.current.jump = false;
-                    edgeQueueRef.current.jumpReleased = true;
-                  }
-                }}
-                onPointerCancel={() => {
-                  touchHeldRef.current.jump = false;
-                  edgeQueueRef.current.jumpReleased = true;
-                }}
-                className="flex h-12 w-18 sm:h-14 sm:w-22 items-center justify-center border-2 border-[#180C06] bg-[#24140B]/78 text-[#FACC15] shadow-[3px_3px_0_rgba(24,12,6,0.9)] active:bg-[#FACC15] active:text-[#180C06] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-colors"
-              >
-                <svg
-                  width="24"
-                  height="24"
-                  viewBox="0 0 16 16"
-                  shapeRendering="crispEdges"
-                  fill="currentColor"
-                >
-                  <rect x="7" y="3" width="2" height="2" />
-                  <rect x="5" y="5" width="6" height="2" />
-                  <rect x="3" y="7" width="10" height="2" />
-                  <rect x="6" y="9" width="4" height="4" />
-                </svg>
-              </button>
-
+            {/* Two Well-Spaced Circular Controls: QUICK RESTART & PAUSE */}
+            <div className="pointer-events-auto flex items-center gap-3">
               <button
                 type="button"
                 tabIndex={-1}
                 aria-label="Reset Level"
-                title="Reset Level (R)"
+                title="Quick Restart (R)"
                 onClick={(e) => {
                   e.currentTarget.blur();
                   handleRestartRoom();
                 }}
-                className="flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center border-2 border-[#180C06] bg-[#24140B]/78 text-[#FFE6B8] shadow-[3px_3px_0_rgba(24,12,6,0.9)] hover:text-[#FACC15] active:bg-[#FACC15] active:text-[#180C06] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-colors"
+                className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full border-2 border-[#4D3B29] bg-[#18120C]/92 text-[#F7F3E8] shadow-[0_3px_0_rgba(13,9,6,0.75)] hover:border-[#F5C724] hover:text-[#F5C724] active:scale-95 transition-all"
               >
                 <svg
                   width="18"
                   height="18"
-                  viewBox="0 0 16 16"
-                  shapeRendering="crispEdges"
-                  fill="currentColor"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
                 >
-                  <rect x="4" y="4" width="6" height="2" />
-                  <rect x="8" y="2" width="2" height="2" />
-                  <rect x="10" y="4" width="2" height="2" />
-                  <rect x="6" y="10" width="6" height="2" />
-                  <rect x="6" y="12" width="2" height="2" />
-                  <rect x="4" y="10" width="2" height="2" />
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                  <path d="M3 3v5h5" />
+                </svg>
+              </button>
+
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-label="Pause Game"
+                title="Pause (P)"
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  handleTogglePause();
+                }}
+                className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full border-2 border-[#4D3B29] bg-[#18120C]/92 text-[#F7F3E8] shadow-[0_3px_0_rgba(13,9,6,0.75)] hover:border-[#F5C724] hover:text-[#F5C724] active:scale-95 transition-all"
+              >
+                <svg
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <rect x="6" y="4" width="4" height="16" rx="1" />
+                  <rect x="14" y="4" width="4" height="16" rx="1" />
                 </svg>
               </button>
             </div>
           </div>
+
+          {/* Ergonomic Multitouch Pads (safe-area clamped & instant press glow/scale) */}
+          {touchControlsVisible && !hud.isEnteringDoor && (
+            <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
+              {(['left', 'right', 'jump'] as const).map((btnId) => {
+                const cfg = touchControlsMap[btnId];
+                const geom = getShapeGeometry(btnId, cfg, 60);
+                const isPressed = pressedTouchBtns[btnId];
+                const label =
+                  btnId === 'left'
+                    ? 'Move Left'
+                    : btnId === 'right'
+                    ? 'Move Right'
+                    : 'Jump';
+
+                // Ensure safe-area margin and non-overlapping thumb gap even on narrow 390px viewports
+                const minMarginPx = Math.round(geom.width * 0.5 + 16);
+                let centerX = cfg.pos[0] * viewportWidth;
+                if (btnId === 'left') {
+                  centerX = Math.max(minMarginPx, centerX);
+                } else if (btnId === 'right') {
+                  const leftCenter = Math.max(
+                    minMarginPx,
+                    touchControlsMap.left.pos[0] * viewportWidth
+                  );
+                  if (touchControlsMap.left.pos[0] < touchControlsMap.right.pos[0]) {
+                    centerX = Math.max(centerX, leftCenter + geom.width + 16);
+                  }
+                } else if (btnId === 'jump' && touchControlsMap.jump.pos[0] > 0.5) {
+                  centerX = Math.min(viewportWidth - minMarginPx, centerX);
+                }
+                const leftPct = (centerX / Math.max(1, viewportWidth)) * 100;
+
+                return (
+                  <button
+                    key={btnId}
+                    type="button"
+                    tabIndex={-1}
+                    data-testid={`touch-btn-${btnId}`}
+                    data-shape={cfg.shape}
+                    data-pressed={isPressed ? 'true' : 'false'}
+                    aria-label={label}
+                    onPointerDown={(e) => {
+                      e.preventDefault();
+                      e.currentTarget.setPointerCapture?.(e.pointerId);
+                      touchPointerMapRef.current.set(e.pointerId, btnId);
+                      recomputeTouchHeld();
+                      if (btnId === 'jump') {
+                        edgeQueueRef.current.jumpPressed = true;
+                      }
+                    }}
+                    onPointerUp={(e) => {
+                      const prev = touchPointerMapRef.current.get(e.pointerId);
+                      touchPointerMapRef.current.delete(e.pointerId);
+                      recomputeTouchHeld();
+                      if (prev === 'jump' && !touchHeldRef.current.jump) {
+                        edgeQueueRef.current.jumpReleased = true;
+                      }
+                    }}
+                    onPointerCancel={(e) => {
+                      const prev = touchPointerMapRef.current.get(e.pointerId);
+                      touchPointerMapRef.current.delete(e.pointerId);
+                      recomputeTouchHeld();
+                      if (prev === 'jump' && !touchHeldRef.current.jump) {
+                        edgeQueueRef.current.jumpReleased = true;
+                      }
+                    }}
+                    style={{
+                      position: 'absolute',
+                      left: `${leftPct}%`,
+                      top: `${cfg.pos[1] * 100}%`,
+                      width: `${geom.width}px`,
+                      height: `${geom.height}px`,
+                      borderRadius: geom.borderRadius,
+                      opacity: isPressed ? 1 : cfg.opacity,
+                      transform: isPressed
+                        ? 'translate(-50%, -50%) scale(0.92)'
+                        : 'translate(-50%, -50%) scale(1)',
+                      touchAction: 'none',
+                    }}
+                    className={`pointer-events-auto flex items-center justify-center border-[3px] transition-all duration-75 ${
+                      isPressed
+                        ? 'border-[#18120C] bg-[#F5C724] text-[#18120C] ring-4 ring-[#F5C724]/45 shadow-none'
+                        : btnId === 'jump'
+                        ? 'border-[#F5C724]/85 bg-[#18120C]/88 text-[#F5C724] shadow-[0_4px_0_rgba(13,9,6,0.85)]'
+                        : 'border-[#4D3B29] bg-[#18120C]/88 text-[#F7F3E8] shadow-[0_4px_0_rgba(13,9,6,0.85)]'
+                    }`}
+                  >
+                    <TouchButtonGlyph
+                      id={btnId}
+                      size={Math.round((btnId === 'jump' ? 26 : 22) * cfg.scale)}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
       {/* ====================================================================
-          SCREEN 5 — PAUSE MENU (Authentic Level Devil Flat Ochre & Espresso Panel)
+          PAUSE MODAL (Clean, Uncluttered Mobile Dialog)
           ==================================================================== */}
       {shellState === 'paused' && (
         <div
-          className="fixed inset-0 z-30 flex items-center justify-center p-4 select-none"
-          style={{ backgroundColor: 'rgba(20, 10, 5, 0.80)' }}
+          className="fixed inset-0 z-30 flex items-center justify-center bg-[#18120C]/80 p-4 select-none"
           role="dialog"
           aria-modal="true"
           aria-label="Paused"
         >
-          <div className="w-full max-w-xs border-[3px] border-[#180C06] bg-[#D89A4B] p-5 text-center shadow-[6px_6px_0_#180C06]">
-            <div className="border-2 border-[#180C06] bg-[#24140B] py-2">
-              <h2 className="font-display text-2xl font-black tracking-widest text-[#FFF7E6]">
+          <div className="w-full max-w-xs rounded-2xl border-[3px] border-[#18120C] bg-[#D49A42] p-5 text-center shadow-[0_10px_0_#0D0906]">
+            <div className="rounded-lg border-2 border-[#18120C] bg-[#18120C] py-2">
+              <h2 className="font-display text-2xl font-black tracking-widest text-[#F7F3E8]">
                 PAUSED
               </h2>
             </div>
 
-            <div className="mt-4 flex flex-col gap-2.5">
+            <div className="mt-4 flex flex-col gap-3">
               <button
                 type="button"
                 onClick={handleTogglePause}
-                className="w-full border-[3px] border-[#180C06] bg-[#FACC15] py-2.5 font-display text-sm font-black tracking-wider text-[#180C06] shadow-[4px_4px_0_#180C06] hover:bg-[#FEF08A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+                className="w-full rounded-xl border-[3px] border-[#18120C] bg-[#F5C724] py-3 font-display text-sm font-black tracking-wider text-[#18120C] shadow-[0_4px_0_#18120C] hover:bg-[#FDE047] active:translate-y-[2px] active:shadow-none transition-all"
               >
                 RESUME
               </button>
@@ -1526,9 +1539,17 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleRestartRoom}
-                className="w-full border-2 border-[#180C06] bg-[#24140B] py-2.5 font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#FFF7E6] shadow-[3px_3px_0_#180C06] hover:bg-[#3A2112] hover:text-[#FACC15] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+                className="w-full rounded-xl border-2 border-[#18120C] bg-[#18120C] py-3 font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#F7F3E8] shadow-[0_3px_0_rgba(13,9,6,0.5)] hover:text-[#F5C724] active:translate-y-[1px] active:shadow-none transition-all"
               >
-                RESET LEVEL
+                RESTART STAGE
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveModal('SETTINGS')}
+                className="w-full rounded-xl border-2 border-[#18120C] bg-[#18120C] py-3 font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#F5C724] shadow-[0_3px_0_rgba(13,9,6,0.5)] hover:bg-[#241A11] active:translate-y-[1px] active:shadow-none transition-all"
+              >
+                SETTINGS
               </button>
 
               <button
@@ -1537,17 +1558,9 @@ export default function App() {
                   clearAllHeldInputs();
                   setShellState('title');
                 }}
-                className="w-full border-2 border-[#180C06] bg-[#24140B] py-2.5 font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#FFF7E6] shadow-[3px_3px_0_#180C06] hover:bg-[#3A2112] hover:text-[#FACC15] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+                className="w-full rounded-xl border-2 border-[#18120C] bg-[#241A11] py-3 font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#F7F3E8] shadow-[0_3px_0_rgba(13,9,6,0.5)] hover:text-[#F5C724] active:translate-y-[1px] active:shadow-none transition-all"
               >
                 MAIN MENU
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveModal('EXIT_CONFIRM')}
-                className="w-full border-2 border-[#180C06] bg-[#7F1D1D] py-2.5 font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#FFF7E6] shadow-[3px_3px_0_#180C06] hover:bg-[#DC2626] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
-              >
-                EXIT GAME
               </button>
             </div>
           </div>
@@ -1555,12 +1568,11 @@ export default function App() {
       )}
 
       {/* ====================================================================
-          SCREEN 6 — LEVEL COMPLETED / TRAP TRIGGERED (Level Devil Aesthetic)
+          STAGE CLEARED MODAL
           ==================================================================== */}
       {shellState === 'gameover' && lastClearSummary && (
         <div
-          className="fixed inset-0 z-30 flex flex-col items-center justify-center p-4 select-none"
-          style={{ backgroundColor: 'rgba(20, 10, 5, 0.88)' }}
+          className="fixed inset-0 z-30 flex flex-col items-center justify-center bg-[#18120C]/85 p-4 select-none"
           role="dialog"
           aria-modal="true"
           aria-label={
@@ -1568,22 +1580,22 @@ export default function App() {
           }
         >
           {outcomeMode === 'DEFEAT' ? (
-            <div className="flex w-full max-w-xs flex-col items-center border-[3px] border-[#180C06] bg-[#D89A4B] p-5 text-center shadow-[6px_6px_0_#180C06]">
-              <div className="w-full border-2 border-[#180C06] bg-[#7F1D1D] py-2">
-                <h2 className="font-display text-xl sm:text-2xl font-black tracking-wider text-[#FFF7E6]">
+            <div className="flex w-full max-w-xs flex-col items-center rounded-2xl border-[3px] border-[#18120C] bg-[#D49A42] p-5 text-center shadow-[0_10px_0_#0D0906]">
+              <div className="w-full rounded-lg border-2 border-[#18120C] bg-[#9B1C26] py-2">
+                <h2 className="font-display text-xl sm:text-2xl font-black tracking-wider text-[#F7F3E8]">
                   TRAP TRIGGERED!
                 </h2>
               </div>
-              <p className="mt-2 font-mono text-xs font-extrabold text-[#24140B]">
+              <p className="mt-2 font-mono text-xs font-extrabold text-[#18120C]">
                 {lastClearSummary.deathReason}
               </p>
 
-              <div className="mt-5 flex w-full flex-col gap-2.5">
+              <div className="mt-5 flex w-full flex-col gap-3">
                 <button
                   type="button"
                   data-start="true"
                   onClick={handleRestartRoom}
-                  className="w-full border-[3px] border-[#180C06] bg-[#FACC15] py-2.5 font-display text-sm font-black tracking-wider text-[#180C06] shadow-[4px_4px_0_#180C06] hover:bg-[#FEF08A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+                  className="w-full rounded-xl border-[3px] border-[#18120C] bg-[#F5C724] py-3 font-display text-sm font-black tracking-wider text-[#18120C] shadow-[0_4px_0_#18120C] hover:bg-[#FDE047]"
                 >
                   TRY AGAIN
                 </button>
@@ -1591,30 +1603,29 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShellState('title')}
-                  className="w-full border-2 border-[#180C06] bg-[#24140B] py-2.5 font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#FFF7E6] shadow-[3px_3px_0_#180C06] hover:bg-[#3A2112]"
+                  className="w-full rounded-xl border-2 border-[#18120C] bg-[#18120C] py-3 font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#F7F3E8]"
                 >
                   MAIN MENU
                 </button>
               </div>
             </div>
           ) : (
-            <div className="flex w-full max-w-sm flex-col items-center border-[3px] border-[#180C06] bg-[#D89A4B] p-5 text-center shadow-[6px_6px_0_#180C06]">
-              <div className="w-full border-2 border-[#180C06] bg-[#24140B] py-2">
-                <h2 className="font-display text-2xl sm:text-3xl font-black tracking-wider text-[#FACC15]">
-                  DOOR CLEARED!
+            <div className="flex w-full max-w-sm flex-col items-center rounded-2xl border-[3px] border-[#18120C] bg-[#D49A42] p-6 text-center shadow-[0_10px_0_#0D0906]">
+              <div className="w-full rounded-xl border-2 border-[#18120C] bg-[#18120C] py-2.5">
+                <h2 className="font-display text-2xl sm:text-3xl font-black tracking-wider text-[#F5C724]">
+                  STAGE CLEARED!
                 </h2>
               </div>
 
-              {/* 3 Sharp Pixel Stars */}
-              <div className="my-3.5 flex items-center justify-center gap-3 text-[#FACC15]">
+              <div className="my-4 flex items-center justify-center gap-3 text-[#F5C724]">
                 {[0, 1, 2].map((i) => (
                   <svg
                     key={i}
-                    width={i === 1 ? 42 : 36}
-                    height={i === 1 ? 42 : 36}
+                    width={i === 1 ? 42 : 34}
+                    height={i === 1 ? 42 : 34}
                     viewBox="0 0 24 24"
                     fill="currentColor"
-                    stroke="#180C06"
+                    stroke="#18120C"
                     strokeWidth="2"
                   >
                     <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
@@ -1622,7 +1633,7 @@ export default function App() {
                 ))}
               </div>
 
-              <div className="flex w-full flex-col gap-2.5">
+              <div className="flex w-full flex-col gap-3">
                 {lastClearSummary.nextLevelId ? (
                   <button
                     type="button"
@@ -1634,52 +1645,46 @@ export default function App() {
                         1
                       )
                     }
-                    className="w-full border-[3px] border-[#180C06] bg-[#FACC15] py-2.5 font-display text-sm font-black tracking-wider text-[#180C06] shadow-[4px_4px_0_#180C06] hover:bg-[#FEF08A] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+                    className="h-14 w-full rounded-xl border-[3px] border-[#18120C] bg-[#F5C724] font-display text-base font-black tracking-wider text-[#18120C] shadow-[0_4px_0_#18120C] hover:bg-[#FDE047] active:translate-y-[1px] active:shadow-none transition-all"
                   >
-                    NEXT ROOM ➔
+                    NEXT STAGE ▶
                   </button>
                 ) : (
                   <button
                     type="button"
                     data-start="true"
                     onClick={() => setActiveModal('WORLD_LEVEL_SELECT')}
-                    className="w-full border-[3px] border-[#180C06] bg-[#22C55E] py-2.5 font-display text-sm font-black tracking-wider text-[#180C06] shadow-[4px_4px_0_#180C06]"
+                    className="h-14 w-full rounded-xl border-[3px] border-[#18120C] bg-[#22C55E] font-display text-sm font-black tracking-wider text-[#18120C] shadow-[0_4px_0_#18120C]"
                   >
-                    ALL 100 DOORS CLEARED!
+                    {lastClearSummary.levelNumber === 20
+                      ? 'CORE WARDEN DEFEATED · VICTORY!'
+                      : 'ALL 20 LEVELS CONQUERED!'}
                   </button>
                 )}
 
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() =>
                       loadAndStartLevel(lastClearSummary.levelId, 'playing', 1)
                     }
-                    className="border-2 border-[#180C06] bg-[#24140B] py-2 font-display text-xs font-extrabold tracking-wider text-[#FFF7E6] shadow-[3px_3px_0_#180C06] hover:bg-[#3A2112] hover:text-[#FACC15]"
+                    className="h-11 rounded-xl border-2 border-[#18120C] bg-[#18120C] font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#F7F3E8] shadow-[0_3px_0_rgba(13,9,6,0.5)] hover:text-[#F5C724] active:translate-y-[1px] active:shadow-none transition-all"
                   >
                     REPLAY
                   </button>
 
                   <button
                     type="button"
-                    onClick={() => setActiveModal('WORLD_LEVEL_SELECT')}
-                    className="border-2 border-[#180C06] bg-[#24140B] py-2 font-display text-xs font-extrabold tracking-wider text-[#FACC15] shadow-[3px_3px_0_#180C06] hover:bg-[#3A2112]"
+                    onClick={() => setShellState('title')}
+                    className="h-11 rounded-xl border-2 border-[#18120C] bg-[#241A11] font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#F7F3E8] shadow-[0_3px_0_rgba(13,9,6,0.5)] hover:text-[#F5C724] active:translate-y-[1px] active:shadow-none transition-all"
                   >
-                    ROAD MAP
+                    MAIN MENU
                   </button>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={() => setShellState('title')}
-                  className="w-full border-2 border-[#180C06] bg-[#24140B] py-2 font-display text-xs font-extrabold tracking-wider text-[#FFE6B8] shadow-[3px_3px_0_#180C06] hover:bg-[#3A2112]"
-                >
-                  MAIN MENU
-                </button>
               </div>
 
-              <div className="mt-3 border border-[#180C06] bg-[#24140B] px-3 py-1 font-mono text-[11px] font-extrabold text-[#FFE6B8] tabular-nums">
-                PROGRESS: {lastClearSummary.totalCompleted} / {TOTAL_LEVELS} DOORS
+              <div className="mt-4 rounded-lg border border-[#18120C] bg-[#18120C] px-3.5 py-1 font-mono text-[11px] font-extrabold text-[#F7F3E8] tabular-nums">
+                SAVED: {String(lastClearSummary.totalCompleted).padStart(2, '0')} / {TOTAL_LEVELS}
               </div>
             </div>
           )}
@@ -1687,7 +1692,7 @@ export default function App() {
       )}
 
       {/* ====================================================================
-          SUB-MODALS (Road Map, Characters, Settings, Progress & Exit Confirm)
+          SUB-MODALS (Level Map, Characters, Settings, Touch Studio, Progress, APK)
           ==================================================================== */}
       {(activeModal === 'WORLD_LEVEL_SELECT' || activeModal === 'WORLD_MAP') && (
         <WorldLevelSelectModal
@@ -1703,6 +1708,7 @@ export default function App() {
       {activeModal === 'CHARACTER_SELECT' && (
         <CharacterSelectModal
           save={saveData}
+          worldNumber={hud.worldNumber}
           onSelectCharacter={handleSelectCharacter}
           onClose={() => setActiveModal('NONE')}
         />
@@ -1711,76 +1717,48 @@ export default function App() {
       {activeModal === 'SETTINGS' && (
         <SettingsModal
           settings={saveData.settings}
+          worldNumber={hud.worldNumber}
+          apkStatus={apkDownloadState.status}
+          apkProgress={apkDownloadState.progress}
           onUpdateSettings={handleUpdateSettings}
+          onOpenTouchStudio={() => setActiveModal('TOUCH_STUDIO')}
+          onDownloadApk={handleDownloadApk}
           onResetProgress={handleResetProgress}
           onOpenProgress={() => setActiveModal('PROGRESS')}
           onClose={() => setActiveModal('NONE')}
         />
       )}
 
+      {activeModal === 'TOUCH_STUDIO' && (
+        <TouchControlStudioModal
+          settings={saveData.settings}
+          onSave={(updated) => {
+            handleUpdateSettings(updated);
+            setActiveModal('SETTINGS');
+          }}
+          onClose={() => setActiveModal('SETTINGS')}
+        />
+      )}
+
       {activeModal === 'PROGRESS' && (
         <ProgressDashboardModal
           save={saveData}
+          worldNumber={hud.worldNumber}
           onSelectLevel={(lvlId) => loadAndStartLevel(lvlId, 'playing', 1)}
           onClose={() => setActiveModal('NONE')}
         />
       )}
 
-      {activeModal === 'EXIT_CONFIRM' && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 select-none"
-          style={{ backgroundColor: 'rgba(20, 10, 5, 0.88)' }}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Exit Game Confirmation"
-        >
-          <div className="w-full max-w-xs border-[3px] border-[#180C06] bg-[#D89A4B] p-5 text-center shadow-[6px_6px_0_#180C06]">
-            <div className="border-2 border-[#180C06] bg-[#24140B] py-1.5">
-              <h2 className="font-display text-lg font-black tracking-wider text-[#FFF7E6]">
-                EXIT GAME?
-              </h2>
-            </div>
-            <p className="mt-2.5 font-mono text-xs font-bold text-[#24140B]">
-              Progress ({totalCompletedCount} / {TOTAL_LEVELS} doors) is auto-saved.
-            </p>
-            {exitNotice && (
-              <p className="mt-2 border-2 border-[#180C06] bg-[#24140B] p-1.5 text-[11px] font-mono font-bold text-[#FACC15]">
-                Saved! Returning to Main Menu...
-              </p>
-            )}
-            <div className="mt-4 flex flex-col gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  commitSaveToStorage(saveDataRef.current);
-                  setExitNotice(true);
-                  setTimeout(() => {
-                    setExitNotice(false);
-                    setActiveModal('NONE');
-                    setShellState('title');
-                  }, 700);
-                }}
-                className="w-full border-[3px] border-[#180C06] bg-[#DC2626] py-2.5 font-display text-xs font-black tracking-wider text-white shadow-[4px_4px_0_#180C06] hover:bg-[#EF4444] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none"
-              >
-                CONFIRM EXIT
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setExitNotice(false);
-                  setActiveModal('NONE');
-                }}
-                className="w-full border-2 border-[#180C06] bg-[#24140B] py-2.5 font-display text-xs font-extrabold tracking-wider text-[#FFF7E6] shadow-[3px_3px_0_#180C06] hover:bg-[#3A2112]"
-              >
-                CANCEL
-              </button>
-            </div>
-          </div>
-        </div>
+      {activeModal === 'APK_DOWNLOAD' && (
+        <ApkDownloadModal
+          downloadState={apkDownloadState}
+          onRetry={handleDownloadApk}
+          onClose={() => setActiveModal('NONE')}
+        />
       )}
 
       {/* ====================================================================
-          CUSTOM LEVEL TRANSITION EFFECT (Level Devil Staggered Iron Shutters)
+          SNAPPY SHUTTER WIPE TRANSITION
           ==================================================================== */}
       {levelTransition && (
         <div
@@ -1802,25 +1780,24 @@ export default function App() {
               return (
                 <div
                   key={col}
-                  className={`flex flex-col h-full w-full border-r-2 border-[#140A05] ${animClass}`}
+                  className={`flex flex-col h-full w-full border-r-2 border-[#0D0906] ${animClass}`}
                   style={{
-                    backgroundColor: '#24140B',
-                    animationDelay: `${col * 16}ms`,
+                    backgroundColor: '#18120C',
+                    animationDelay: `${col * 14}ms`,
                   }}
                 >
                   <div
                     className={`h-3 w-full ${fromTop ? 'mt-auto' : 'mb-auto'}`}
-                    style={{ backgroundColor: '#D89A4B' }}
+                    style={HAZARD_STRIPE_STYLE}
                   />
                 </div>
               );
             })}
           </div>
 
-          {/* Center Level Devil Golden Door Stamp */}
           <div className="absolute inset-0 flex items-center justify-center">
             <div
-              className={`flex items-center gap-3 border-[3px] border-[#180C06] bg-[#D89A4B] px-6 py-3 shadow-[6px_6px_0_#180C06] ${
+              className={`flex items-center gap-3 rounded-xl border-[3px] border-[#18120C] bg-[#F5C724] px-6 py-3 shadow-[0_6px_0_#0D0906] ${
                 levelTransition.phase === 'closing'
                   ? 'level-badge-in'
                   : 'level-badge-out'
@@ -1832,15 +1809,12 @@ export default function App() {
                 viewBox="0 0 12 14"
                 shapeRendering="crispEdges"
               >
-                <rect x="0" y="0" width="12" height="14" fill="#180C06" />
-                <rect x="2" y="2" width="8" height="12" fill="#FACC15" />
-                <rect x="3" y="3" width="6" height="11" fill="#24140B" />
-                <rect x="7" y="8" width="1.5" height="1.5" fill="#FACC15" />
+                <rect x="0" y="0" width="12" height="14" fill="#18120C" />
+                <rect x="2" y="2" width="8" height="12" fill="#F5C724" />
+                <rect x="3" y="3" width="6" height="11" fill="#18120C" />
+                <rect x="7" y="8" width="1.5" height="1.5" fill="#F5C724" />
               </svg>
-              <span
-                className="font-display text-2xl sm:text-3xl font-black tracking-widest text-[#FFF7E6] tabular-nums"
-                style={{ textShadow: '3px 3px 0 #180C06' }}
-              >
+              <span className="font-display text-2xl sm:text-3xl font-black tracking-widest text-[#18120C] tabular-nums">
                 {levelTransition.stageLabel}
               </span>
             </div>

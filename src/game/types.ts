@@ -2,13 +2,7 @@ export type WorldId =
   | 'world_01'
   | 'world_02'
   | 'world_03'
-  | 'world_04'
-  | 'world_05'
-  | 'world_06'
-  | 'world_07'
-  | 'world_08'
-  | 'world_09'
-  | 'world_10';
+  | 'world_04';
 
 export type CharacterId = 'char_niko' | 'char_pip' | 'char_mira' | 'char_bolt' | 'char_echo';
 
@@ -18,13 +12,36 @@ export type DoorState = 'LOCKED' | 'UNLOCKING' | 'OPEN' | 'COMPLETED';
 
 export type EchoMode = 'IDLE' | 'RECORDING' | 'REPLAYING';
 
+export type TouchButtonShape = 'circle' | 'rounded_square' | 'pill';
+
+export type TouchButtonSizePreset = 'small' | 'medium' | 'large' | 'custom';
+
+export type TouchControlLayout = 'standard' | 'left_handed' | 'right_handed' | 'custom';
+
+export type TouchButtonId = 'left' | 'right' | 'jump';
+
+export interface TouchButtonConfig {
+  pos: [number, number];
+  size_preset: TouchButtonSizePreset;
+  scale: number;
+  shape: TouchButtonShape;
+  opacity: number;
+}
+
+export type TouchControlsMap = Record<TouchButtonId, TouchButtonConfig>;
+
 export interface GameSettings {
   music_volume: number;
   sfx_volume: number;
   vibration_enabled: boolean;
   reduced_motion: boolean;
+  touch_controls_visible: boolean;
+  control_layout: TouchControlLayout;
+  button_size: TouchButtonSizePreset;
   control_scale: number;
+  button_opacity: number;
   swap_controls: boolean;
+  controls: TouchControlsMap;
 }
 
 export interface SaveDataV1 {
@@ -38,6 +55,8 @@ export interface SaveDataV1 {
   best_times_ms: Record<string, number>;
   settings: GameSettings;
 }
+
+export type SaveDataV3 = SaveDataV1;
 
 export interface CharacterDefinition {
   id: CharacterId;
@@ -69,6 +88,7 @@ export interface WorldDefinition {
     tileHighlight: string;
     tileBorder: string;
     accent: string;
+    capTop?: string;
     distortedBgTop: string;
     distortedBgBottom: string;
     distortedAccent: string;
@@ -85,7 +105,9 @@ export type PlatformVisibility =
   | 'CHAOS_SHIFTED'
   | 'DECOY_FAKE'
   | 'APPEAR_ON_TRIGGER'
-  | 'INVISIBLE_CLUE';
+  | 'INVISIBLE_CLUE'
+  | 'FAKE_WALL'
+  | 'DISAPPEARING_CEILING';
 
 export type SurfaceModifier = 'NORMAL' | 'ICE_SLIPPERY' | 'BOUNCE_PAD' | 'STICKY_SLOW' | 'SPEED_BOOST';
 
@@ -96,42 +118,32 @@ export interface PlatformDef {
   w: number;
   h: number;
   visibility?: PlatformVisibility;
-  /** Optional moving platform path */
   moveAxis?: 'x' | 'y';
   moveRange?: number;
   moveSpeed?: number;
   movePhase?: number;
-  /** If true, reverses movement direction when player approaches or chaos triggers */
   reverseOnChaos?: boolean;
-  /** If true, switch polarity inverts movement or position */
   controlledBySwitchId?: string;
-  /** If true, shifts position when a chaos event triggers OR when player crosses triggerX */
   chaosTargetX?: number;
   chaosTargetY?: number;
-  /** Level Devil signature: individual X threshold where this specific floor section suddenly opens/shifts/drops! */
   triggerX?: number;
-  /** If true, telegraphs and crumbles rapidly after player stands on it */
+  triggerDistance?: number;
+  triggerRect?: { x: number; y: number; w: number; h: number };
+  triggerOnLandPlatformId?: string;
+  chainAfterTrapId?: string;
   crumbleAfterTouch?: boolean;
-  /** Custom crumble delay in seconds (defaults to 0.24s for snappy Level Devil feel) */
   crumbleDelay?: number;
-  /** If true, drops downward like a falling floor/bridge when player steps near or on it */
   fallOnTouch?: boolean;
-  /** Level Devil signature: drops downward when player reaches proximity X even before stepping on it */
   fallProximityX?: number;
-  /** Level Devil signature: heavy ceiling slab slams downward to crush the player when crossing crushProximityX */
   crushProximityX?: number;
   crushTargetY?: number;
   crushSpeed?: number;
-  /** Surface physics twist: ice, bounce pad, sticky, speed boost */
   surfaceType?: SurfaceModifier;
-  /** Bounce impulse multiplier if surfaceType === 'BOUNCE_PAD' */
   bounceMultiplier?: number;
-  /** If true, platform sprouts lethal spikes after a short delay when landed on */
   becomesDangerousOnTouch?: boolean;
-  /** Unpredictable twist: triggers platform shift/drop when player activates N switches */
   triggerOnSwitchCount?: number;
-  /** Unpredictable twist: triggers platform shift/drop the moment the exit door unlocks */
   triggerOnDoorOpen?: boolean;
+  appearOnChaosOnly?: boolean;
 }
 
 export interface SwitchDef {
@@ -141,15 +153,11 @@ export interface SwitchDef {
   w: number;
   h: number;
   type: 'LATCH' | 'HOLD' | 'RELOCATING' | 'TIMED' | 'RULE_FLIP' | 'MOVING_KEY' | 'FAKE_COIN_TRAP';
-  /** For RELOCATING switch: where it moves first time approached */
   relocateToX?: number;
   relocateToY?: number;
-  /** For TIMED switch: duration in seconds it remains active */
   timerDuration?: number;
-  /** For MOVING_KEY: horizontal patrol range */
   patrolRangeX?: number;
   patrolSpeed?: number;
-  /** Whether this switch counts as one of the door unlock symbols */
   countsForDoor: boolean;
 }
 
@@ -159,9 +167,9 @@ export interface GravityZoneDef {
   y: number;
   w: number;
   h: number;
-  direction: 1 | -1; // -1 = ceiling gravity, 1 = normal floor gravity
-  gravityMultiplier?: number; // e.g. 0.55 for low gravity, 1.45 for high gravity
-  reverseControls?: boolean; // if true, reverses left/right controls while inside zone
+  direction: 1 | -1;
+  gravityMultiplier?: number;
+  reverseControls?: boolean;
 }
 
 export interface TeleportPadDef {
@@ -178,6 +186,15 @@ export interface TeleportPadDef {
   color?: string;
 }
 
+export type BladeBehaviorMode =
+  | 'WALL_EMERGE'
+  | 'VERTICAL_WALL_EMERGE'
+  | 'TRIGGER_ACTIVATE'
+  | 'TIMED_SURGE'
+  | 'PATROL_HORIZONTAL'
+  | 'PATROL_VERTICAL'
+  | 'STATIONARY_SPIN';
+
 export interface HazardDef {
   id: string;
   x: number;
@@ -188,6 +205,7 @@ export interface HazardDef {
     | 'STATIC_SPIKES'
     | 'CEILING_SPIKES'
     | 'POPUP_SPIKES'
+    | 'FOLLOWING_SPIKES'
     | 'FALLING_CEILING_SPIKE'
     | 'MOVING_SPIKES'
     | 'RETRACTING_SPIKES'
@@ -199,31 +217,64 @@ export interface HazardDef {
     | 'CHASING_SPIKE_WALL';
   visibility?: 'ALWAYS' | 'NORMAL_ONLY' | 'DISTORTED_ONLY';
   triggerDistance?: number;
-  /** Level Devil signature: X coordinate that triggers a dashing spike cluster, chasing wall, or chasing blade */
   triggerX?: number;
-  /** Target X for a spike cluster or chasing blade rail */
+  triggerBandX?: [number, number];
+  triggerBandY?: [number, number];
+  triggerRect?: { x: number; y: number; w: number; h: number };
+  triggerOnLandPlatformId?: string;
+  triggerAtTime?: number;
+  activationDelay?: number;
+  chainAfterTrapId?: string;
+  triggerBehind?: boolean;
   dashTargetX?: number;
+  dashTargetY?: number;
   dashSpeed?: number;
-  /** Chasing cutting blade mode: 'RAIL_X' hunts along a horizontal rail, 'HOMING' steers freely toward player */
+  holdDuration?: number;
+  retractSpeed?: number;
+  retractMultiplier?: number;
+  returnSpeed?: number;
+  retractAfterHold?: boolean;
+  tridentAxis?: 'HORIZONTAL' | 'VERTICAL';
+  bladeMode?: BladeBehaviorMode;
+  spinDir?: 1 | -1;
+  spinSpeed?: number;
   chaseMode?: 'RAIL_X' | 'HOMING';
-  /** Optional rail clamp bounds for RAIL_X chasing blades */
   chaseMinX?: number;
   chaseMaxX?: number;
-  /** Optional max speed for chasing cutting blades (px/sec) */
   chaseSpeed?: number;
-  /** Optional acceleration for chasing cutting blades (px/sec^2) */
   chaseAccel?: number;
-  /** If true, blade starts hidden inside a recessed slot until triggered */
+  followSpeed?: number;
+  followMinX?: number;
+  followMaxX?: number;
+  followMaxDistance?: number;
+  followPattern?: FollowingSpikePattern;
+  patternPool?: ResolvedFollowingSpikePattern[];
+  patternSeed?: number;
+  sweepSpeed?: number;
+  retractAfterSweep?: boolean;
+  predictiveFollow?: boolean;
+  predictiveLead?: number;
+  spawnAheadOfPlayer?: boolean;
+  aheadGapPx?: number;
+  aheadMinX?: number;
+  aheadMaxX?: number;
+  isFakeDecoy?: boolean;
   hiddenUntilTrigger?: boolean;
   telegraphDuration?: number;
   activeDuration?: number;
   moveAxis?: 'x' | 'y';
   moveRange?: number;
   moveSpeed?: number;
+  movePhase?: number;
+  phaseOffset?: number;
+  endpointPause?: number;
+  cycleWait?: number;
+  cyclePhase?: number;
+  initialDelay?: number;
   fallSpeed?: number;
-  /** Unpredictable twist: trigger hazard dash/ambush once N switches are activated */
+  slotWall?: 'LEFT' | 'RIGHT' | 'TOP' | 'BOTTOM' | 'TOP_OR_BOTTOM';
+  slotCoord?: number;
   triggerOnSwitchCount?: number;
-  /** Unpredictable twist: trigger hazard dash/ambush the instant the exit door unlocks */
   triggerOnDoorOpen?: boolean;
 }
 
@@ -250,8 +301,64 @@ export interface FakeDoorDef {
   w: number;
   h: number;
   vanishMessage?: string;
-  /** If true, touching the fake door kills the player like a Level Devil troll door */
   lethalOnTouch?: boolean;
+}
+
+export interface DoorSequenceStepDef {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  isGenuine: boolean;
+  appearTrigger: 'IMMEDIATE' | 'X_THRESHOLD' | 'ENTER_REGION' | 'LAND_PLATFORM' | 'AFTER_TRAP' | 'TIME_ELAPSED';
+  appearX?: number;
+  appearRect?: { x: number; y: number; w: number; h: number };
+  appearOnLandPlatformId?: string;
+  appearAfterTrapId?: string;
+  appearAtTime?: number;
+  fakeBehavior?: 'VANISH_ADVANCE' | 'TRAP_ADVANCE';
+  triggerRadius?: number;
+  linkedTrapId?: string;
+  dodgesOnceTo?: { x: number; y: number };
+  dodgeTriggerDistance?: number;
+  dodgeSpeed?: number;
+}
+
+export interface CheckpointDef {
+  id: string;
+  x: number;
+  y: number;
+  w?: number;
+  h?: number;
+  spawnX: number;
+  spawnY: number;
+  bossPhase?: number;
+  label?: string;
+}
+
+export interface RotationEventDef {
+  id: string;
+  triggerType: 'X_THRESHOLD' | 'ENTER_REGION' | 'TIME_ELAPSED' | 'LAND_PLATFORM';
+  threshold?: number;
+  triggerRect?: { x: number; y: number; w: number; h: number };
+  platformId?: string;
+  targetDeg: 0 | 90 | 180 | 270;
+  speedDeg?: number;
+  bannerText?: string;
+}
+
+export interface BossConfigDef {
+  name: string;
+  startX: number;
+  endX: number;
+  phases: Array<{
+    phase: number;
+    minX: number;
+    maxX: number;
+    label: string;
+    coreColor?: string;
+  }>;
 }
 
 export interface LevelDefinition {
@@ -264,6 +371,8 @@ export interface LevelDefinition {
   purpose: string;
   ruleCardText: string;
   alternateRuleCardText?: string;
+  roomWidth?: number;
+  roomHeight?: number;
   spawn: { x: number; y: number };
   door: {
     x: number;
@@ -275,11 +384,14 @@ export interface LevelDefinition {
     inverted?: boolean;
     dodgesOnceTo?: { x: number; y: number };
     dodgeTriggerDistance?: number;
-    /** Level Devil twist: door slides rapidly instead of teleporting so player sees it run away! */
     dodgeSpeed?: number;
   };
+  doorSequence?: DoorSequenceStepDef[];
   fakeDoors?: FakeDoorDef[];
   teleportPads?: TeleportPadDef[];
+  checkpoints?: CheckpointDef[];
+  rotationEvents?: RotationEventDef[];
+  bossConfig?: BossConfigDef;
   fragment?: { x: number; y: number };
   anchorTile?: { x: number; y: number; w: number; h: number };
   realityFlipEnabled: boolean;
@@ -327,7 +439,9 @@ export interface RuntimeHazardState {
   def: HazardDef;
   currentX: number;
   currentY: number;
-  state: 'DORMANT' | 'TELEGRAPHING' | 'ACTIVE' | 'COOLDOWN';
+  baseX: number;
+  baseY: number;
+  state: 'DORMANT' | 'TELEGRAPHING' | 'ACTIVE' | 'COOLDOWN' | 'DELAY';
   timer: number;
   isLethalNow: boolean;
   fallVy: number;
@@ -335,12 +449,71 @@ export interface RuntimeHazardState {
   vx?: number;
   vy?: number;
   spinAngle?: number;
+  // Wall trident + multi-mode blade runtime state
+  tridentState: 'DORMANT' | 'DELAY' | 'THRUSTING' | 'HOLDING' | 'RETRACTING' | 'DONE';
+  tridentTimer: number;
+  tridentAxis: 'HORIZONTAL' | 'VERTICAL';
+  tridentDirection: 1 | -1;
+  tridentTotalSpan: number;
+  bladeMode: BladeBehaviorMode;
+  bladeState: 'DORMANT' | 'DELAY' | 'EMERGE' | 'HOLD' | 'RETRACT' | 'ACTIVE' | 'DONE';
+  bladeTimer: number;
+  bladePauseTimer: number;
+  bladePhase: number;
+  bladeSpinDir: 1 | -1;
+  bladeSpinSpeed: number;
+  bladePatrolDir: 1 | -1;
+  bladeActivatedOnce: boolean;
+  bladeAnchorX: number;
+  bladeAnchorY: number;
+  bladeTargetX: number;
+  bladeTargetY: number;
+  bladeRetractProgress: number;
+  followActive?: boolean;
+  followDir?: -1 | 0 | 1;
+  followPattern?: ResolvedFollowingSpikePattern;
+  followPhase?: 'DORMANT' | 'EMERGING' | 'ACTIVE' | 'RETRACTING' | 'DONE';
+  emergeProgress?: number;
+  sweepCompleted?: boolean;
+  isFakeDecoy?: boolean;
 }
+
+export type ResolvedFollowingSpikePattern =
+  | 'BEHIND_PLAYER'
+  | 'SWEEP_RTL'
+  | 'SWEEP_LTR';
+
+export type FollowingSpikePattern =
+  | ResolvedFollowingSpikePattern
+  | 'SEEDED_MIX';
 
 export interface RuntimeFakeDoorState {
   def: FakeDoorDef;
   triggered: boolean;
 }
+
+export type DoorSequenceRuntimeState =
+  | 'HIDDEN'
+  | 'APPEARING'
+  | 'VISIBLE'
+  | 'VANISHING'
+  | 'ENTERING'
+  | 'DONE';
+
+export interface RuntimeDoorSequenceStepState {
+  def: DoorSequenceStepDef;
+  state: DoorSequenceRuntimeState;
+  animAlpha: number;
+  openAmount: number;
+  stateTimer: number;
+  currentX: number;
+  currentY: number;
+  targetX: number;
+  targetY: number;
+  hasDodged: boolean;
+}
+
+export type DoorEntryPhase = '' | 'OPENING' | 'ENTERING' | 'CLOSING' | 'COMPLETE';
 
 export interface EchoFrame {
   x: number;
@@ -351,6 +524,13 @@ export interface EchoFrame {
 
 export interface RoomRuntimeState {
   level: LevelDefinition;
+  roomWidth: number;
+  roomHeight: number;
+  cameraX: number;
+  cameraY: number;
+  roomRotationDeg: 0 | 90 | 180 | 270;
+  visualRotationDeg: number;
+  triggeredRotationIds: string[];
   player: {
     x: number;
     y: number;
@@ -384,11 +564,28 @@ export interface RoomRuntimeState {
     bounceAirLockTimer?: number;
   };
   activeCheckpoint?: {
+    id: string;
     x: number;
     y: number;
+    spawnX: number;
+    spawnY: number;
+    bossPhase?: number;
     activatedSwitchIds: string[];
     fragmentCollected: boolean;
     anchorActive: boolean;
+  };
+  activatedCheckpointIds: string[];
+  bossState?: {
+    active: boolean;
+    defeated: boolean;
+    name: string;
+    phase: number;
+    maxPhases: number;
+    x: number;
+    y: number;
+    pulseTimer: number;
+    label: string;
+    coreColor: string;
   };
   realityState: RealityState;
   realityCooldown: number;
@@ -401,9 +598,21 @@ export interface RoomRuntimeState {
   targetDoorY: number;
   doorHasDodged: boolean;
   doorUnlockAnimTimer: number;
+  doorSequence: RuntimeDoorSequenceStepState[];
+  doorSequenceIndex: number;
+  doorAnimAlpha: number;
+  doorOpenAmount: number;
+  doorEntryPhase: DoorEntryPhase;
+  doorEntryTimer: number;
+  doorEntryStartPos: { x: number; y: number };
+  doorEntryTargetPos: { x: number; y: number };
+  playerVisualScale: number;
+  playerVisualAlpha: number;
   fakeDoors: RuntimeFakeDoorState[];
   activatedSymbols: number;
   requiredSymbols: number;
+  landedPlatformIds: string[];
+  completedTrapIds: string[];
   platforms: RuntimePlatformState[];
   switches: RuntimeSwitchState[];
   hazards: RuntimeHazardState[];

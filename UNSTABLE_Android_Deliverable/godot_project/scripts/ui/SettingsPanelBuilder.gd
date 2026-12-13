@@ -378,44 +378,47 @@ static func _draw_live_control_preview(ctrl: Control) -> void:
 	if sz.x <= 4.0 or sz.y <= 4.0:
 		return
 
-	# Deep blue sky gradient + twilight castle silhouettes
-	for b in range(6):
-		var t: float = float(b) / 5.0
-		ctrl.draw_rect(Rect2(0.0, (float(b) / 6.0) * sz.y, sz.x, sz.y / 6.0 + 1.0), Color("#081B33").lerp(Color("#16466F"), t))
+	# Sun-Baked Vault warm sandstone chamber backdrop
+	ctrl.draw_rect(Rect2(0.0, 0.0, sz.x, sz.y), UITheme.BG_SANDSTONE)
+	var grid_col := Color(0.137, 0.082, 0.047, 0.09)
+	var step_x: float = 20.0
+	var gx: float = step_x
+	while gx < sz.x:
+		ctrl.draw_line(Vector2(gx, 0.0), Vector2(gx, sz.y), grid_col, 1.0)
+		gx += step_x
+	var gy: float = step_x
+	while gy < sz.y:
+		ctrl.draw_line(Vector2(0.0, gy), Vector2(sz.x, gy), grid_col, 1.0)
+		gy += step_x
 
-	var sil := Color(0.035, 0.115, 0.215, 0.82)
-	ctrl.draw_rect(Rect2(sz.x * 0.08, sz.y * 0.44, sz.x * 0.14, sz.y * 0.56), sil)
-	ctrl.draw_rect(Rect2(sz.x * 0.26, sz.y * 0.32, sz.x * 0.12, sz.y * 0.68), sil)
-	ctrl.draw_rect(Rect2(sz.x * 0.52, sz.y * 0.36, sz.x * 0.18, sz.y * 0.64), sil)
-	ctrl.draw_rect(Rect2(sz.x * 0.76, sz.y * 0.46, sz.x * 0.16, sz.y * 0.54), sil)
+	# Thick espresso vault ceiling, floor, and side pillars
+	var wall_col := UITheme.BG_SECONDARY
+	ctrl.draw_rect(Rect2(0.0, 0.0, sz.x, sz.y * 0.08), wall_col)
+	ctrl.draw_rect(Rect2(0.0, sz.y * 0.84, sz.x, sz.y * 0.16), wall_col)
+	ctrl.draw_rect(Rect2(0.0, 0.0, sz.x * 0.05, sz.y), wall_col)
+	ctrl.draw_rect(Rect2(sz.x * 0.95, 0.0, sz.x * 0.05, sz.y), wall_col)
+	# Stepped center espresso platform block
+	ctrl.draw_rect(Rect2(sz.x * 0.30, sz.y * 0.64, sz.x * 0.36, sz.y * 0.20), wall_col)
 
-	# Cyan corner frame guides (matching reference image preview frame)
-	UITheme.draw_cyan_corner_accents(ctrl, Rect2(8.0, 8.0, sz.x - 16.0, sz.y - 16.0), UITheme.ACCENT_CYAN, 14.0, 2.0)
+	# Crisp corner frame guides
+	UITheme.draw_cyan_corner_accents(ctrl, Rect2(8.0, 8.0, sz.x - 16.0, sz.y - 16.0), UITheme.BG_PRIMARY, 14.0, 2.0)
 
 	# Live touch buttons mapped from the EXACT same SettingsManager.compute_touch_rects geometry!
 	var virtual_vp := Vector2(1920.0, 1080.0)
 	var rects: Dictionary = SettingsManager.compute_touch_rects(virtual_vp, 44.0, 44.0, 24.0, 34.0)
+	var shapes: Dictionary = rects["shapes"]
+	var opacities: Dictionary = rects["opacities"]
 	var sx: float = sz.x / virtual_vp.x
 	var sy: float = sz.y / virtual_vp.y
-	var op: float = SettingsManager.button_opacity
 
 	for item in [["left", "LEFT"], ["right", "RIGHT"], ["jump", "JUMP"]]:
-		var r: Rect2 = rects[item[0]]
-		var c := Vector2(r.get_center().x * sx, r.get_center().y * sy)
-		var rad: float = maxf(9.0, minf(r.size.x * sx, r.size.y * sy) * 0.5)
-		ctrl.draw_circle(c, rad, Color(0.04, 0.14, 0.25, 0.62 * op))
-		ctrl.draw_arc(c, rad, 0.0, TAU, 24, Color(0.86, 0.94, 1.0, 0.78 * op), 1.6, true)
-		var ic := Color(UITheme.TEXT_MAIN.r, UITheme.TEXT_MAIN.g, UITheme.TEXT_MAIN.b, clampf(op + 0.15, 0.5, 1.0))
-		var a: float = rad * 0.42
-		if item[1] == "LEFT":
-			ctrl.draw_polyline(PackedVector2Array([Vector2(c.x + a * 0.4, c.y - a), Vector2(c.x - a * 0.6, c.y), Vector2(c.x + a * 0.4, c.y + a)]), ic, 2.0, true)
-		elif item[1] == "RIGHT":
-			ctrl.draw_polyline(PackedVector2Array([Vector2(c.x - a * 0.4, c.y - a), Vector2(c.x + a * 0.6, c.y), Vector2(c.x - a * 0.4, c.y + a)]), ic, 2.0, true)
-		else:
-			ctrl.draw_polyline(PackedVector2Array([Vector2(c.x - a, c.y + a * 0.35), Vector2(c.x, c.y - a * 0.65), Vector2(c.x + a, c.y + a * 0.35)]), ic, 2.0, true)
+		var k: String = item[0]
+		var r: Rect2 = rects[k]
+		var scaled_r := Rect2(r.position.x * sx, r.position.y * sy, maxf(18.0, r.size.x * sx), maxf(16.0, r.size.y * sy))
+		SettingsManager.draw_touch_pad(ctrl, scaled_r, item[1], str(shapes[k]), false, float(opacities[k]), false)
 
-	# Subtle caption at top of preview
-	ctrl.draw_string(UITheme.font_semibold(), Vector2(12.0, 24.0), "TAP TO EDIT", HORIZONTAL_ALIGNMENT_CENTER, sz.x - 24.0, 12, Color(UITheme.ACCENT_CYAN.r, UITheme.ACCENT_CYAN.g, UITheme.ACCENT_CYAN.b, 0.85))
+	# Crisp caption at top of preview
+	ctrl.draw_string(UITheme.font_bold(), Vector2(12.0, 26.0), "TAP TO EDIT", HORIZONTAL_ALIGNMENT_CENTER, sz.x - 24.0, 12, UITheme.BG_PRIMARY)
 
 static func _build_audio_slider_row(
 	title_txt: String,

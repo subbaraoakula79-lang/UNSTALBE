@@ -3,9 +3,10 @@ class_name DoorSequenceSystem
 
 ## Deterministic Sequential Door Appearance System for UNSTABLE.
 ## Guarantees that AT MOST ONE door is visible and interactive at any instant.
-## Supports authored multi-door sequences (fake doors appearing one by one with
-## fair surprises before vanishing and revealing the next door, culminating in
-## the single genuine exit door). All doors render 100% identically via DoorVisual.
+## Supports authored multi-door sequences with calm triggers (IMMEDIATE, X_THRESHOLD,
+## REGION, PLATFORM_LAND, AFTER_TRAP, TIME, AFTER_PREVIOUS).
+## All decoy and genuine doors render 100% identically via DoorVisual.
+## Zero key collection dependencies and zero simultaneous decoy doors.
 
 var steps: Array[Dictionary] = []
 var current_index: int = 0
@@ -13,15 +14,17 @@ var state: String = "HIDDEN" # HIDDEN | APPEARING | VISIBLE | VANISHING | ENTERI
 var anim_alpha: float = 0.0
 var open_amount: float = 0.0
 var state_timer: float = 0.0
-var last_event: String = "" # "", "APPEARED", "FAKE_VANISH", "FAKE_TRAP", "GENUINE_TOUCH"
+var last_event: String = "" # "", "APPEARED", "FAKE_VANISH", "FAKE_TRAP", "DOOR_DODGED", "GENUINE_TOUCH"
 var last_linked_trap_id: String = ""
 
 var sequence: Array[Dictionary]:
 	get:
 		return steps
 
+
 func setup(level_def: Dictionary) -> void:
 	setup_from_level(level_def)
+
 
 func setup_from_level(level_def: Dictionary) -> void:
 	steps.clear()
@@ -47,6 +50,10 @@ func setup_from_level(level_def: Dictionary) -> void:
 					"isGenuine": bool(d.get("isGenuine", false)),
 					"appearTrigger": str(d.get("appearTrigger", "IMMEDIATE")),
 					"appearX": float(d.get("appearX", 0.0)),
+					"appearRect": d.get("appearRect", null),
+					"appearOnLandPlatformId": str(d.get("appearOnLandPlatformId", "")),
+					"appearAfterTrapId": str(d.get("appearAfterTrapId", "")),
+					"appearAtTime": float(d.get("appearAtTime", 0.0)),
 					"fakeBehavior": str(d.get("fakeBehavior", "VANISH_ADVANCE")),
 					"triggerRadius": float(d.get("triggerRadius", 26.0)),
 					"linkedTrapId": str(d.get("linkedTrapId", "")),
@@ -56,25 +63,6 @@ func setup_from_level(level_def: Dictionary) -> void:
 					"dodged": false
 				})
 	else:
-		for fd in level_def.get("fakeDoors", []):
-			if typeof(fd) == TYPE_DICTIONARY:
-				steps.append({
-					"id": "fake_%d" % steps.size(),
-					"x": float(fd.get("x", 320.0)),
-					"y": float(fd.get("y", 260.0)),
-					"w": float(fd.get("w", 28.0)),
-					"h": float(fd.get("h", 38.0)),
-					"isGenuine": false,
-					"appearTrigger": "IMMEDIATE" if steps.is_empty() else "AFTER_PREVIOUS",
-					"appearX": 0.0,
-					"fakeBehavior": "VANISH_ADVANCE",
-					"triggerRadius": 26.0,
-					"linkedTrapId": "",
-					"dodgesOnceTo": null,
-					"dodgeTriggerDistance": 48.0,
-					"dodgeSpeed": 320.0,
-					"dodged": false
-				})
 		var dd: Dictionary = level_def.get("door", {})
 		steps.append({
 			"id": "genuine_exit",
@@ -83,8 +71,12 @@ func setup_from_level(level_def: Dictionary) -> void:
 			"w": float(dd.get("w", 28.0)),
 			"h": float(dd.get("h", 38.0)),
 			"isGenuine": true,
-			"appearTrigger": "IMMEDIATE" if steps.is_empty() else "AFTER_PREVIOUS",
+			"appearTrigger": "IMMEDIATE",
 			"appearX": 0.0,
+			"appearRect": null,
+			"appearOnLandPlatformId": "",
+			"appearAfterTrapId": "",
+			"appearAtTime": 0.0,
 			"fakeBehavior": "",
 			"triggerRadius": 26.0,
 			"linkedTrapId": "",
@@ -95,7 +87,9 @@ func setup_from_level(level_def: Dictionary) -> void:
 		})
 
 	if not steps.is_empty():
-		steps[steps.size() - 1]["isGenuine"] = true
+		# Enforce strictly: only the final door in the sequence is genuine
+		for idx in range(steps.size()):
+			steps[idx]["isGenuine"] = (idx == steps.size() - 1)
 		var first_trig: String = str(steps[0].get("appearTrigger", "IMMEDIATE"))
 		if first_trig == "IMMEDIATE":
 			state = "VISIBLE"
@@ -147,8 +141,17 @@ func is_active_door_visible() -> bool:
 	return get_visible_door_count() == 1
 
 
-func step(px: float, py: float, pw: float, ph: float, dt: float) -> Dictionary:
-	var ev: String = step_sequence(px, py, pw, ph, dt)
+func step(
+	px: float,
+	py: float,
+	pw: float,
+	ph: float,
+	dt: float,
+	elapsed_time: float = 0.0,
+	completed_trap_ids: Dictionary = {},
+	landed_platform_ids: Dictionary = {}
+) -> Dictionary:
+	var ev: String = step_sequence(px, py, pw, ph, dt, elapsed_time, completed_trap_ids, landed_platform_ids)
 	var mapped: String = "DOOR_APPEARED" if ev == "APPEARED" else ev
 	return {
 		"event": mapped,
@@ -156,7 +159,16 @@ func step(px: float, py: float, pw: float, ph: float, dt: float) -> Dictionary:
 	}
 
 
-func step_sequence(px: float, py: float, pw: float, ph: float, dt: float) -> String:
+func step_sequence(
+	px: float,
+	py: float,
+	pw: float,
+	ph: float,
+	dt: float,
+	elapsed_time: float = 0.0,
+	completed_trap_ids: Dictionary = {},
+	landed_platform_ids: Dictionary = {}
+) -> String:
 	last_event = ""
 	last_linked_trap_id = ""
 	if current_index < 0 or current_index >= steps.size() or state == "ENTERING" or state == "DONE":
@@ -178,9 +190,24 @@ func step_sequence(px: float, py: float, pw: float, ph: float, dt: float) -> Str
 		if trig == "IMMEDIATE" or trig == "AFTER_PREVIOUS":
 			should_appear = true
 		elif trig == "X_THRESHOLD":
-			var ax: float = float(cur.get("appearX", 140.0))
-			if px >= ax:
+			if px >= float(cur.get("appearX", 140.0)):
 				should_appear = true
+		elif trig == "REGION" and typeof(cur.get("appearRect", null)) == TYPE_DICTIONARY:
+			var ar: Dictionary = cur["appearRect"]
+			if px < float(ar.get("x", 0)) + float(ar.get("w", 0)) and px + pw > float(ar.get("x", 0)) and py < float(ar.get("y", 0)) + float(ar.get("h", 0)) and py + ph > float(ar.get("y", 0)):
+				should_appear = true
+		elif trig == "PLATFORM_LAND":
+			var pid: String = str(cur.get("appearOnLandPlatformId", ""))
+			if pid != "" and bool(landed_platform_ids.get(pid, false)):
+				should_appear = true
+		elif trig == "AFTER_TRAP":
+			var tid: String = str(cur.get("appearAfterTrapId", ""))
+			if tid != "" and bool(completed_trap_ids.get(tid, false)):
+				should_appear = true
+		elif trig == "TIME":
+			if elapsed_time >= float(cur.get("appearAtTime", 1.5)):
+				should_appear = true
+
 		if should_appear:
 			state = "APPEARING"
 			anim_alpha = 0.0
@@ -227,11 +254,16 @@ func step_sequence(px: float, py: float, pw: float, ph: float, dt: float) -> Str
 		else:
 			var f_beh: String = str(cur.get("fakeBehavior", "VANISH_ADVANCE"))
 			var near_fake: bool = overlaps_door or Vector2(pcx - dcx, pcy - dcy).length() <= float(cur.get("triggerRadius", 26.0))
-			if near_fake:
+			var bypassed_fake: bool = false
+			if not near_fake and current_index + 1 < steps.size():
+				var nxt: Dictionary = steps[current_index + 1]
+				if str(nxt.get("appearTrigger", "IMMEDIATE")) == "X_THRESHOLD":
+					bypassed_fake = px >= maxf(dx + dw + 48.0, float(nxt.get("appearX", 999999.0)))
+			if near_fake or bypassed_fake:
 				state = "VANISHING"
-				state_timer = 0.24
-				last_linked_trap_id = str(cur.get("linkedTrapId", ""))
-				if f_beh == "TRAP_ADVANCE":
+				state_timer = 0.14 if bypassed_fake else 0.24
+				last_linked_trap_id = "" if bypassed_fake else str(cur.get("linkedTrapId", ""))
+				if f_beh == "TRAP_ADVANCE" and not bypassed_fake:
 					last_event = "FAKE_TRAP"
 				else:
 					last_event = "FAKE_VANISH"

@@ -1,13 +1,13 @@
 {
-  "fileName": "UNSTABLE_debug.apk",
+  "fileName": "UNSTABLE_Android.apk",
   "packageName": "com.unstablegame.android",
   "versionName": "1.0.0",
   "versionCode": 1,
   "minSdk": 21,
   "targetSdk": 34,
-  "sizeBytes": 48808677,
-  "sizeMB": 46.55,
-  "sha256": "6d34e41c4cda1af51c4812f204a22af9b8a65aafd24ad3a1917a2d476819b5dd",
+  "sizeBytes": 48820964,
+  "sizeMB": 46.56,
+  "sha256": "86a0156f018ccdda9ee23cd03605df4dbb6f2e318352fbaa869db3db4a75095b",
   "signed": true,
   "signatureSchemes": [
     "v1",
@@ -15,5 +15,5 @@
     "v3"
   ],
   "engine": "Godot 4.3.stable",
-  "updatedAt": "2026-12-11T16:55:03.393481+00:00"
+  "updatedAt": "2026-12-12T11:45:52.334101+00:00"
 }

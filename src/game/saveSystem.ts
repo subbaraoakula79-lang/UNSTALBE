@@ -1,13 +1,53 @@
-import { CharacterId, GameSettings, SaveDataV1, WorldId } from './types';
+import {
+  CharacterId,
+  GameSettings,
+  SaveDataV1,
+  TouchButtonConfig,
+  TouchButtonId,
+  TouchButtonShape,
+  TouchButtonSizePreset,
+  TouchControlLayout,
+  TouchControlsMap,
+  WorldId,
+} from './types';
 
 export const SAVE_VERSION = 3;
 export const PRIMARY_STORAGE_KEY = 'unstable_save_v3';
 export const BACKUP_STORAGE_KEY = 'unstable_save_v3_backup';
 export const TEMP_STORAGE_KEY = 'unstable_save_v3_tmp';
 
-export const TOTAL_LEVELS = 100;
-export const LEVELS_PER_WORLD = 10;
-export const TOTAL_WORLDS = 10;
+export const TOTAL_LEVELS = 20;
+export const LEVELS_PER_WORLD = 5;
+export const TOTAL_WORLDS = 4;
+
+export const VALID_BUTTON_SHAPES: readonly TouchButtonShape[] = [
+  'circle',
+  'rounded_square',
+  'pill',
+];
+
+export const VALID_BUTTON_SIZES: readonly TouchButtonSizePreset[] = [
+  'small',
+  'medium',
+  'large',
+  'custom',
+];
+
+export const VALID_CONTROL_LAYOUTS: readonly TouchControlLayout[] = [
+  'standard',
+  'left_handed',
+  'right_handed',
+  'custom',
+];
+
+export const BUTTON_MIN_SCALE = 0.72;
+export const BUTTON_MAX_SCALE = 1.45;
+export const BUTTON_MIN_OPACITY = 0.3;
+export const BUTTON_MAX_OPACITY = 1.0;
+export const POS_MIN_X = 0.04;
+export const POS_MAX_X = 0.96;
+export const POS_MIN_Y = 0.16;
+export const POS_MAX_Y = 0.95;
 
 export const VALID_LEVEL_IDS: readonly string[] = Array.from(
   { length: TOTAL_LEVELS },
@@ -27,26 +67,82 @@ export const VALID_WORLD_IDS: readonly WorldId[] = [
   'world_02',
   'world_03',
   'world_04',
-  'world_05',
-  'world_06',
-  'world_07',
-  'world_08',
-  'world_09',
-  'world_10',
 ];
 
 export const WORLD_LEVEL_MAP: Record<WorldId, readonly string[]> = {
-  world_01: VALID_LEVEL_IDS.slice(0, 10),
-  world_02: VALID_LEVEL_IDS.slice(10, 20),
-  world_03: VALID_LEVEL_IDS.slice(20, 30),
-  world_04: VALID_LEVEL_IDS.slice(30, 40),
-  world_05: VALID_LEVEL_IDS.slice(40, 50),
-  world_06: VALID_LEVEL_IDS.slice(50, 60),
-  world_07: VALID_LEVEL_IDS.slice(60, 70),
-  world_08: VALID_LEVEL_IDS.slice(70, 80),
-  world_09: VALID_LEVEL_IDS.slice(80, 90),
-  world_10: VALID_LEVEL_IDS.slice(90, 100),
+  world_01: VALID_LEVEL_IDS.slice(0, 5),
+  world_02: VALID_LEVEL_IDS.slice(5, 10),
+  world_03: VALID_LEVEL_IDS.slice(10, 15),
+  world_04: VALID_LEVEL_IDS.slice(15, 20),
 };
+
+export function sizeToScale(sizeName: string): number {
+  switch (sizeName) {
+    case 'small':
+      return 0.84;
+    case 'large':
+      return 1.22;
+    default:
+      return 1.0;
+  }
+}
+
+export function scaleToSize(scale: number): TouchButtonSizePreset {
+  if (Math.abs(scale - 0.84) < 0.04) return 'small';
+  if (Math.abs(scale - 1.0) < 0.04) return 'medium';
+  if (Math.abs(scale - 1.22) < 0.04) return 'large';
+  return 'custom';
+}
+
+export function getPresetNormalizedPositions(
+  layoutName: TouchControlLayout | string
+): Record<TouchButtonId, [number, number]> {
+  switch (layoutName) {
+    case 'left_handed':
+      return {
+        left: [0.808, 0.855],
+        right: [0.915, 0.855],
+        jump: [0.095, 0.85],
+      };
+    case 'right_handed':
+      return {
+        left: [0.082, 0.865],
+        right: [0.188, 0.865],
+        jump: [0.875, 0.815],
+      };
+    default:
+      return {
+        left: [0.085, 0.855],
+        right: [0.192, 0.855],
+        jump: [0.905, 0.85],
+      };
+  }
+}
+
+export function createDefaultControlsMap(
+  layoutName: TouchControlLayout = 'standard',
+  baseScale = 1.0,
+  baseOpacity = 0.8
+): TouchControlsMap {
+  const positions = getPresetNormalizedPositions(layoutName);
+  const clampedScale = clampNumber(baseScale, BUTTON_MIN_SCALE, BUTTON_MAX_SCALE, 1.0);
+  const clampedOpacity = clampNumber(baseOpacity, BUTTON_MIN_OPACITY, BUTTON_MAX_OPACITY, 0.8);
+  const sizePreset = scaleToSize(clampedScale);
+
+  const mk = (id: TouchButtonId): TouchButtonConfig => ({
+    pos: [...positions[id]] as [number, number],
+    size_preset: sizePreset,
+    scale: clampedScale,
+    shape: 'circle',
+    opacity: clampedOpacity,
+  });
+
+  return {
+    left: mk('left'),
+    right: mk('right'),
+    jump: mk('jump'),
+  };
+}
 
 export function createDefaultSettings(): GameSettings {
   return {
@@ -54,8 +150,13 @@ export function createDefaultSettings(): GameSettings {
     sfx_volume: 0.9,
     vibration_enabled: true,
     reduced_motion: false,
+    touch_controls_visible: true,
+    control_layout: 'standard',
+    button_size: 'medium',
     control_scale: 1.0,
+    button_opacity: 0.8,
     swap_controls: false,
+    controls: createDefaultControlsMap('standard', 1.0, 0.8),
   };
 }
 
@@ -63,7 +164,6 @@ export function createDefaultSaveData(): SaveDataV1 {
   return {
     save_version: SAVE_VERSION,
     completed_level_ids: [],
-    // Mandatory sequential progression: only Level 1 is unlocked initially; completing each level unlocks the next!
     unlocked_level_ids: ['level_001'],
     selected_character_id: 'char_niko',
     unlocked_character_ids: ['char_niko'],
@@ -86,10 +186,75 @@ function clampNumber(
   return Math.min(max, Math.max(min, val));
 }
 
+function sanitizeTouchControls(
+  rawControls: unknown,
+  layout: TouchControlLayout,
+  defaultScale: number,
+  defaultOpacity: number
+): TouchControlsMap {
+  const defaults = createDefaultControlsMap(
+    layout === 'custom' ? 'standard' : layout,
+    defaultScale,
+    defaultOpacity
+  );
+  if (!rawControls || typeof rawControls !== 'object' || Array.isArray(rawControls)) {
+    return defaults;
+  }
+  const obj = rawControls as Record<string, unknown>;
+  const ids: TouchButtonId[] = ['left', 'right', 'jump'];
+  const result = { ...defaults };
+
+  for (const id of ids) {
+    const rawBtn = obj[id];
+    const defBtn = defaults[id];
+    if (!rawBtn || typeof rawBtn !== 'object' || Array.isArray(rawBtn)) {
+      result[id] = defBtn;
+      continue;
+    }
+    const b = rawBtn as Record<string, unknown>;
+    let px = defBtn.pos[0];
+    let py = defBtn.pos[1];
+    if (Array.isArray(b.pos) && b.pos.length >= 2) {
+      px = clampNumber(b.pos[0], POS_MIN_X, POS_MAX_X, defBtn.pos[0]);
+      py = clampNumber(b.pos[1], POS_MIN_Y, POS_MAX_Y, defBtn.pos[1]);
+    }
+    let scale = clampNumber(b.scale, BUTTON_MIN_SCALE, BUTTON_MAX_SCALE, defBtn.scale);
+    let sizePreset: TouchButtonSizePreset =
+      typeof b.size_preset === 'string' &&
+      (VALID_BUTTON_SIZES as readonly string[]).includes(b.size_preset)
+        ? (b.size_preset as TouchButtonSizePreset)
+        : scaleToSize(scale);
+    if (b.scale === undefined && sizePreset !== 'custom') {
+      scale = sizeToScale(sizePreset);
+    }
+    if (sizePreset !== 'custom' && Math.abs(scale - sizeToScale(sizePreset)) > 0.05) {
+      sizePreset = scaleToSize(scale);
+    }
+    const shape: TouchButtonShape =
+      typeof b.shape === 'string' &&
+      (VALID_BUTTON_SHAPES as readonly string[]).includes(b.shape)
+        ? (b.shape as TouchButtonShape)
+        : defBtn.shape;
+    const opacity = clampNumber(
+      b.opacity,
+      BUTTON_MIN_OPACITY,
+      BUTTON_MAX_OPACITY,
+      defBtn.opacity
+    );
+    result[id] = {
+      pos: [px, py],
+      size_preset: sizePreset,
+      scale,
+      shape,
+      opacity,
+    };
+  }
+
+  return result;
+}
+
 /**
- * Validates, sanitizes, and migrates untrusted or potentially malformed save data.
- * Ensures all 100 levels are accessible in unlocked_level_ids so the player is never
- * locked out or stuck on a single level.
+ * Validates, sanitizes, and migrates untrusted or legacy save data to v3.
  */
 export function validateAndSanitizeSaveData(raw: unknown): SaveDataV1 {
   const fallback = createDefaultSaveData();
@@ -99,7 +264,6 @@ export function validateAndSanitizeSaveData(raw: unknown): SaveDataV1 {
 
   const obj = raw as Record<string, unknown>;
 
-  // 1. Validate completed_level_ids (unique, valid IDs only among the 100 levels)
   const completed: string[] = [];
   if (Array.isArray(obj.completed_level_ids)) {
     for (const item of obj.completed_level_ids) {
@@ -113,7 +277,6 @@ export function validateAndSanitizeSaveData(raw: unknown): SaveDataV1 {
     }
   }
 
-  // 2. Mandatory sequential unlocking: level_001 is always unlocked, and completing level N unlocks level N+1
   const unlocked: string[] = ['level_001'];
   for (let i = 0; i < VALID_LEVEL_IDS.length; i++) {
     const id = VALID_LEVEL_IDS[i];
@@ -126,7 +289,6 @@ export function validateAndSanitizeSaveData(raw: unknown): SaveDataV1 {
     }
   }
 
-  // 3. Validate collected_fragment_levels
   const fragmentLevels: string[] = [];
   if (Array.isArray(obj.collected_fragment_levels)) {
     for (const item of obj.collected_fragment_levels) {
@@ -150,7 +312,6 @@ export function validateAndSanitizeSaveData(raw: unknown): SaveDataV1 {
     Math.floor(explicitFragments)
   );
 
-  // 4. Validate and evaluate character unlocks across 100 levels
   const unlockedChars: CharacterId[] = ['char_niko'];
   if (Array.isArray(obj.unlocked_character_ids)) {
     for (const item of obj.unlocked_character_ids) {
@@ -164,44 +325,37 @@ export function validateAndSanitizeSaveData(raw: unknown): SaveDataV1 {
     }
   }
 
-  // Milestone character unlocks across the 100-level road:
-  // Pip: Complete World 1 (Level 10 or 10 levels completed)
   if (
-    (completed.includes('level_010') || completed.length >= 10) &&
+    (completed.includes('level_005') || completed.length >= 5) &&
     !unlockedChars.includes('char_pip')
   ) {
     unlockedChars.push('char_pip');
   }
-  // Mira: Complete World 3 (Level 30 or 25+ levels completed)
   if (
-    (completed.includes('level_030') || completed.length >= 25) &&
+    (completed.includes('level_010') || completed.length >= 10) &&
     !unlockedChars.includes('char_mira')
   ) {
     unlockedChars.push('char_mira');
   }
-  // Bolt: Collect 20 fragments OR complete 50 levels
   if (
-    (worldFragments >= 20 || completed.length >= 50) &&
+    (completed.includes('level_015') || worldFragments >= 6 || completed.length >= 15) &&
     !unlockedChars.includes('char_bolt')
   ) {
     unlockedChars.push('char_bolt');
   }
-  // Phantom (char_echo): Complete Level 100 (or all 100 levels)
   if (
-    (completed.includes('level_100') || completed.length >= 100) &&
+    (completed.includes('level_020') || completed.length >= 20) &&
     !unlockedChars.includes('char_echo')
   ) {
     unlockedChars.push('char_echo');
   }
 
-  // 5. Validate selected character
   const rawSel = obj.selected_character_id;
   const selectedChar: CharacterId =
     typeof rawSel === 'string' && unlockedChars.includes(rawSel as CharacterId)
       ? (rawSel as CharacterId)
       : 'char_niko';
 
-  // 6. Validate best_times_ms
   const bestTimes: Record<string, number> = {};
   if (
     obj.best_times_ms &&
@@ -219,7 +373,6 @@ export function validateAndSanitizeSaveData(raw: unknown): SaveDataV1 {
     }
   }
 
-  // 7. Validate settings
   const defSettings = createDefaultSettings();
   const rawSettings =
     obj.settings &&
@@ -227,6 +380,48 @@ export function validateAndSanitizeSaveData(raw: unknown): SaveDataV1 {
     !Array.isArray(obj.settings)
       ? (obj.settings as Record<string, unknown>)
       : {};
+
+  const swapControls =
+    typeof rawSettings.swap_controls === 'boolean'
+      ? rawSettings.swap_controls
+      : defSettings.swap_controls;
+
+  let controlLayout: TouchControlLayout = defSettings.control_layout;
+  if (
+    typeof rawSettings.control_layout === 'string' &&
+    (VALID_CONTROL_LAYOUTS as readonly string[]).includes(rawSettings.control_layout)
+  ) {
+    controlLayout = rawSettings.control_layout as TouchControlLayout;
+  } else if (swapControls) {
+    controlLayout = 'left_handed';
+  }
+
+  const controlScale = clampNumber(
+    rawSettings.control_scale,
+    BUTTON_MIN_SCALE,
+    BUTTON_MAX_SCALE,
+    defSettings.control_scale
+  );
+
+  const buttonSize: TouchButtonSizePreset =
+    typeof rawSettings.button_size === 'string' &&
+    (VALID_BUTTON_SIZES as readonly string[]).includes(rawSettings.button_size)
+      ? (rawSettings.button_size as TouchButtonSizePreset)
+      : scaleToSize(controlScale);
+
+  const buttonOpacity = clampNumber(
+    rawSettings.button_opacity,
+    BUTTON_MIN_OPACITY,
+    BUTTON_MAX_OPACITY,
+    defSettings.button_opacity
+  );
+
+  const controls = sanitizeTouchControls(
+    rawSettings.controls,
+    controlLayout,
+    controlScale,
+    buttonOpacity
+  );
 
   const settings: GameSettings = {
     music_volume: clampNumber(
@@ -249,16 +444,16 @@ export function validateAndSanitizeSaveData(raw: unknown): SaveDataV1 {
       typeof rawSettings.reduced_motion === 'boolean'
         ? rawSettings.reduced_motion
         : defSettings.reduced_motion,
-    control_scale: clampNumber(
-      rawSettings.control_scale,
-      0.75,
-      1.35,
-      defSettings.control_scale
-    ),
-    swap_controls:
-      typeof rawSettings.swap_controls === 'boolean'
-        ? rawSettings.swap_controls
-        : defSettings.swap_controls,
+    touch_controls_visible:
+      typeof rawSettings.touch_controls_visible === 'boolean'
+        ? rawSettings.touch_controls_visible
+        : defSettings.touch_controls_visible,
+    control_layout: controlLayout,
+    button_size: buttonSize,
+    control_scale: controlScale,
+    button_opacity: buttonOpacity,
+    swap_controls: controlLayout === 'left_handed' ? true : swapControls,
+    controls,
   };
 
   return {
@@ -274,10 +469,6 @@ export function validateAndSanitizeSaveData(raw: unknown): SaveDataV1 {
   };
 }
 
-/**
- * Pure progression helper: records completion of a level and returns the new SaveDataV1.
- * Replaying an already completed level never increments the completion count twice.
- */
 export function recordLevelCompletionPure(
   currentSave: SaveDataV1,
   levelId: string,
@@ -352,9 +543,6 @@ export function getWorldForLevelId(levelId: string): WorldId {
   return VALID_WORLD_IDS[worldIdx];
 }
 
-/**
- * Atomic localStorage save & backup recovery wrapper.
- */
 export function loadSaveFromStorage(
   storage?: Pick<Storage, 'getItem' | 'setItem'>
 ): SaveDataV1 {

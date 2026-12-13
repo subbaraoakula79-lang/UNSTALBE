@@ -1,6 +1,17 @@
 import { getCharacterById, getWorldById, LOGICAL_HEIGHT, LOGICAL_WIDTH } from './levelsData';
-import { evaluateHazardVisibility } from './physicsEngine';
-import { CharacterDefinition, CharacterId, RoomRuntimeState, WorldDefinition } from './types';
+import { getWorldBlueprintTheme } from './theme';
+import {
+  evaluateHazardVisibility,
+  isBladeVisibleInRoom,
+  isVerticalTrident,
+} from './physicsEngine';
+import {
+  CharacterDefinition,
+  CharacterId,
+  RoomRuntimeState,
+  RuntimePlatformState,
+  WorldDefinition,
+} from './types';
 
 interface PooledParticle {
   active: boolean;
@@ -15,6 +26,23 @@ interface PooledParticle {
 }
 
 const MAX_PARTICLES = 160;
+
+// Sun-Baked Vault palette constants matching Godot DoorVisual / BladeBehaviorSystem / SurpriseTrapHelper
+const COL_DANGER = '#E53935';
+const COL_DANGER_DARK = '#A31F1D';
+const COL_DANGER_TIP = '#FACC15';
+const COL_DANGER_HIGHLIGHT = '#FF6B5A';
+const COL_STEEL = '#C9B491';
+const COL_STEEL_BRIGHT = '#FFF4D9';
+const COL_HUB = '#23150C';
+const COL_FRAME_GOLD = '#FACC15';
+const COL_FRAME_LIGHT = '#FFF4D9';
+const COL_FRAME_DARK = '#B88B14';
+const COL_WOOD_OUTER = '#4A2F1D';
+const COL_WOOD_INNER = '#23150C';
+const COL_WOOD_SEAM = '#362013';
+const COL_INTERIOR_DARK = '#120905';
+const COL_INTERIOR_GLOW = '#422814';
 
 export class PixelRoomRenderer {
   private particles: PooledParticle[] = [];
@@ -90,13 +118,13 @@ export class PixelRoomRenderer {
   ): void {
     const world = getWorldById(state.level.worldId);
     const character = getCharacterById(characterId);
-    const isDistorted = state.realityState === 'DISTORTED';
-    const pulseActive = state.player.abilityPulseTimer > 0;
+    const camX = Math.round(state.cameraX);
+    const camY = Math.round(state.cameraY ?? 0);
 
     ctx.save();
     ctx.imageSmoothingEnabled = false;
 
-    // 1. Decaying trauma*trauma camera shake (disabled if reducedMotion is enabled)
+    // 1. Camera trauma shake
     if (!reducedMotion && state.cameraTrauma > 0.01) {
       const shakeMag = state.cameraTrauma * state.cameraTrauma * 5.0;
       const sx = Math.round((Math.random() * 2 - 1) * shakeMag);
@@ -104,84 +132,113 @@ export class PixelRoomRenderer {
       ctx.translate(sx, sy);
     }
 
-    // 2. Dynamic World & Per-Room Backdrop Gradient
-    const bgTop = isDistorted ? world.palette.distortedBgTop : world.palette.bgTop;
-    const bgBot = isDistorted ? world.palette.distortedBgBottom : world.palette.bgBottom;
-    const grad = ctx.createLinearGradient(0, 16, 0, LOGICAL_HEIGHT - 36);
-    grad.addColorStop(0, bgTop);
-    grad.addColorStop(1, bgBot);
+    // 2. Warm Sun-Baked Blueprint Backdrop (subtle tint shift per World 1-4)
+    const blueprint = getWorldBlueprintTheme(world.number);
+    const grad = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
+    grad.addColorStop(0, blueprint.bgCanvasTop);
+    grad.addColorStop(1, blueprint.bgCanvasBottom);
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    ctx.fillRect(-16, -16, LOGICAL_WIDTH + 32, LOGICAL_HEIGHT + 32);
 
-    this.drawCavernBackdropDetails(ctx, world, state);
+    // Subtle parallax Sun-Baked blueprint grid + architectural columns
+    this.drawCavernBackdropDetails(ctx, world, state, camX, camY);
 
-    // 3. Draw Gravity Reversal Zones
-    for (const gz of state.level.gravityZones) {
-      const isUp = gz.direction === -1;
-      ctx.fillStyle = isUp
-        ? 'rgba(56, 189, 248, 0.14)'
-        : gz.reverseControls
-        ? 'rgba(244, 63, 94, 0.14)'
-        : 'rgba(168, 85, 247, 0.12)';
-      ctx.fillRect(gz.x, gz.y, gz.w, gz.h);
+    // Rotate canvas smoothly around center during rotating-room events (0/90/180/270 deg)
+    const rotDeg = state.visualRotationDeg ?? 0;
+    const isRotated = Math.abs(rotDeg) > 0.05;
+    if (isRotated) {
+      ctx.save();
+      ctx.translate(LOGICAL_WIDTH * 0.5, LOGICAL_HEIGHT * 0.5);
+      ctx.rotate((rotDeg * Math.PI) / 180);
+      ctx.translate(-LOGICAL_WIDTH * 0.5, -LOGICAL_HEIGHT * 0.5);
     }
 
-    // 4. Draw Teleport Pads with Animated Portal Beam & Rising Pixel Motes
+    // Translate into world space for horizontal & vertical multi-section chambers
+    ctx.save();
+    ctx.translate(-camX, -camY);
+
+    const cullMargin = isRotated ? 220 : 64;
+
+    // 3. Teleport Pads
     if (state.level.teleportPads) {
       for (const tp of state.level.teleportPads) {
+        if (
+          tp.x + tp.w < camX - cullMargin ||
+          tp.x > camX + LOGICAL_WIDTH + cullMargin ||
+          tp.y + tp.h < camY - cullMargin ||
+          tp.y > camY + LOGICAL_HEIGHT + cullMargin
+        ) {
+          continue;
+        }
         const pulse = Math.round(Math.sin(state.elapsedTime * 8) * 2);
-        const baseColor = tp.isFakeTrap ? '#F43F5E' : '#22D3EE';
+        const baseColor = tp.isFakeTrap ? COL_DANGER : COL_FRAME_GOLD;
         const beamColor = tp.isFakeTrap
-          ? 'rgba(244, 63, 94, 0.28)'
-          : 'rgba(34, 211, 238, 0.28)';
-        // Vertical energy beam
+          ? 'rgba(229, 57, 53, 0.25)'
+          : 'rgba(250, 204, 21, 0.24)';
         ctx.fillStyle = beamColor;
         ctx.fillRect(tp.x + 2, tp.y - 14 + pulse, tp.w - 4, tp.h + 10);
-        // Pedestal base
-        ctx.fillStyle = '#0B0813';
+        ctx.fillStyle = COL_HUB;
         ctx.fillRect(tp.x - 2, tp.y + tp.h - 4, tp.w + 4, 4);
         ctx.fillStyle = baseColor;
         ctx.fillRect(tp.x, tp.y + tp.h - 5, tp.w, 3);
-        // Rising portal motes
         const moteY = tp.y - 4 - Math.floor((state.elapsedTime * 28) % 16);
-        ctx.fillStyle = '#FFFFFF';
+        ctx.fillStyle = COL_STEEL_BRIGHT;
         ctx.fillRect(tp.x + 4, moteY, 2, 2);
         ctx.fillRect(tp.x + tp.w - 6, moteY + 5, 2, 2);
       }
     }
 
-    // 5. Draw Anchor Tile
-    if (state.level.anchorTile) {
-      const at = state.level.anchorTile;
-      ctx.fillStyle = state.anchorActive ? world.palette.tileHighlight : world.palette.accent;
-      ctx.fillRect(at.x, at.y, at.w, at.h);
-      ctx.fillStyle = '#090710';
-      ctx.fillRect(at.x + 4, at.y + 2, at.w - 8, 2);
-    }
-
-    // 6. Draw Trajectory Preview Rails
-    const showRails = character.id === 'char_mira' || pulseActive;
-    if (showRails) {
-      for (const plat of state.platforms) {
-        if (plat.def.moveAxis && plat.def.moveRange) {
-          ctx.strokeStyle = 'rgba(250, 204, 21, 0.38)';
-          ctx.setLineDash([3, 3]);
-          ctx.beginPath();
-          if (plat.def.moveAxis === 'x') {
-            ctx.moveTo(plat.def.x - plat.def.moveRange + plat.def.w / 2, plat.def.y + 8);
-            ctx.lineTo(plat.def.x + plat.def.moveRange + plat.def.w / 2, plat.def.y + 8);
-          } else {
-            ctx.moveTo(plat.def.x + plat.def.w / 2, plat.def.y - plat.def.moveRange + 8);
-            ctx.lineTo(plat.def.x + plat.def.w / 2, plat.def.y + plat.def.moveRange + 8);
-          }
-          ctx.stroke();
-          ctx.setLineDash([]);
+    // 3b. Checkpoints (Clean architectural flag beacons)
+    if (state.level.checkpoints) {
+      for (const cp of state.level.checkpoints) {
+        const cw = cp.w ?? 20;
+        const ch = cp.h ?? 30;
+        if (
+          cp.x + cw < camX - cullMargin ||
+          cp.x > camX + LOGICAL_WIDTH + cullMargin ||
+          cp.y + ch < camY - cullMargin ||
+          cp.y > camY + LOGICAL_HEIGHT + cullMargin
+        ) {
+          continue;
+        }
+        const active = state.activatedCheckpointIds.includes(cp.id);
+        const cx = Math.round(cp.x + cw * 0.5);
+        const baseY = Math.round(cp.y + ch);
+        // Pedestal & mast
+        ctx.fillStyle = COL_HUB;
+        ctx.fillRect(cx - 7, baseY - 4, 14, 4);
+        ctx.fillRect(cx - 1, baseY - 28, 3, 24);
+        // Flag pennant
+        const flutter = active ? Math.round(Math.sin(state.elapsedTime * 7) * 1.2) : 0;
+        ctx.fillStyle = active ? COL_FRAME_GOLD : '#5B4634';
+        ctx.fillRect(cx + 2, baseY - 27 + flutter, 11, 8);
+        ctx.fillStyle = active ? COL_DANGER : '#3B2B1E';
+        ctx.fillRect(cx + 2, baseY - 24 + flutter, 8, 2);
+        if (active) {
+          ctx.fillStyle = COL_FRAME_LIGHT;
+          ctx.fillRect(cx - 2, baseY - 30, 5, 3);
         }
       }
     }
 
-    // 7. Draw Platforms & Solid Cavern Walls using World Palette & Surface Styling
+    // 3c. Level 20 Boss Construct: THE CORE WARDEN
+    if (state.bossState && state.bossState.active && !state.bossState.defeated) {
+      this.drawCoreWardenBoss(ctx, state);
+    }
+
+    // 4. Seamless Solid Cavern Platforms & Special Surfaces
+    // Note: FAKE_WALL & DISAPPEARING_CEILING render 100% identically to normal tiles until triggered
     for (const plat of state.platforms) {
+      if (!plat.isSolid || plat.crumbleState === 'CRUMBLED') continue;
+      if (
+        plat.currentX + plat.def.w < camX - cullMargin ||
+        plat.currentX > camX + LOGICAL_WIDTH + cullMargin ||
+        plat.currentY + plat.def.h < camY - cullMargin ||
+        plat.currentY > camY + LOGICAL_HEIGHT + cullMargin
+      ) {
+        continue;
+      }
+
       const shakeX =
         plat.crumbleState === 'SHAKING' && !reducedMotion
           ? Math.round(Math.sin(state.elapsedTime * 55) * 2)
@@ -190,185 +247,148 @@ export class PixelRoomRenderer {
       const y = Math.round(plat.currentY);
       const w = plat.def.w;
       const h = plat.def.h;
-      const vis = plat.def.visibility ?? 'ALWAYS';
 
-      if (plat.isSolid) {
-        if (vis === 'INVISIBLE_CLUE' && !pulseActive) {
-          ctx.strokeStyle = 'rgba(250, 204, 21, 0.28)';
-          ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-          continue;
-        }
-
-        let fillBody = world.palette.tilePrimary;
-        let rimColor = world.palette.tileBorder;
-
-        if (plat.def.surfaceType === 'BOUNCE_PAD') {
-          fillBody = '#1F1608';
-          rimColor = '#FACC15';
-        } else if (plat.def.surfaceType === 'ICE_SLIPPERY') {
-          fillBody = '#0C2438';
-          rimColor = '#38BDF8';
-        }
-
-        // Solid dark cavern fill (consistent across normal and collapsible platforms before activation)
-        ctx.fillStyle = fillBody;
+      if (plat.def.surfaceType === 'BOUNCE_PAD') {
+        ctx.fillStyle = '#1F1608';
         ctx.fillRect(x, y, w, h);
-
-        // Crisp 2px contour outline on exposed faces
-        ctx.fillStyle = rimColor;
-        if (y > 2) ctx.fillRect(x, y, w, 2);
-        if (y + h < 350) ctx.fillRect(x, y + h - 2, w, 2);
-        if (x > 2) ctx.fillRect(x, y, 2, h);
-        if (x + w < 638) ctx.fillRect(x + w - 2, y, 2, h);
-
-        // Special surface details: Bounce Pad coil spring
-        if (plat.def.surfaceType === 'BOUNCE_PAD') {
-          ctx.fillStyle = '#FEF08A';
-          ctx.fillRect(x + 6, y - 2, w - 12, 2);
-          ctx.fillStyle = '#F59E0B';
-          for (let sx = x + 8; sx <= x + w - 10; sx += 8) {
-            ctx.fillRect(sx, y + 2, 4, 3);
-          }
+        ctx.fillStyle = COL_FRAME_GOLD;
+        ctx.fillRect(x, y, w, 2);
+        ctx.fillRect(x, y + h - 2, w, 2);
+        ctx.fillStyle = '#FEF08A';
+        ctx.fillRect(x + 6, y - 2, w - 12, 2);
+        ctx.fillStyle = '#F59E0B';
+        for (let sx = x + 8; sx <= x + w - 10; sx += 8) {
+          ctx.fillRect(sx, y + 3, 4, 3);
         }
-
-        // Special surface details: Ice Slippery sheen stripes
-        if (plat.def.surfaceType === 'ICE_SLIPPERY') {
-          ctx.fillStyle = '#E0F2FE';
-          for (let sx = x + 8; sx <= x + w - 14; sx += 18) {
-            ctx.fillRect(sx, y + 1, 8, 2);
-          }
-        }
-
-        // If platform becomes dangerous after touch and is active, draw red spike tips on top
-        if (plat.isDangerousNow) {
-          this.drawCrimsonFloorSpikes(ctx, x + 4, y - 10, w - 8, 10);
+      } else if (plat.def.surfaceType === 'ICE_SLIPPERY') {
+        ctx.fillStyle = '#0C2438';
+        ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = '#38BDF8';
+        ctx.fillRect(x, y, w, 2);
+        ctx.fillStyle = '#E0F2FE';
+        for (let sx = x + 8; sx <= x + w - 14; sx += 18) {
+          ctx.fillRect(sx, y + 1, 8, 2);
         }
       } else {
-        // Phased / Hollow / Un-materialized bridge outline
-        ctx.strokeStyle =
-          vis === 'APPEAR_ON_TRIGGER'
-            ? world.palette.accent
-            : world.palette.tileHighlight;
+        ctx.fillStyle = world.palette.tilePrimary;
+        ctx.fillRect(x, y, w, h);
+
+        // Seamless edge borders matching _has_normal_neighbor
+        ctx.fillStyle = world.palette.tileBorder;
+        const canSkipEdges =
+          plat.crumbleState === 'STABLE' &&
+          !plat.def.moveAxis &&
+          !plat.localTriggered;
+        const joinTop = canSkipEdges && this.hasNormalNeighbor(state, plat, 'top');
+        const joinBot = canSkipEdges && this.hasNormalNeighbor(state, plat, 'bottom');
+        const joinL = canSkipEdges && this.hasNormalNeighbor(state, plat, 'left');
+        const joinR = canSkipEdges && this.hasNormalNeighbor(state, plat, 'right');
+
+        if (!joinTop && y > 2) ctx.fillRect(x, y, w, 2);
+        if (!joinBot && y + h < state.roomHeight - 10) ctx.fillRect(x, y + h - 2, w, 2);
+        if (!joinL && x > 2) ctx.fillRect(x, y, 2, h);
+        if (!joinR && x + w < state.roomWidth - 2) ctx.fillRect(x + w - 2, y, 2, h);
+      }
+
+      if (plat.isDangerousNow) {
+        this.drawCrimsonFloorSpikes(ctx, x + 4, y - 10, w - 8, 10);
+      }
+    }
+
+    // 5. Hazards (dormant & delayed traps strictly hidden — zero warning markers!)
+    this.drawHazards(ctx, state, world, camX, camY, cullMargin);
+
+    // 6. Optional World Fragment Collectible
+    if (state.level.fragment && !state.fragmentCollected) {
+      const fx = Math.round(state.level.fragment.x);
+      const fyBase = Math.round(state.level.fragment.y);
+      if (
+        fx >= camX - cullMargin &&
+        fx <= camX + LOGICAL_WIDTH + cullMargin &&
+        fyBase >= camY - cullMargin &&
+        fyBase <= camY + LOGICAL_HEIGHT + cullMargin
+      ) {
+        const fy = Math.round(fyBase + Math.sin(state.elapsedTime * 4) * 2);
+        ctx.strokeStyle = COL_FRAME_GOLD;
         ctx.lineWidth = 2;
-        ctx.setLineDash([4, 3]);
-        ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-        ctx.setLineDash([]);
+        ctx.strokeRect(fx - 7, fy - 7, 14, 14);
+        ctx.fillStyle = COL_FRAME_LIGHT;
+        ctx.fillRect(fx - 3, fy - 3, 6, 6);
         ctx.lineWidth = 1;
       }
     }
 
-    // 8. Draw Fake Exit Doors (100% visually identical to real exit door)
-    for (const fd of state.fakeDoors) {
-      this.drawUnifiedDoorBox(
+    // 7. Sequential Exit Door (STRICTLY <= 1 visible door; zero keys; identical decoy/genuine art)
+    const activeDoor = state.doorSequence[state.doorSequenceIndex];
+    const doorVisible =
+      activeDoor &&
+      (activeDoor.state === 'APPEARING' ||
+        activeDoor.state === 'VISIBLE' ||
+        activeDoor.state === 'VANISHING' ||
+        activeDoor.state === 'ENTERING');
+    if (doorVisible && activeDoor) {
+      this.drawIdenticalDoor(
         ctx,
-        Math.round(fd.def.x),
-        Math.round(fd.def.y),
-        fd.def.w,
-        fd.def.h,
-        state.elapsedTime
+        Math.round(activeDoor.currentX),
+        Math.round(activeDoor.currentY),
+        activeDoor.def.w,
+        activeDoor.def.h,
+        state.elapsedTime,
+        state.doorOpenAmount,
+        state.doorAnimAlpha
       );
     }
 
-    // 9. Draw Traps & Hazards
-    this.drawHazards(ctx, state, pulseActive, world);
-
-    // 10. Draw World Fragment Collectible
-    if (state.level.fragment && !state.fragmentCollected) {
-      const fx = Math.round(state.level.fragment.x);
-      const fy = Math.round(
-        state.level.fragment.y + Math.sin(state.elapsedTime * 4) * 2
+    // 8. Active Player Character Sprite (with brief spawn drop-in + 4-phase door entry)
+    if (state.playerVisualAlpha > 0.01) {
+      const dropT =
+        !reducedMotion && state.elapsedTime < 0.16 && !state.player.isDead && state.doorEntryPhase === ''
+          ? 1 - state.elapsedTime / 0.16
+          : 0;
+      const spawnDropOffsetY = Math.round(dropT * dropT * -18);
+      const pxDraw = Math.round(state.player.x);
+      const pyDraw = Math.round(state.player.y) + spawnDropOffsetY;
+      ctx.save();
+      ctx.globalAlpha = state.playerVisualAlpha;
+      if (isRotated) {
+        const pcx = pxDraw + state.player.w * 0.5;
+        const pcy = pyDraw + state.player.h * 0.5;
+        ctx.translate(pcx, pcy);
+        ctx.rotate((-rotDeg * Math.PI) / 180);
+        ctx.translate(-pcx, -pcy);
+      }
+      this.drawCharacterSprite(
+        ctx,
+        pxDraw,
+        pyDraw,
+        state.player.w,
+        state.player.h,
+        state.player.facing,
+        state.player.gravityDir,
+        state.player.scaleX * state.playerVisualScale,
+        state.player.scaleY * state.playerVisualScale,
+        state.player.animState,
+        state.player.distanceWalked,
+        character,
+        false
       );
-      ctx.strokeStyle = world.palette.accent;
-      ctx.lineWidth = 2;
-      ctx.strokeRect(fx - 8, fy - 8, 16, 16);
-      ctx.fillStyle = world.palette.tileHighlight;
-      ctx.fillRect(fx - 3, fy - 3, 6, 6);
-      ctx.lineWidth = 1;
+      ctx.restore();
     }
 
-    // 11. Draw Collectible Golden Pixel Keys (2 keys per level)
-    for (const sw of state.switches) {
-      if (sw.activated) continue;
-      const sx = Math.round(sw.currentX);
-      const bob = Math.round(Math.sin(state.elapsedTime * 5) * 1.5);
-      const ky = Math.round(sw.currentY) - 8 + bob;
-      const kx = sx + Math.floor(sw.def.w / 2) - 5;
-
-      // Dark pixel outline behind key for contrast
-      ctx.fillStyle = '#0B0813';
-      ctx.fillRect(kx - 1, ky - 1, 12, 16);
-      // Key bow (ring)
-      ctx.fillStyle = '#FACC15';
-      ctx.fillRect(kx, ky, 10, 8);
-      ctx.fillStyle = '#0B0813';
-      ctx.fillRect(kx + 3, ky + 2, 4, 4);
-      // Key blade & teeth
-      ctx.fillStyle = '#FEF08A';
-      ctx.fillRect(kx + 4, ky + 8, 3, 7);
-      ctx.fillRect(kx + 7, ky + 10, 3, 2);
-      ctx.fillRect(kx + 7, ky + 13, 2, 2);
-    }
-
-    // 12. Draw Real Exit Door (100% identical appearance, color, animation & glow as fake doors; zero dots above doors)
-    const d = state.level.door;
-    this.drawUnifiedDoorBox(
-      ctx,
-      Math.round(state.doorX),
-      Math.round(state.doorY),
-      d.w,
-      d.h,
-      state.elapsedTime
-    );
-
-    // 13b. Draw Checkpoint Respawn Shield Halo (if spawnGraceTimer is active)
-    if ((state.player.spawnGraceTimer ?? 0) > 0) {
-      ctx.strokeStyle = 'rgba(74, 222, 128, 0.75)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(
-        Math.round(state.player.x - 3),
-        Math.round(state.player.y - 3),
-        state.player.w + 6,
-        state.player.h + 6
+    // 9. Door Frame & Closing Leaf Foreground Overlay during player door entry
+    if (doorVisible && activeDoor && state.doorEntryPhase !== '') {
+      this.drawDoorFrameOverlay(
+        ctx,
+        Math.round(activeDoor.currentX),
+        Math.round(activeDoor.currentY),
+        activeDoor.def.w,
+        activeDoor.def.h,
+        state.doorOpenAmount,
+        state.doorAnimAlpha
       );
-      ctx.lineWidth = 1;
     }
 
-    // 14. Draw Reality Pulse Expanding Ring (if active)
-    if (pulseActive) {
-      const progress = 1 - state.player.abilityPulseTimer / 1.6;
-      const radius = Math.round(16 + progress * 140);
-      ctx.strokeStyle = `rgba(250, 204, 21, ${Math.max(0.1, 0.65 - progress * 0.55)})`;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(
-        Math.round(state.player.x + state.player.w / 2),
-        Math.round(state.player.y + state.player.h / 2),
-        radius,
-        0,
-        Math.PI * 2
-      );
-      ctx.stroke();
-      ctx.lineWidth = 1;
-    }
-
-    // 15. Draw Active Player Character Sprite
-    this.drawCharacterSprite(
-      ctx,
-      Math.round(state.player.x),
-      Math.round(state.player.y),
-      state.player.w,
-      state.player.h,
-      state.player.facing,
-      state.player.gravityDir,
-      state.player.scaleX,
-      state.player.scaleY,
-      state.player.animState,
-      state.player.distanceWalked,
-      character,
-      false
-    );
-
-    // 16. Draw Pooled Particles
+    // 10. Pooled Particles
     for (let i = 0; i < MAX_PARTICLES; i++) {
       const p = this.particles[i];
       if (!p.active) continue;
@@ -381,45 +401,150 @@ export class PixelRoomRenderer {
     }
 
     ctx.restore();
+    if (isRotated) {
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  private drawCoreWardenBoss(ctx: CanvasRenderingContext2D, state: RoomRuntimeState): void {
+    const bs = state.bossState;
+    if (!bs) return;
+    const bx = Math.round(bs.x);
+    const by = Math.round(bs.y);
+    const t = state.elapsedTime;
+    const phaseScale = 1 + (bs.phase - 1) * 0.08;
+    const r = Math.round(22 * phaseScale);
+
+    ctx.save();
+    ctx.translate(bx, by);
+
+    // Orbiting geometric armor shards
+    const shardCount = 4 + bs.phase;
+    for (let i = 0; i < shardCount; i++) {
+      const ang = t * (1.8 + bs.phase * 0.45) + (i * Math.PI * 2) / shardCount;
+      const ox = Math.round(Math.cos(ang) * (r + 12));
+      const oy = Math.round(Math.sin(ang) * (r + 12));
+      ctx.fillStyle = COL_HUB;
+      ctx.fillRect(ox - 5, oy - 5, 10, 10);
+      ctx.fillStyle = COL_FRAME_GOLD;
+      ctx.fillRect(ox - 3, oy - 3, 6, 6);
+    }
+
+    // Outer espresso octagon chassis
+    ctx.fillStyle = COL_HUB;
+    ctx.fillRect(-r, -r + 4, r * 2, r * 2 - 8);
+    ctx.fillRect(-r + 4, -r, r * 2 - 8, r * 2);
+
+    // Inner hazard frame
+    ctx.fillStyle = COL_FRAME_GOLD;
+    ctx.fillRect(-r + 4, -r + 4, r * 2 - 8, 2);
+    ctx.fillRect(-r + 4, r - 6, r * 2 - 8, 2);
+
+    // Pulsing crimson reactor eye
+    const pulse = 0.5 + 0.5 * Math.sin(t * (5 + bs.phase * 1.4));
+    const eyeR = Math.round(r * (0.45 + pulse * 0.14));
+    ctx.fillStyle = bs.coreColor || COL_DANGER;
+    ctx.fillRect(-eyeR, -eyeR, eyeR * 2, eyeR * 2);
+    ctx.fillStyle = COL_FRAME_LIGHT;
+    ctx.fillRect(-3, -3, 6, 6);
+
+    ctx.restore();
+  }
+
+  private hasNormalNeighbor(
+    state: RoomRuntimeState,
+    plat: RuntimePlatformState,
+    side: 'left' | 'right' | 'top' | 'bottom'
+  ): boolean {
+    const ax = plat.currentX;
+    const ay = plat.currentY;
+    const aw = plat.def.w;
+    const ah = plat.def.h;
+    for (const other of state.platforms) {
+      if (other === plat || !other.isSolid || other.crumbleState !== 'STABLE') {
+        continue;
+      }
+      if (
+        other.def.surfaceType === 'BOUNCE_PAD' ||
+        other.def.surfaceType === 'ICE_SLIPPERY'
+      ) {
+        continue;
+      }
+      const bx = other.currentX;
+      const by = other.currentY;
+      const bw = other.def.w;
+      const bh = other.def.h;
+      if (side === 'left') {
+        if (Math.abs(bx + bw - ax) <= 1.5 && Math.min(ay + ah, by + bh) - Math.max(ay, by) >= 4) {
+          return true;
+        }
+      } else if (side === 'right') {
+        if (Math.abs(bx - (ax + aw)) <= 1.5 && Math.min(ay + ah, by + bh) - Math.max(ay, by) >= 4) {
+          return true;
+        }
+      } else if (side === 'top') {
+        if (Math.abs(by + bh - ay) <= 1.5 && Math.min(ax + aw, bx + bw) - Math.max(ax, bx) >= 4) {
+          return true;
+        }
+      } else if (side === 'bottom') {
+        if (Math.abs(by - (ay + ah)) <= 1.5 && Math.min(ax + aw, bx + bw) - Math.max(ax, bx) >= 4) {
+          return true;
+        }
+      }
+    }
+    return false;
   }
 
   private drawHazards(
     ctx: CanvasRenderingContext2D,
     state: RoomRuntimeState,
-    pulseActive: boolean,
-    world: WorldDefinition
+    world: WorldDefinition,
+    camX: number,
+    camY: number,
+    cullMargin: number
   ): void {
     for (const haz of state.hazards) {
-      const visible = evaluateHazardVisibility(haz.def, state.realityState);
+      if (!evaluateHazardVisibility(haz.def, state.realityState)) continue;
+      if (
+        haz.currentX + haz.def.w < camX - cullMargin - 24 ||
+        haz.currentX > camX + LOGICAL_WIDTH + cullMargin + 24 ||
+        haz.currentY + haz.def.h < camY - cullMargin - 24 ||
+        haz.currentY > camY + LOGICAL_HEIGHT + cullMargin + 24
+      ) {
+        continue;
+      }
+
+      const htype = haz.def.type ?? 'STATIC_SPIKES';
       const hx = Math.round(haz.currentX);
       const hy = Math.round(haz.currentY);
       const hw = haz.def.w;
       const hh = haz.def.h;
 
-      if (!visible) {
-        ctx.strokeStyle = 'rgba(239, 68, 68, 0.3)';
-        ctx.setLineDash([2, 3]);
-        ctx.strokeRect(hx + 0.5, hy + 0.5, hw - 1, hh - 1);
-        ctx.setLineDash([]);
+      // STRICT ZERO-HINT RULE: Any trap that is dormant or waiting out its delay renders 0 pixels!
+      if (
+        (haz.state === 'DORMANT' || haz.state === 'DELAY') &&
+        (htype === 'POPUP_SPIKES' ||
+          htype === 'FOLLOWING_SPIKES' ||
+          htype === 'FALLING_CEILING_SPIKE' ||
+          htype === 'WALL_BLADE_EMERGE' ||
+          htype === 'WALL_TRIDENT' ||
+          htype === 'CHASING_SAW_BLADE' ||
+          haz.def.hiddenUntilTrigger)
+      ) {
         continue;
       }
 
-      if (haz.def.type === 'SAW_GEAR' || haz.def.type === 'CHASING_SAW_BLADE') {
-        this.drawSawTrack(ctx, haz, world);
-        if (
-          haz.def.type === 'CHASING_SAW_BLADE' &&
-          haz.def.hiddenUntilTrigger &&
-          haz.state === 'DORMANT'
-        ) {
-          // Subtle recessed slot glow only when ability pulse is active
-          if (pulseActive) {
-            ctx.strokeStyle = '#EF4444';
-            ctx.strokeRect(hx - 1, hy - 1, hw + 2, hh + 2);
-          }
-          continue;
-        }
-        this.drawLevelDevilCuttingBlade(ctx, haz, state.elapsedTime);
-      } else if (haz.def.type === 'CHASING_SPIKE_WALL') {
+      if (htype === 'SAW_GEAR' || htype === 'WALL_BLADE_EMERGE') {
+        if (!isBladeVisibleInRoom(haz, state.roomWidth, state.roomHeight)) continue;
+        this.drawSunBakedBlade(ctx, haz, state.elapsedTime);
+      } else if (htype === 'CHASING_SAW_BLADE') {
+        if (haz.state === 'DORMANT' || haz.state === 'DELAY') continue;
+        this.drawSunBakedBlade(ctx, haz, state.elapsedTime);
+      } else if (htype === 'WALL_TRIDENT') {
+        if (haz.state === 'DORMANT' || haz.state === 'DELAY') continue;
+        this.drawWallTrident(ctx, haz, state.roomWidth, state.roomHeight);
+      } else if (htype === 'CHASING_SPIKE_WALL') {
         const isLeftward = (haz.def.dashTargetX ?? 450) < haz.def.x;
         ctx.fillStyle = world.palette.tilePrimary;
         if (!isLeftward) {
@@ -427,11 +552,11 @@ export class PixelRoomRenderer {
           ctx.fillStyle = world.palette.tileBorder;
           ctx.fillRect(hx + hw - 10, hy, 2, hh);
           for (let sy = hy + 6; sy <= hy + hh - 14; sy += 14) {
-            ctx.fillStyle = '#B91C1C';
+            ctx.fillStyle = COL_DANGER_DARK;
             ctx.fillRect(hx + hw - 8, sy, 3, 10);
-            ctx.fillStyle = '#EF4444';
+            ctx.fillStyle = COL_DANGER;
             ctx.fillRect(hx + hw - 5, sy + 2, 3, 6);
-            ctx.fillStyle = '#F87171';
+            ctx.fillStyle = COL_DANGER_TIP;
             ctx.fillRect(hx + hw - 2, sy + 4, 2, 2);
           }
         } else {
@@ -439,45 +564,205 @@ export class PixelRoomRenderer {
           ctx.fillStyle = world.palette.tileBorder;
           ctx.fillRect(hx + 8, hy, 2, hh);
           for (let sy = hy + 6; sy <= hy + hh - 14; sy += 14) {
-            ctx.fillStyle = '#B91C1C';
+            ctx.fillStyle = COL_DANGER_DARK;
             ctx.fillRect(hx + 5, sy, 3, 10);
-            ctx.fillStyle = '#EF4444';
+            ctx.fillStyle = COL_DANGER;
             ctx.fillRect(hx + 2, sy + 2, 3, 6);
-            ctx.fillStyle = '#F87171';
+            ctx.fillStyle = COL_DANGER_TIP;
             ctx.fillRect(hx, sy + 4, 2, 2);
           }
         }
       } else if (
-        haz.def.type === 'CEILING_SPIKES' ||
-        haz.def.type === 'FALLING_CEILING_SPIKE'
+        htype === 'CEILING_SPIKES' ||
+        htype === 'FALLING_CEILING_SPIKE'
       ) {
-        const shakeX =
-          haz.state === 'TELEGRAPHING'
-            ? Math.round(Math.sin(state.elapsedTime * 60) * 2)
-            : 0;
-        if (haz.state !== 'COOLDOWN') {
-          this.drawCrimsonCeilingSpikes(ctx, hx + shakeX, hy, hw, hh);
-        }
-      } else if (haz.def.type === 'POPUP_SPIKES') {
-        if (haz.state === 'TELEGRAPHING') {
-          ctx.fillStyle = '#EF4444';
-          for (let sx = hx + 2; sx <= hx + hw - 10; sx += 12) {
-            ctx.fillRect(sx + 2, hy + hh - 5, 6, 4);
-          }
-        } else if (haz.state === 'ACTIVE') {
-          this.drawCrimsonFloorSpikes(ctx, hx, hy, hw, hh);
-        }
-      } else if (haz.def.type === 'RETRACTING_SPIKES') {
         if (haz.state === 'ACTIVE') {
-          this.drawCrimsonFloorSpikes(ctx, hx, hy, hw, hh);
-        } else if (haz.state === 'TELEGRAPHING') {
-          ctx.fillStyle = '#EF4444';
-          for (let sx = hx + 2; sx <= hx + hw - 10; sx += 12) {
-            ctx.fillRect(sx + 2, hy + hh - 4, 6, 3);
-          }
+          this.drawCrimsonCeilingSpikes(ctx, hx, hy, hw, hh);
+        }
+      } else if (
+        htype === 'POPUP_SPIKES' ||
+        htype === 'FOLLOWING_SPIKES' ||
+        htype === 'MOVING_SPIKES' ||
+        htype === 'RETRACTING_SPIKES'
+      ) {
+        if (haz.state === 'ACTIVE') {
+          this.drawCrimsonFloorSpikes(ctx, hx, hy, hw, hh, haz.emergeProgress ?? 1);
         }
       } else {
-        this.drawCrimsonFloorSpikes(ctx, hx, hy, hw, hh);
+        this.drawCrimsonFloorSpikes(ctx, hx, hy, hw, hh, haz.emergeProgress ?? 1);
+      }
+    }
+  }
+
+  private drawSunBakedBlade(
+    ctx: CanvasRenderingContext2D,
+    haz: RoomRuntimeState['hazards'][number],
+    elapsedTime: number
+  ): void {
+    const hx = Math.round(haz.currentX);
+    const hy = Math.round(haz.currentY);
+    const hw = haz.def.w;
+    const hh = haz.def.h;
+    const cx = hx + hw * 0.5;
+    const cy = hy + hh * 0.5;
+    const rad = Math.min(hw, hh) * 0.5;
+    const spin = haz.spinAngle ?? elapsedTime * 11;
+
+    // 10 Sun-Baked Vault serrated crimson teeth
+    for (let t = 0; t < 10; t++) {
+      const a = spin + ((Math.PI * 2) / 10) * t;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a - 0.22) * (rad * 0.7), cy + Math.sin(a - 0.22) * (rad * 0.7));
+      ctx.lineTo(cx + Math.cos(a) * (rad * 1.14), cy + Math.sin(a) * (rad * 1.14));
+      ctx.lineTo(cx + Math.cos(a + 0.22) * (rad * 0.7), cy + Math.sin(a + 0.22) * (rad * 0.7));
+      ctx.closePath();
+      ctx.fillStyle = t % 2 === 0 ? COL_DANGER : COL_DANGER_HIGHLIGHT;
+      ctx.fill();
+    }
+
+    // Warm cream disc + espresso mechanical hub + golden axle pin
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad * 0.76, 0, Math.PI * 2);
+    ctx.fillStyle = COL_STEEL_BRIGHT;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad * 0.52, 0, Math.PI * 2);
+    ctx.fillStyle = COL_STEEL;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, rad * 0.32, 0, Math.PI * 2);
+    ctx.fillStyle = COL_HUB;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(1.8, rad * 0.14), 0, Math.PI * 2);
+    ctx.fillStyle = COL_DANGER_TIP;
+    ctx.fill();
+  }
+
+  private drawWallTrident(
+    ctx: CanvasRenderingContext2D,
+    haz: RoomRuntimeState['hazards'][number],
+    roomWidth: number,
+    roomHeight: number
+  ): void {
+    const hx = Math.round(haz.currentX);
+    const hy = Math.round(haz.currentY);
+    const hw = haz.def.w;
+    const hh = haz.def.h;
+
+    if (isVerticalTrident(haz.def)) {
+      const targetY = haz.def.dashTargetY ?? hy + 100;
+      const oy = haz.def.y;
+      const pointingDown = targetY > oy;
+      const visTop = Math.max(24, hy);
+      const visBot = Math.min(roomHeight - 12, hy + hh);
+      if (visBot <= visTop + 2) return;
+      const shaftW = 4;
+      const shaftX = hx + (hw - shaftW) * 0.5;
+      if (pointingDown) {
+        const headLen = 16;
+        const shaftEnd = Math.min(visBot, hy + hh - headLen);
+        if (shaftEnd > visTop) {
+          ctx.fillStyle = COL_STEEL;
+          ctx.fillRect(shaftX, visTop, shaftW, shaftEnd - visTop);
+          ctx.fillStyle = COL_STEEL_BRIGHT;
+          ctx.fillRect(shaftX + 1, visTop, 2, shaftEnd - visTop);
+        }
+        const crownY = Math.min(visBot - 4, hy + hh - headLen);
+        ctx.fillStyle = COL_HUB;
+        ctx.fillRect(hx + 1, crownY, hw - 2, 4);
+        ctx.fillStyle = COL_DANGER_DARK;
+        ctx.fillRect(hx + 2, crownY + 1, hw - 4, 2);
+        const prongY = crownY + 4;
+        const prongH = Math.max(0, Math.min(12, visBot - prongY));
+        if (prongH > 0) {
+          ctx.fillStyle = COL_DANGER;
+          ctx.fillRect(hx, prongY, 4, prongH);
+          ctx.fillRect(hx + hw - 4, prongY, 4, prongH);
+          ctx.fillStyle = COL_DANGER_TIP;
+          ctx.fillRect(shaftX, prongY, shaftW, Math.min(15, Math.max(0, visBot - prongY)));
+        }
+      } else {
+        const headLen = 16;
+        const shaftStart = Math.max(visTop, hy + headLen);
+        if (visBot > shaftStart) {
+          ctx.fillStyle = COL_STEEL;
+          ctx.fillRect(shaftX, shaftStart, shaftW, visBot - shaftStart);
+          ctx.fillStyle = COL_STEEL_BRIGHT;
+          ctx.fillRect(shaftX + 1, shaftStart, 2, visBot - shaftStart);
+        }
+        const crownY = Math.max(visTop, hy + headLen - 4);
+        ctx.fillStyle = COL_HUB;
+        ctx.fillRect(hx + 1, crownY, hw - 2, 4);
+        ctx.fillStyle = COL_DANGER_DARK;
+        ctx.fillRect(hx + 2, crownY + 1, hw - 4, 2);
+        const prongH = Math.max(0, Math.min(12, crownY - visTop));
+        if (prongH > 0) {
+          ctx.fillStyle = COL_DANGER;
+          ctx.fillRect(hx, Math.max(visTop, hy + 2), 4, prongH);
+          ctx.fillRect(hx + hw - 4, Math.max(visTop, hy + 2), 4, prongH);
+          ctx.fillStyle = COL_DANGER_TIP;
+          ctx.fillRect(shaftX, Math.max(visTop, hy), shaftW, Math.min(15, crownY - visTop));
+        }
+      }
+      return;
+    }
+
+    // Horizontal trident clamped strictly within [16 .. roomWidth - 16]
+    const targetX = haz.def.dashTargetX ?? hx;
+    const ox = haz.def.x;
+    const pointingLeft = targetX < ox;
+    const visLeft = Math.max(16, hx);
+    const visRight = Math.min(roomWidth - 16, hx + hw);
+    if (visRight <= visLeft + 2) return;
+    const shaftH = 4;
+    const shaftY = hy + (hh - shaftH) * 0.5;
+
+    if (pointingLeft) {
+      const headLen = 16;
+      const shaftStart = Math.max(visLeft, hx + headLen);
+      if (visRight > shaftStart) {
+        ctx.fillStyle = COL_STEEL;
+        ctx.fillRect(shaftStart, shaftY, visRight - shaftStart, shaftH);
+        ctx.fillStyle = COL_STEEL_BRIGHT;
+        ctx.fillRect(shaftStart, shaftY + 1, visRight - shaftStart, 2);
+      }
+      const crownX = Math.max(visLeft, hx + headLen - 4);
+      ctx.fillStyle = COL_HUB;
+      ctx.fillRect(crownX, hy + 1, 4, hh - 2);
+      ctx.fillStyle = COL_DANGER_DARK;
+      ctx.fillRect(crownX + 1, hy + 2, 2, hh - 4);
+      const prongW = Math.max(0, Math.min(12, crownX - visLeft));
+      ctx.fillStyle = COL_DANGER;
+      ctx.fillRect(Math.max(visLeft, hx + 2), hy, prongW, 4);
+      ctx.fillRect(Math.max(visLeft, hx + 2), hy + hh - 4, prongW, 4);
+      ctx.fillStyle = COL_DANGER_TIP;
+      ctx.fillRect(Math.max(visLeft, hx), shaftY, Math.min(15, Math.max(0, crownX - visLeft)), shaftH);
+    } else {
+      const headLen = 16;
+      const shaftEnd = Math.min(visRight, hx + hw - headLen);
+      if (shaftEnd > visLeft) {
+        ctx.fillStyle = COL_STEEL;
+        ctx.fillRect(visLeft, shaftY, shaftEnd - visLeft, shaftH);
+        ctx.fillStyle = COL_STEEL_BRIGHT;
+        ctx.fillRect(visLeft, shaftY + 1, shaftEnd - visLeft, 2);
+      }
+      const crownX = Math.min(visRight - 4, hx + hw - headLen);
+      ctx.fillStyle = COL_HUB;
+      ctx.fillRect(crownX, hy + 1, 4, hh - 2);
+      ctx.fillStyle = COL_DANGER_DARK;
+      ctx.fillRect(crownX + 1, hy + 2, 2, hh - 4);
+      const prongStart = crownX + 4;
+      const prongW = Math.max(0, Math.min(12, visRight - prongStart));
+      if (prongW > 0) {
+        ctx.fillStyle = COL_DANGER;
+        ctx.fillRect(prongStart, hy, prongW, 4);
+        ctx.fillRect(prongStart, hy + hh - 4, prongW, 4);
+        ctx.fillStyle = COL_DANGER_TIP;
+        ctx.fillRect(prongStart, shaftY, Math.min(15, Math.max(0, visRight - prongStart)), shaftH);
       }
     }
   }
@@ -487,19 +772,46 @@ export class PixelRoomRenderer {
     hx: number,
     hy: number,
     hw: number,
-    hh: number
+    hh: number,
+    emergeProgress = 1
   ): void {
+    const clampedEmerge = Math.max(0, Math.min(1, emergeProgress));
+    if (clampedEmerge <= 0.01) return;
+    const visH = Math.max(2, hh * clampedEmerge);
+    const floorY = hy + hh;
+    const visTop = floorY - visH;
     const step = 12;
-    for (let sx = hx + 1; sx <= hx + hw - 10; sx += step) {
-      ctx.fillStyle = '#B91C1C';
-      ctx.fillRect(sx, hy + hh - 3, 10, 3);
-      ctx.fillStyle = '#EF4444';
-      ctx.fillRect(sx + 1, hy + hh - 7, 8, 4);
-      ctx.fillRect(sx + 2, hy + hh - 10, 6, 3);
-      ctx.fillStyle = '#F87171';
-      ctx.fillRect(sx + 3, hy + hh - 13, 4, 3);
-      ctx.fillRect(sx + 4, hy + hh - 15, 2, 2);
+    const count = Math.max(1, Math.floor(hw / step));
+    const toothW = hw / count;
+    ctx.save();
+    for (let i = 0; i < count; i++) {
+      const x0 = hx + i * toothW + 0.5;
+      const x1 = hx + (i + 1) * toothW - 0.5;
+      const xm = (x0 + x1) * 0.5;
+      // Dark base shadow
+      ctx.fillStyle = COL_DANGER_DARK;
+      ctx.fillRect(x0, floorY - Math.min(2, visH), Math.max(1, x1 - x0), Math.min(2, visH));
+      // Crimson blade triangle
+      ctx.fillStyle = COL_DANGER;
+      ctx.beginPath();
+      ctx.moveTo(x0, floorY);
+      ctx.lineTo(xm, visTop);
+      ctx.lineTo(x1, floorY);
+      ctx.closePath();
+      ctx.fill();
+      // Inner crimson highlight edge
+      ctx.fillStyle = COL_DANGER_HIGHLIGHT;
+      ctx.beginPath();
+      ctx.moveTo(xm - Math.max(1, toothW * 0.14), floorY - 1);
+      ctx.lineTo(xm, visTop);
+      ctx.lineTo(xm + Math.max(1, toothW * 0.14), floorY - 1);
+      ctx.closePath();
+      ctx.fill();
+      // Sharp bright tip
+      ctx.fillStyle = COL_DANGER_TIP;
+      ctx.fillRect(Math.round(xm) - 1, Math.round(visTop), 2, Math.min(2, visH));
     }
+    ctx.restore();
   }
 
   private drawCrimsonCeilingSpikes(
@@ -510,351 +822,197 @@ export class PixelRoomRenderer {
     hh: number
   ): void {
     const step = 12;
-    for (let sx = hx + 1; sx <= hx + hw - 10; sx += step) {
-      ctx.fillStyle = '#B91C1C';
-      ctx.fillRect(sx, hy, 10, 3);
-      ctx.fillStyle = '#EF4444';
-      ctx.fillRect(sx + 1, hy + 3, 8, 4);
-      ctx.fillRect(sx + 2, hy + 7, 6, 3);
-      ctx.fillStyle = '#F87171';
-      ctx.fillRect(sx + 3, hy + 10, 4, 3);
-      ctx.fillRect(sx + 4, hy + Math.min(hh - 2, 13), 2, 2);
-    }
-  }
-
-  private drawSawTrack(
-    ctx: CanvasRenderingContext2D,
-    haz: RoomRuntimeState['hazards'][number],
-    world: WorldDefinition
-  ): void {
-    const def = haz.def;
-    const cx = Math.round(def.x + def.w / 2);
-    const cy = Math.round(def.y + def.h / 2);
-
-    if (def.type === 'CHASING_SAW_BLADE' && def.chaseMode !== 'HOMING') {
-      const defaultEnd = def.dashTargetX ?? def.x + 320;
-      const minX = Math.round((def.chaseMinX ?? Math.min(def.x, defaultEnd)) + def.w / 2);
-      const maxX = Math.round((def.chaseMaxX ?? Math.max(def.x, defaultEnd)) + def.w / 2);
-      const trackW = Math.max(8, maxX - minX);
-      // Recessed steel cutting rail
-      ctx.fillStyle = '#09070F';
-      ctx.fillRect(minX, cy - 3, trackW, 6);
-      ctx.fillStyle = 'rgba(239, 68, 68, 0.28)';
-      ctx.fillRect(minX, cy - 1, trackW, 2);
-      // End-cap bolts
-      ctx.fillStyle = world.palette.tileBorder;
-      ctx.fillRect(minX - 2, cy - 4, 4, 8);
-      ctx.fillRect(maxX - 2, cy - 4, 4, 8);
-      ctx.fillStyle = '#09070F';
-      ctx.fillRect(minX - 1, cy - 1, 2, 2);
-      ctx.fillRect(maxX - 1, cy - 1, 2, 2);
-      return;
-    }
-
-    if (def.moveAxis === 'x' && def.moveRange) {
-      const x1 = Math.round(cx - def.moveRange);
-      const x2 = Math.round(cx + def.moveRange);
-      ctx.fillStyle = '#09070F';
-      ctx.fillRect(x1, cy - 2, x2 - x1, 5);
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
-      ctx.fillRect(x1, cy - 1, x2 - x1, 1);
-      ctx.fillStyle = '#64748B';
-      ctx.fillRect(x1 - 2, cy - 3, 4, 6);
-      ctx.fillRect(x2 - 2, cy - 3, 4, 6);
-    } else if (def.moveAxis === 'y' && def.moveRange) {
-      const y1 = Math.round(cy - def.moveRange);
-      const y2 = Math.round(cy + def.moveRange);
-      ctx.fillStyle = '#09070F';
-      ctx.fillRect(cx - 2, y1, 5, y2 - y1);
-      ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
-      ctx.fillRect(cx - 1, y1, 1, y2 - y1);
-      ctx.fillStyle = '#64748B';
-      ctx.fillRect(cx - 3, y1 - 2, 6, 4);
-      ctx.fillRect(cx - 3, y2 - 2, 6, 4);
-    } else if (typeof def.dashTargetX === 'number') {
-      const x1 = Math.round(Math.min(def.x, def.dashTargetX) + def.w / 2);
-      const x2 = Math.round(Math.max(def.x, def.dashTargetX) + def.w / 2);
-      ctx.fillStyle = '#09070F';
-      ctx.fillRect(x1, cy - 2, x2 - x1, 5);
-      ctx.fillStyle = 'rgba(239, 68, 68, 0.25)';
-      ctx.fillRect(x1, cy - 1, x2 - x1, 2);
-    }
-  }
-
-  private drawLevelDevilCuttingBlade(
-    ctx: CanvasRenderingContext2D,
-    haz: RoomRuntimeState['hazards'][number],
-    elapsedTime: number
-  ): void {
-    const isChaser = haz.def.type === 'CHASING_SAW_BLADE';
-    const isHoming = isChaser && haz.def.chaseMode === 'HOMING';
-    const isTelegraphing = haz.state === 'TELEGRAPHING';
-    const shakeX = isTelegraphing
-      ? Math.round(Math.sin(elapsedTime * 75) * 1.6)
-      : 0;
-    const shakeY = isTelegraphing
-      ? Math.round(Math.cos(elapsedTime * 75) * 1.2)
-      : 0;
-
-    const cx = haz.currentX + haz.def.w / 2 + shakeX;
-    const cy = haz.currentY + haz.def.h / 2 + shakeY;
-    const outerR = Math.min(haz.def.w, haz.def.h) * 0.52;
-    const bodyR = outerR * 0.72;
-    const teethCount = outerR >= 15 ? 12 : 10;
-    const angle = haz.spinAngle ?? elapsedTime * 12;
-
-    // Pop-out scale curve when a hidden chasing blade bursts out of its steel wall slot
-    let popScale = 1;
-    if (isChaser && haz.def.hiddenUntilTrigger && isTelegraphing) {
-      const totalTel = Math.min(0.16, haz.def.telegraphDuration ?? 0.14);
-      const t = Math.max(0, Math.min(1, 1 - haz.timer / Math.max(0.01, totalTel)));
-      popScale = 0.45 + Math.sin(t * Math.PI * 0.65) * 0.72;
-    }
-
-    // Subtle motion afterimage trail behind high-speed chasing or dashing cutting blades
-    const vx = haz.vx ?? 0;
-    const vy = haz.vy ?? 0;
-    const speedMag = Math.abs(vx) + Math.abs(vy);
-    if (isChaser && haz.state === 'ACTIVE' && speedMag > 55) {
-      const normX = vx / (Math.hypot(vx, vy) || 1);
-      const normY = vy / (Math.hypot(vx, vy) || 1);
-      for (let g = 1; g <= 2; g++) {
-        ctx.save();
-        ctx.globalAlpha = g === 1 ? 0.22 : 0.1;
-        ctx.beginPath();
-        ctx.arc(cx - normX * g * 7, cy - normY * g * 7, outerR * 0.9, 0, Math.PI * 2);
-        ctx.fillStyle = '#EF4444';
-        ctx.fill();
-        ctx.restore();
-      }
-    }
-
+    const count = Math.max(1, Math.floor(hw / step));
+    const toothW = hw / count;
+    const tipY = hy + hh;
     ctx.save();
-    ctx.translate(cx, cy);
-    if (popScale !== 1) {
-      ctx.scale(popScale, popScale);
-    }
-
-    // Subtle crimson danger aura for actively chasing blades
-    if (isChaser && (haz.state === 'ACTIVE' || isTelegraphing)) {
+    for (let i = 0; i < count; i++) {
+      const x0 = hx + i * toothW + 0.5;
+      const x1 = hx + (i + 1) * toothW - 0.5;
+      const xm = (x0 + x1) * 0.5;
+      ctx.fillStyle = COL_DANGER_DARK;
+      ctx.fillRect(x0, hy, Math.max(1, x1 - x0), Math.min(2, hh));
+      ctx.fillStyle = COL_DANGER;
       ctx.beginPath();
-      ctx.arc(0, 0, outerR + 3, 0, Math.PI * 2);
-      ctx.fillStyle = isTelegraphing
-        ? 'rgba(250, 204, 21, 0.32)'
-        : 'rgba(239, 68, 68, 0.22)';
-      ctx.fill();
-    }
-
-    ctx.rotate(angle);
-
-    // 1. Curved serrated saw teeth (classic Level Devil circular cutting blade silhouette)
-    ctx.beginPath();
-    for (let i = 0; i < teethCount; i++) {
-      const a0 = (i / teethCount) * Math.PI * 2;
-      const aTip = ((i + 0.34) / teethCount) * Math.PI * 2;
-      const aNext = ((i + 0.85) / teethCount) * Math.PI * 2;
-      const x0 = Math.cos(a0) * bodyR;
-      const y0 = Math.sin(a0) * bodyR;
-      const xTip = Math.cos(aTip) * (outerR + 1.5);
-      const yTip = Math.sin(aTip) * (outerR + 1.5);
-      const xNext = Math.cos(aNext) * (bodyR * 0.94);
-      const yNext = Math.sin(aNext) * (bodyR * 0.94);
-      if (i === 0) ctx.moveTo(x0, y0);
-      else ctx.lineTo(x0, y0);
-      ctx.lineTo(xTip, yTip);
-      ctx.lineTo(xNext, yNext);
-    }
-    ctx.closePath();
-    ctx.fillStyle = isChaser ? '#F8FAFC' : '#E2E8F0';
-    ctx.fill();
-    ctx.lineWidth = 1.4;
-    ctx.strokeStyle = '#09070F';
-    ctx.stroke();
-
-    // 2. Crimson-edged tooth tips (stained red razor bevel like Level Devil blades)
-    ctx.beginPath();
-    for (let i = 0; i < teethCount; i++) {
-      const a0 = ((i + 0.14) / teethCount) * Math.PI * 2;
-      const aTip = ((i + 0.34) / teethCount) * Math.PI * 2;
-      const aBack = ((i + 0.56) / teethCount) * Math.PI * 2;
-      ctx.moveTo(Math.cos(a0) * (bodyR * 1.02), Math.sin(a0) * (bodyR * 1.02));
-      ctx.lineTo(Math.cos(aTip) * (outerR + 1.1), Math.sin(aTip) * (outerR + 1.1));
-      ctx.lineTo(Math.cos(aBack) * (bodyR * 1.02), Math.sin(aBack) * (bodyR * 1.02));
+      ctx.moveTo(x0, hy);
+      ctx.lineTo(xm, tipY);
+      ctx.lineTo(x1, hy);
       ctx.closePath();
-    }
-    ctx.fillStyle = isTelegraphing ? '#FACC15' : '#EF4444';
-    ctx.fill();
-
-    // 3. Machined steel circular plate + darker inner groove
-    ctx.beginPath();
-    ctx.arc(0, 0, bodyR * 0.94, 0, Math.PI * 2);
-    ctx.fillStyle = isChaser ? '#CBD5E1' : '#94A3B8';
-    ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = '#1E293B';
-    ctx.stroke();
-
-    // 4. Four rotating vent cutouts so spin speed reads instantaneously
-    ctx.fillStyle = '#0F172A';
-    for (let k = 0; k < 4; k++) {
-      const ka = (k * Math.PI) / 2;
-      ctx.beginPath();
-      ctx.arc(
-        Math.cos(ka) * (bodyR * 0.56),
-        Math.sin(ka) * (bodyR * 0.56),
-        Math.max(1.4, bodyR * 0.16),
-        0,
-        Math.PI * 2
-      );
       ctx.fill();
+      ctx.fillStyle = COL_DANGER_HIGHLIGHT;
+      ctx.beginPath();
+      ctx.moveTo(xm - Math.max(1, toothW * 0.14), hy + 1);
+      ctx.lineTo(xm, tipY);
+      ctx.lineTo(xm + Math.max(1, toothW * 0.14), hy + 1);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = COL_DANGER_TIP;
+      ctx.fillRect(Math.round(xm) - 1, Math.round(tipY) - 2, 2, Math.min(2, hh));
     }
-
-    // 5. Center axle hub (glowing crimson eye on chasing blades, dark iron bolt on standard blades)
-    ctx.beginPath();
-    ctx.arc(0, 0, Math.max(3, bodyR * 0.34), 0, Math.PI * 2);
-    ctx.fillStyle = '#0B0813';
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.arc(0, 0, Math.max(1.8, bodyR * 0.18), 0, Math.PI * 2);
-    ctx.fillStyle = isHoming
-      ? '#FACC15'
-      : isChaser
-      ? '#EF4444'
-      : '#F87171';
-    ctx.fill();
-
     ctx.restore();
-
-    // 6. Live sparks trailing behind moving or revving cutting blades
-    if (isTelegraphing || speedMag > 20 || haz.def.moveAxis || haz.dashTriggered) {
-      const dirX = vx !== 0 ? -Math.sign(vx) : -1;
-      const sparkCount = isChaser ? 5 : 2;
-      for (let s = 0; s < sparkCount; s++) {
-        const phase = (elapsedTime * 16 + s * 2.3) % 1;
-        const sx = Math.round(
-          cx + dirX * (outerR * 0.4 + phase * 14) + Math.sin(s * 7.1 + elapsedTime * 24) * 3
-        );
-        const sy = Math.round(
-          cy + outerR * 0.55 - phase * 9 + Math.cos(s * 5.3 + elapsedTime * 20) * 2
-        );
-        ctx.fillStyle = s % 2 === 0 ? '#FDE047' : '#FB923C';
-        ctx.fillRect(sx, sy, 2, 2);
-      }
-    }
   }
 
-  /**
-   * Draws distinct per-room background silhouettes and architectural motifs so every single
-   * room out of 100 has its own visual character!
-   */
   private drawCavernBackdropDetails(
     ctx: CanvasRenderingContext2D,
     world: WorldDefinition,
-    state: RoomRuntimeState
+    state: RoomRuntimeState,
+    camX: number,
+    camY: number
   ): void {
     const lvlNum = state.level.number;
-    const motif = lvlNum % 6;
-    const shiftX = ((lvlNum * 37) % 140) - 40;
+    const blueprint = getWorldBlueprintTheme(world.number);
+    const gridOffsetX = Math.round(camX * 0.5);
+    const gridOffsetY = Math.round(camY * 0.5);
+    const parallaxOffsetX = Math.round(camX * 0.25);
 
-    // Subtle background grid or architectural lines from world palette
-    ctx.fillStyle = world.palette.gridLine;
-    if (motif === 0) {
-      // Motif 0: Dungeon Cavern Pillars, Lantern Chain & Window Grate
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
-      ctx.fillRect(24 + shiftX, 130, 110, 170);
-      ctx.fillRect(450 - shiftX, 140, 140, 160);
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
-      ctx.fillRect(112 + shiftX, 24, 4, 44);
-      ctx.fillRect(104 + shiftX, 68, 20, 12);
-      ctx.fillRect(192 + shiftX, 86, 10, 10);
-      ctx.fillRect(204 + shiftX, 86, 10, 10);
-      ctx.fillRect(192 + shiftX, 98, 10, 10);
-      ctx.fillRect(204 + shiftX, 98, 10, 10);
-    } else if (motif === 1) {
-      // Motif 1: Industrial Gear Foundry Beams & Riveted Columns
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.26)';
-      for (let px = 80; px < 580; px += 160) {
-        ctx.fillRect(px + (shiftX % 30), 24, 24, 310);
+    // Architectural blueprint grid lines (32px)
+    ctx.fillStyle = blueprint.gridLine;
+    for (let gx = -(gridOffsetX % 32); gx < LOGICAL_WIDTH; gx += 32) {
+      ctx.fillRect(gx, 0, 1, LOGICAL_HEIGHT);
+    }
+    for (let gy = -(gridOffsetY % 32); gy < LOGICAL_HEIGHT; gy += 32) {
+      ctx.fillRect(0, gy, LOGICAL_WIDTH, 1);
+    }
+
+    // Hairline crosshair (+) markers at 128px architectural intersections
+    ctx.fillStyle = blueprint.crosshair;
+    for (let gx = -(gridOffsetX % 128) + 64; gx < LOGICAL_WIDTH; gx += 128) {
+      for (let gy = -(gridOffsetY % 128) + 64; gy < LOGICAL_HEIGHT; gy += 128) {
+        ctx.fillRect(gx - 3, gy, 7, 1);
+        ctx.fillRect(gx, gy - 3, 1, 7);
       }
-      ctx.fillRect(16, 165, 608, 14);
-      ctx.fillStyle = world.palette.gridLine;
-      ctx.fillRect(260 + shiftX, 70, 56, 56);
-    } else if (motif === 2) {
-      // Motif 2: Jagged Cavern Stalactites & Subterranean Monoliths
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
-      for (let sx = 50; sx < 590; sx += 95) {
-        const h = 38 + ((sx * lvlNum) % 55);
-        ctx.fillRect(sx, 24, 18, h);
-        ctx.fillRect(sx + 4, 24 + h, 10, 18);
+    }
+
+    // Subtle stone columns for cavern depth
+    ctx.fillStyle = 'rgba(24, 18, 12, 0.06)';
+    for (let bx = -120; bx < LOGICAL_WIDTH + 180; bx += 160) {
+      const rx = bx - (parallaxOffsetX % 160);
+      ctx.fillRect(rx, 24, 22, LOGICAL_HEIGHT - 24);
+      ctx.fillRect(rx - 5, 24, 32, 10);
+    }
+
+    const motif = lvlNum % 4;
+    if (motif === 0 || motif === 2) {
+      for (let bx = 48; bx < LOGICAL_WIDTH + 96; bx += 192) {
+        const rx = bx - (parallaxOffsetX % 192);
+        ctx.fillStyle = 'rgba(24, 18, 12, 0.05)';
+        ctx.fillRect(rx, 84, 52, 92);
+        ctx.fillStyle = 'rgba(245, 199, 36, 0.05)';
+        ctx.fillRect(rx + 8, 92, 36, 76);
       }
-      ctx.fillRect(180 + shiftX, 190, 90, 130);
-      ctx.fillRect(390 - shiftX, 175, 105, 145);
-    } else if (motif === 3) {
-      // Motif 3: Ancient Fortress Archways & Twin Towers
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-      ctx.fillRect(90, 80, 120, 240);
-      ctx.fillRect(430, 80, 120, 240);
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
-      ctx.fillRect(126, 130, 48, 80);
-      ctx.fillRect(466, 130, 48, 80);
-    } else if (motif === 4) {
-      // Motif 4: Geometric Void Frames & Floating Sanctuary Cubes
-      ctx.strokeStyle = world.palette.gridLine;
-      ctx.lineWidth = 2;
-      for (let i = 0; i < 4; i++) {
-        const bx = 90 + i * 130 + (shiftX % 20);
-        const by = 70 + ((i * 43 + lvlNum * 19) % 110);
-        ctx.strokeRect(bx, by, 48, 48);
-        ctx.strokeRect(bx + 12, by + 12, 24, 24);
-      }
-      ctx.lineWidth = 1;
-    } else {
-      // Motif 5: Catacomb Conduit Pipes & Vault Ribs
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-      for (let ry = 75; ry <= 255; ry += 60) {
-        ctx.fillRect(16, ry, 608, 8);
-      }
-      ctx.fillRect(150 + shiftX, 24, 16, 300);
-      ctx.fillRect(470 - shiftX, 24, 16, 300);
     }
   }
 
-  /**
-   * Shared reusable door renderer used identically for ALL real and fake doors.
-   * Ensures identical frame, size, colour, neon glow intensity, and animation,
-   * with zero status dots, lock icons, or visual trap hints above any door.
-   */
-  private drawUnifiedDoorBox(
+  private drawIdenticalDoor(
     ctx: CanvasRenderingContext2D,
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    elapsedTime: number
+    dx: number,
+    dy: number,
+    dw: number,
+    dh: number,
+    elapsedTime: number,
+    openAmount: number,
+    alpha: number
   ): void {
-    const pulse = 0.5 + 0.5 * Math.sin(elapsedTime * 4.2);
-    const bob = Math.round(Math.sin(elapsedTime * 5) * 2);
+    if (alpha <= 0.01) return;
+    const a = Math.max(0, Math.min(1, alpha));
+    const op = Math.max(0, Math.min(1, openAmount));
+    const breath = 0.5 + 0.5 * Math.sin(elapsedTime * 3.0);
 
-    ctx.fillStyle = `rgba(147, 51, 234, ${(0.1 + 0.04 * pulse).toFixed(3)})`;
-    ctx.fillRect(x - 14, y - 14, w + 28, h + 14);
-    ctx.fillStyle = `rgba(250, 204, 21, ${(0.18 + 0.05 * pulse).toFixed(3)})`;
-    ctx.fillRect(x - 8, y - 8, w + 16, h + 8);
+    ctx.save();
+    ctx.globalAlpha = a;
 
-    ctx.fillStyle = '#FACC15';
-    ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = '#FEF08A';
-    ctx.fillRect(x + 1, y + 1, w - 2, 2);
+    // Subtle warm doorway aura
+    ctx.fillStyle = `rgba(255, 210, 28, ${(0.08 + 0.04 * breath).toFixed(3)})`;
+    ctx.fillRect(dx - 3, dy - 3, dw + 6, dh + 3);
 
-    ctx.fillStyle = '#140A05';
-    ctx.fillRect(x + 4, y + 4, w - 8, h - 4);
-    ctx.fillStyle = '#FACC15';
-    ctx.fillRect(x + w - 9, y + Math.floor(h / 2), 3, 3);
+    // Outer golden pixel frame
+    ctx.fillStyle = COL_FRAME_GOLD;
+    ctx.fillRect(dx, dy, dw, dh);
+    ctx.fillStyle = COL_FRAME_LIGHT;
+    ctx.fillRect(dx + 1, dy + 1, dw - 2, 2);
 
-    ctx.fillStyle = '#FACC15';
-    ctx.fillRect(x - 3, y - 10 + bob, 3, 4);
-    ctx.fillStyle = '#C084FC';
-    ctx.fillRect(x + w + 1, y - 10 - bob, 3, 4);
+    // Recessed doorway interior
+    const innerX = dx + 4;
+    const innerY = dy + 4;
+    const innerW = dw - 8;
+    const innerH = dh - 4;
+    ctx.fillStyle = COL_INTERIOR_DARK;
+    ctx.fillRect(innerX, innerY, innerW, innerH);
+
+    if (op > 0.02) {
+      ctx.fillStyle = `rgba(66, 40, 20, ${(0.55 * op).toFixed(3)})`;
+      ctx.fillRect(innerX + 2, innerY + 2, innerW - 4, innerH - 3);
+    }
+
+    // Sliding door leaf (0.0 closed -> 1.0 fully open)
+    const leafW = Math.round(innerW * (1 - op));
+    if (leafW >= 1.5) {
+      ctx.fillStyle = COL_WOOD_OUTER;
+      ctx.fillRect(innerX, innerY, leafW, innerH);
+      if (leafW > 4) {
+        ctx.fillStyle = COL_WOOD_INNER;
+        ctx.fillRect(innerX + 1.5, innerY + 1.5, leafW - 3, innerH - 2);
+      }
+      if (leafW > 8) {
+        ctx.fillStyle = COL_WOOD_SEAM;
+        ctx.fillRect(innerX + Math.floor(leafW * 0.5), innerY + 2, 1, innerH - 3);
+      }
+      if (leafW > 5) {
+        const knobX = innerX + Math.max(2, leafW - 5);
+        ctx.fillStyle = COL_FRAME_GOLD;
+        ctx.fillRect(knobX, dy + Math.floor(dh * 0.52), 2.5, 3.5);
+      }
+    }
+
+    ctx.restore();
+  }
+
+  private drawDoorFrameOverlay(
+    ctx: CanvasRenderingContext2D,
+    dx: number,
+    dy: number,
+    dw: number,
+    dh: number,
+    openAmount: number,
+    alpha: number
+  ): void {
+    if (alpha <= 0.01) return;
+    const a = Math.max(0, Math.min(1, alpha));
+    const op = Math.max(0, Math.min(1, openAmount));
+
+    ctx.save();
+    ctx.globalAlpha = a;
+
+    // Foreground lintel & jamb pillars
+    ctx.fillStyle = COL_FRAME_GOLD;
+    ctx.fillRect(dx, dy, dw, 4);
+    ctx.fillRect(dx, dy, 4, dh);
+    ctx.fillRect(dx + dw - 4, dy, 4, dh);
+
+    ctx.fillStyle = COL_FRAME_LIGHT;
+    ctx.fillRect(dx + 1, dy + 1, dw - 2, 2);
+
+    ctx.fillStyle = COL_FRAME_DARK;
+    ctx.fillRect(dx + 3, dy + 4, 1, dh - 4);
+    ctx.fillRect(dx + dw - 4, dy + 4, 1, dh - 4);
+
+    if (op < 0.96) {
+      const innerX = dx + 4;
+      const innerY = dy + 4;
+      const innerW = dw - 8;
+      const innerH = dh - 4;
+      const leafW = Math.round(innerW * (1 - op));
+      if (leafW >= 1.5) {
+        ctx.fillStyle = COL_WOOD_OUTER;
+        ctx.fillRect(innerX, innerY, leafW, innerH);
+        if (leafW > 4) {
+          ctx.fillStyle = COL_WOOD_INNER;
+          ctx.fillRect(innerX + 1.5, innerY + 1.5, leafW - 3, innerH - 2);
+        }
+      }
+    }
+
+    ctx.restore();
   }
 
   private drawCharacterSprite(
@@ -879,15 +1037,12 @@ export class PixelRoomRenderer {
     ctx.scale(facing * scaleX, gravityDir * scaleY);
 
     const bob =
-      animState === 'run'
-        ? Math.round(Math.sin(distanceWalked * 0.25) * 1.2)
-        : 0;
+      animState === 'run' ? Math.round(Math.sin(distanceWalked * 0.25) * 1.2) : 0;
     const bx = -w / 2;
     const by = -h + bob;
 
-    // Death animation state
     if (animState === 'death') {
-      ctx.fillStyle = '#EF4444';
+      ctx.fillStyle = COL_DANGER;
       ctx.fillRect(bx - 1, by - 1, w + 2, h + 1);
       ctx.fillStyle = '#FCA5A5';
       ctx.fillRect(bx + 1, by + 2, w - 2, h - 6);
@@ -906,14 +1061,14 @@ export class PixelRoomRenderer {
       ctx.fillRect(bx + 5, by + 5, 2, 2);
       ctx.fillRect(bx + 10, by + 5, 2, 2);
     } else if (char.id === 'char_mira') {
-      ctx.fillStyle = '#DB2777';
+      ctx.fillStyle = '#E53935';
       ctx.fillRect(bx, by, w, 10);
-      ctx.fillStyle = '#FDE68A';
+      ctx.fillStyle = '#FFF4D9';
       ctx.fillRect(bx + 4, by + 4, w - 5, 6);
-      ctx.fillStyle = '#09090B';
+      ctx.fillStyle = '#180D07';
       ctx.fillRect(bx + 6, by + 5, 2, 3);
       ctx.fillRect(bx + 11, by + 5, 2, 3);
-      ctx.fillStyle = '#4C1D95';
+      ctx.fillStyle = '#7A2018';
       ctx.fillRect(bx + 1, by + 10, w - 2, h - 14);
     } else if (char.id === 'char_bolt') {
       ctx.fillStyle = '#22C55E';
@@ -934,33 +1089,37 @@ export class PixelRoomRenderer {
       ctx.fillRect(bx + 5, by + 5, 2, 4);
       ctx.fillRect(bx + 10, by + 5, 2, 4);
     } else {
-      // NIKO: Obsidian hooded runner with luminous cyan rim outline, Reality Core chest gem & bright boots
-      ctx.fillStyle = '#38BDF8';
-      ctx.fillRect(bx, by - 1, w, 2);
-      ctx.fillRect(bx - 1, by + 1, 2, h - 6);
-      ctx.fillRect(bx + w - 1, by + 1, 2, h - 6);
+      // Niko: Espresso silhouette with crimson scarf (#E63946) & cyan/cream eyes
+      const scarfFlutter = animState === 'run' || animState === 'jump' || animState === 'fall' ? -2 : 0;
+      // Fluttering crimson scarf tail behind runner
+      ctx.fillStyle = '#E63946';
+      ctx.fillRect(bx - 6, by + 7 + scarfFlutter, 7, 3);
+      ctx.fillRect(bx - 8, by + 8 + scarfFlutter, 3, 2);
 
-      ctx.fillStyle = '#181826';
-      ctx.fillRect(bx + 1, by, w - 2, 2);
-      ctx.fillRect(bx, by + 2, w, h - 6);
-      // Side arms
-      ctx.fillRect(bx - 2, by + 11, 2, 4);
-      ctx.fillRect(bx + w, by + 11, 2, 4);
-      // Glowing white vertical pixel eyes
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(bx + 5, by + 5, 2, 4);
-      ctx.fillRect(bx + 10, by + 5, 2, 4);
-      // Reality Core chest gem
+      // Espresso silhouette body & head
+      ctx.fillStyle = '#18120C';
+      ctx.fillRect(bx + 2, by, w - 4, 3);
+      ctx.fillRect(bx + 1, by + 2, w - 2, 8);
+      ctx.fillRect(bx + 2, by + 10, w - 4, h - 14);
+      // Dynamic arms
+      ctx.fillRect(bx - 1, by + 11, 3, 4);
+      ctx.fillRect(bx + w - 2, by + 10, 3, 4);
+
+      // Crimson collar wrap
+      ctx.fillStyle = '#E63946';
+      ctx.fillRect(bx + 2, by + 9, w - 4, 2);
+
+      // High-contrast cyan-cream pixel eyes
       ctx.fillStyle = '#38BDF8';
-      ctx.fillRect(bx + 6, by + 12, 4, 3);
+      ctx.fillRect(bx + 6, by + 4, 2, 3);
+      ctx.fillRect(bx + 11, by + 4, 2, 3);
     }
 
-    // Pixel Legs (high-contrast boots so player never blends into dark floors)
     const stepPhase =
       animState === 'run' ? Math.sin(distanceWalked * 0.3) : 0;
     const leftFootOffset = Math.round(stepPhase * 2);
     const rightFootOffset = Math.round(-stepPhase * 2);
-    ctx.fillStyle = char.id === 'char_niko' ? '#E2E8F0' : '#F8FAFC';
+    ctx.fillStyle = char.id === 'char_niko' ? '#18120C' : '#F8FAFC';
     ctx.fillRect(bx + 2 + leftFootOffset, -4, 3, 4);
     ctx.fillRect(bx + w - 5 + rightFootOffset, -4, 3, 4);
 

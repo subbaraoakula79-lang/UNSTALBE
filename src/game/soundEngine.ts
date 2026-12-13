@@ -10,7 +10,9 @@ class SoundEngine {
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (AudioCtx) {
         this.ctx = new AudioCtx();
       }
@@ -52,7 +54,7 @@ class SoundEngine {
     if (!ctx) return;
 
     const now = ctx.currentTime;
-    const pitchJitter = 1 + (Math.random() * 0.14 - 0.07); // ±7% pitch variation
+    const pitchJitter = 1 + (Math.random() * 0.14 - 0.07);
     const vol = this.sfxVolume * 0.22;
 
     switch (eventName) {
@@ -64,33 +66,25 @@ class SoundEngine {
         this.tone(ctx, 'triangle', 140 * pitchJitter, 65 * pitchJitter, 0.07, vol * 0.7, now);
         break;
       }
-      case 'switch': {
-        this.tone(ctx, 'square', 520, 780, 0.09, vol, now);
-        this.tone(ctx, 'square', 780, 1040, 0.11, vol * 0.9, now + 0.06);
+      case 'bounce': {
+        this.tone(ctx, 'triangle', 260 * pitchJitter, 690 * pitchJitter, 0.14, vol * 0.9, now);
         this.vibrate(15);
         break;
       }
-      case 'switch_relocate': {
-        this.tone(ctx, 'sawtooth', 440, 290, 0.12, vol, now);
-        this.tone(ctx, 'square', 330, 620, 0.12, vol, now + 0.08);
-        this.vibrate(25);
+      case 'crumble': {
+        this.tone(ctx, 'sawtooth', 160, 72, 0.12, vol * 0.7, now);
         break;
       }
-      case 'reality_flip': {
-        this.tone(ctx, 'sawtooth', 310 * pitchJitter, 620 * pitchJitter, 0.14, vol, now);
-        this.tone(ctx, 'triangle', 620 * pitchJitter, 240 * pitchJitter, 0.16, vol * 0.8, now + 0.05);
-        this.vibrate(20);
+      case 'crush_slam': {
+        this.tone(ctx, 'triangle', 140, 48, 0.18, vol * 1.15, now);
+        this.vibrate(35);
         break;
       }
-      case 'echo_record': {
-        this.tone(ctx, 'sine', 480, 640, 0.1, vol * 0.9, now);
+      case 'teleport': {
+        this.tone(ctx, 'sine', 340, 880, 0.13, vol * 0.9, now);
         break;
       }
-      case 'echo_replay': {
-        this.tone(ctx, 'sine', 640, 880, 0.14, vol, now);
-        this.tone(ctx, 'triangle', 440, 660, 0.14, vol * 0.7, now + 0.05);
-        break;
-      }
+      case 'warning':
       case 'chaos_warning': {
         this.tone(ctx, 'sawtooth', 260, 380, 0.12, vol * 0.95, now);
         this.tone(ctx, 'sawtooth', 280, 420, 0.12, vol * 0.95, now + 0.13);
@@ -106,11 +100,25 @@ class SoundEngine {
         this.tone(ctx, 'sine', 880, 1174.66, 0.16, vol, now + 0.08);
         break;
       }
+      case 'door_appear': {
+        this.tone(ctx, 'sine', 392, 587.33, 0.14, vol * 0.85, now);
+        break;
+      }
+      case 'door_vanish': {
+        this.tone(ctx, 'sawtooth', 420, 170, 0.18, vol * 0.85, now);
+        this.vibrate(18);
+        break;
+      }
+      case 'door_open':
       case 'door_unlock': {
-        this.tone(ctx, 'square', 440, 554.37, 0.1, vol, now);
-        this.tone(ctx, 'square', 554.37, 659.25, 0.1, vol, now + 0.09);
-        this.tone(ctx, 'square', 659.25, 880, 0.18, vol * 1.1, now + 0.18);
-        this.vibrate(40);
+        this.tone(ctx, 'square', 440, 554.37, 0.1, vol * 0.9, now);
+        this.tone(ctx, 'square', 554.37, 659.25, 0.1, vol * 0.9, now + 0.08);
+        this.tone(ctx, 'square', 659.25, 880, 0.16, vol, now + 0.16);
+        this.vibrate(25);
+        break;
+      }
+      case 'door_close': {
+        this.tone(ctx, 'triangle', 320, 140, 0.15, vol * 0.85, now);
         break;
       }
       case 'level_complete': {
@@ -131,16 +139,34 @@ class SoundEngine {
         this.vibrate(20);
         break;
       }
-      case 'trap_activate': {
-        this.tone(ctx, 'square', 180, 360, 0.11, vol, now);
+      case 'trap_activate':
+      case 'spike_emerge': {
+        this.tone(ctx, 'square', 180, 390, 0.11, vol, now);
         this.vibrate(25);
         break;
       }
+      case 'trident_thrust':
       case 'blade_chase': {
         this.tone(ctx, 'sawtooth', 145 * pitchJitter, 680 * pitchJitter, 0.18, vol * 1.1, now);
         this.tone(ctx, 'sawtooth', 220 * pitchJitter, 860 * pitchJitter, 0.15, vol * 0.65, now + 0.03);
         this.tone(ctx, 'square', 340 * pitchJitter, 520 * pitchJitter, 0.14, vol * 0.65, now + 0.07);
         this.vibrate(35);
+        break;
+      }
+      case 'room_rotate': {
+        this.tone(ctx, 'triangle', 220, 440, 0.22, vol * 0.9, now);
+        this.vibrate(25);
+        break;
+      }
+      case 'checkpoint': {
+        this.tone(ctx, 'sine', 523.25, 659.25, 0.1, vol * 0.85, now);
+        this.tone(ctx, 'sine', 659.25, 783.99, 0.14, vol * 0.85, now + 0.08);
+        break;
+      }
+      case 'boss_phase': {
+        this.tone(ctx, 'sawtooth', 140, 280, 0.18, vol * 1.1, now);
+        this.tone(ctx, 'square', 220, 110, 0.2, vol * 0.95, now + 0.12);
+        this.vibrate(45);
         break;
       }
       case 'player_death': {
@@ -166,12 +192,6 @@ class SoundEngine {
       world_02: [293.66, 349.23, 440.0],
       world_03: [246.94, 311.13, 369.99],
       world_04: [220.0, 277.18, 329.63],
-      world_05: [277.18, 349.23, 415.3],
-      world_06: [233.08, 293.66, 349.23],
-      world_07: [329.63, 392.0, 493.88],
-      world_08: [196.0, 246.94, 293.66],
-      world_09: [207.65, 261.63, 311.13],
-      world_10: [220.0, 261.63, 329.63],
     };
     const notes = chords[worldId] || chords.world_01;
     notes.forEach((f, i) => {

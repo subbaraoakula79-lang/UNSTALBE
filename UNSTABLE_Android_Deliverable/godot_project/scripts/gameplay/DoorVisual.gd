@@ -7,14 +7,14 @@ class_name DoorVisual
 ## appear/vanish opacity transitions (alpha 0.0 -> 1.0), and a foreground frame overlay
 ## so the player character is naturally obscured as they step inside the doorway.
 
-const COL_FRAME_GOLD := Color("#FFD21C")
-const COL_FRAME_LIGHT := Color("#FFF0A6")
+const COL_FRAME_GOLD := Color("#FACC15")
+const COL_FRAME_LIGHT := Color("#FFF4D9")
 const COL_FRAME_DARK := Color("#B88B14")
-const COL_WOOD_OUTER := Color("#4A3426")
-const COL_WOOD_INNER := Color("#231712")
-const COL_WOOD_SEAM := Color("#35241B")
-const COL_INTERIOR_DARK := Color("#050D1A")
-const COL_INTERIOR_GLOW := Color("#16395C")
+const COL_WOOD_OUTER := Color("#4A2F1D")
+const COL_WOOD_INNER := Color("#23150C")
+const COL_WOOD_SEAM := Color("#362013")
+const COL_INTERIOR_DARK := Color("#120905")
+const COL_INTERIOR_GLOW := Color("#422814")
 
 
 static func draw_identical_door(
