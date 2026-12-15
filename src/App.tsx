@@ -15,11 +15,12 @@ import {
 } from './components/GameModals';
 import {
   BootLoadingContent,
+  SegmentedVaultProgress,
   StagePreviewCard,
   UnstableLogoSvg,
+  VaultScreenFrame,
 } from './components/TitleArtwork';
 import {
-  getShapeGeometry,
   TouchButtonGlyph,
   TouchControlStudioModal,
 } from './components/TouchControlStudioModal';
@@ -29,9 +30,8 @@ import {
   getWorldById,
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
-  WORLDS,
 } from './game/levelsData';
-import { getAmberBlueprintStyle, HAZARD_STRIPE_STYLE } from './game/theme';
+import { HAZARD_STRIPE_STYLE } from './game/theme';
 import {
   createRoomRuntimeState,
   respawnFromDeathKeepingKeys,
@@ -47,10 +47,15 @@ import {
   LEVELS_PER_WORLD,
   loadSaveFromStorage,
   recordLevelCompletionPure,
+  resolveFloatingTouchLayout,
   TOTAL_LEVELS,
   VALID_LEVEL_IDS,
 } from './game/saveSystem';
-import { soundEngine } from './game/soundEngine';
+import {
+  resolveAudioScreenContext,
+  soundEngine,
+  SUPPLIED_LOBBY_MUSIC_URL,
+} from './game/soundEngine';
 import {
   CharacterId,
   DoorState,
@@ -117,11 +122,14 @@ export default function App() {
   });
 
   const [activeModal, setActiveModal] = useState<ActiveModalType>('NONE');
+  const [touchStudioReturnTo, setTouchStudioReturnTo] = useState<'SETTINGS' | 'PAUSE'>('SETTINGS');
   const [outcomeMode, setOutcomeMode] = useState<'VICTORY' | 'DEFEAT'>(
     'VICTORY'
   );
-  const [viewportWidth, setViewportWidth] = useState<number>(() =>
-    typeof window !== 'undefined' ? window.innerWidth : 1024
+  const [viewportSize, setViewportSize] = useState<{ width: number; height: number }>(() =>
+    typeof window !== 'undefined'
+      ? { width: window.innerWidth, height: window.innerHeight }
+      : { width: 1280, height: 720 }
   );
   const [pressedTouchBtns, setPressedTouchBtns] = useState<{
     left: boolean;
@@ -433,7 +441,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const onResize = () => setViewportWidth(window.innerWidth);
+    const onResize = () =>
+      setViewportSize({ width: window.innerWidth, height: window.innerHeight });
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
@@ -493,6 +502,43 @@ export default function App() {
     );
   }, [saveData]);
 
+  // Sync strict Lobby-only BGM screen context across every screen & modal transition
+  useEffect(() => {
+    const audioCtx = resolveAudioScreenContext(
+      isBootLoading,
+      shellState,
+      activeModal
+    );
+    soundEngine.setScreenContext(audioCtx, isBootLoading);
+  }, [isBootLoading, shellState, activeModal]);
+
+  // Register the user's supplied Lobby music asset (Lobby-only BGM) & handle focus/gesture unlock
+  useEffect(() => {
+    soundEngine.registerSuppliedLobbyMusic(SUPPLIED_LOBBY_MUSIC_URL);
+    if (typeof window === 'undefined' || typeof document === 'undefined') return;
+    const onVisibilityChange = () => {
+      soundEngine.setAppPaused(document.hidden);
+    };
+    const onBlur = () => soundEngine.setAppPaused(true);
+    const onFocus = () => soundEngine.setAppPaused(document.hidden);
+    const onGesture = () => soundEngine.notifyUserGesture();
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('blur', onBlur);
+    window.addEventListener('focus', onFocus);
+    window.addEventListener('pointerdown', onGesture, { passive: true });
+    window.addEventListener('click', onGesture, { passive: true });
+    window.addEventListener('keydown', onGesture, { passive: true });
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('blur', onBlur);
+      window.removeEventListener('focus', onFocus);
+      window.removeEventListener('pointerdown', onGesture);
+      window.removeEventListener('click', onGesture);
+      window.removeEventListener('keydown', onGesture);
+    };
+  }, []);
+
   const bootDismissedRef = useRef(false);
   const completeBootLoading = useCallback(() => {
     if (bootDismissedRef.current) return;
@@ -512,7 +558,7 @@ export default function App() {
     }
   }, []);
 
-  // Animated Boot Loading Screen progression (~1.5s smooth fill, then shutter wipe into Main Menu)
+  // Animated Boot Loading Screen progression (~0.85s smooth fill matching Godot)
   useEffect(() => {
     if (!isBootLoading) return;
     const interval = window.setInterval(() => {
@@ -522,9 +568,9 @@ export default function App() {
           completeBootLoading();
           return 100;
         }
-        return Math.min(100, prev + 8);
+        return Math.min(100, prev + 10);
       });
-    }, 125);
+    }, 75);
     return () => window.clearInterval(interval);
   }, [completeBootLoading, isBootLoading]);
 
@@ -570,8 +616,8 @@ export default function App() {
           document.activeElement.blur();
         }
       }
-      if (targetShell === 'playing') {
-        soundEngine.playWorldChord(level.worldId);
+      if (targetShell === 'playing' && nextAttempt > 1) {
+        soundEngine.playEvent('respawn');
       }
     },
     [clearAllHeldInputs]
@@ -593,7 +639,7 @@ export default function App() {
 
       const level = getLevelById(allowedId);
       const world = getWorldById(level.worldId);
-      const stageIdx = ((level.number - 1) % LEVELS_PER_WORLD) + 1;
+      const levelBadge = `LVL ${String(level.number).padStart(2, '0')}`;
 
       const shouldAnimate =
         !skipTransition &&
@@ -612,7 +658,7 @@ export default function App() {
       setActiveModal('NONE');
       setLevelTransition({
         phase: 'closing',
-        stageLabel: `${world.number}-${stageIdx}`,
+        stageLabel: levelBadge,
         accentColor: world.palette.tileBorder,
         bgColor: world.palette.bgTop,
       });
@@ -621,7 +667,7 @@ export default function App() {
         commitLevelLoadImmediate(allowedId, targetShell, nextAttempt);
         setLevelTransition({
           phase: 'opening',
-          stageLabel: `${world.number}-${stageIdx}`,
+          stageLabel: levelBadge,
           accentColor: world.palette.tileBorder,
           bgColor: world.palette.bgTop,
         });
@@ -647,6 +693,10 @@ export default function App() {
   }, [loadAndStartLevel]);
 
   const handleTogglePause = useCallback(() => {
+    const currRoom = roomStateRef.current;
+    if (currRoom.doorState === 'COMPLETED' || currRoom.doorEntryPhase !== '') {
+      return;
+    }
     const curr = shellStateRef.current;
     if (curr === 'playing') {
       clearAllHeldInputs();
@@ -666,7 +716,11 @@ export default function App() {
       if (code === 'Escape' || code === 'BrowserBack') {
         e.preventDefault();
         if (activeModal !== 'NONE') {
-          setActiveModal('NONE');
+          if (activeModal === 'TOUCH_STUDIO' && touchStudioReturnTo === 'SETTINGS') {
+            setActiveModal('SETTINGS');
+          } else {
+            setActiveModal('NONE');
+          }
           return;
         }
         if (shellStateRef.current === 'playing') {
@@ -742,19 +796,6 @@ export default function App() {
         if (code === 'Space' || code === 'KeyW' || code === 'ArrowUp') {
           e.preventDefault();
           edgeQueueRef.current.jumpPressed = true;
-        } else if (
-          code === 'KeyQ' ||
-          code === 'ShiftLeft' ||
-          code === 'ShiftRight'
-        ) {
-          e.preventDefault();
-          edgeQueueRef.current.realityFlipPressed = true;
-        } else if (code === 'KeyE') {
-          e.preventDefault();
-          edgeQueueRef.current.echoPressed = true;
-        } else if (code === 'KeyF') {
-          e.preventDefault();
-          edgeQueueRef.current.abilityPulsePressed = true;
         }
       }
     };
@@ -791,6 +832,7 @@ export default function App() {
     lastClearSummary,
     loadAndStartLevel,
     outcomeMode,
+    touchStudioReturnTo,
   ]);
 
   // Isolated 60 FPS Simulation & Canvas2D Render Loop
@@ -809,6 +851,9 @@ export default function App() {
       const renderer = rendererRef.current;
 
       if (currentShell === 'playing') {
+        if (room.doorState === 'COMPLETED') {
+          renderer.updateParticles(dt);
+        } else {
         const leftHeld =
           keysHeldRef.current.has('ArrowLeft') ||
           keysHeldRef.current.has('KeyA') ||
@@ -868,26 +913,43 @@ export default function App() {
             renderer.spawnBurst(
               px,
               room.player.y + room.player.h,
-              5,
-              '#E2E8F0',
-              55,
+              2,
+              '#211710',
+              42,
               2
             );
           } else if (ev === 'land') {
             renderer.spawnBurst(
               px,
               room.player.y + room.player.h,
-              6,
-              '#94A3B8',
-              65,
+              3,
+              '#211710',
+              52,
               2
             );
+          } else if (ev === 'spike_spark') {
+            for (const h of room.hazards) {
+              if (
+                h.state === 'ACTIVE' &&
+                ((h.def.type === 'FOLLOWING_SPIKES' && (h.followDir ?? 0) !== 0) ||
+                  (h.def.type === 'MOVING_SPIKES' && h.dashTriggered))
+              ) {
+                renderer.spawnBurst(
+                  h.currentX + h.def.w * 0.5,
+                  h.currentY + h.def.h - 1,
+                  2,
+                  '#F5C724',
+                  42,
+                  2
+                );
+              }
+            }
           } else if (ev === 'crumble') {
             renderer.spawnBurst(
               px,
               room.player.y + room.player.h + 2,
               10,
-              '#18120C',
+              '#16100B',
               85,
               3
             );
@@ -940,6 +1002,7 @@ export default function App() {
             renderer.spawnBurst(px, py, 16, '#E63946', 130, 3);
             renderer.spawnBurst(px, py, 10, '#F5C724', 110, 3);
           } else if (ev === 'player_death') {
+            clearAllHeldInputs();
             renderer.spawnBurst(px, py, 18, '#E53935', 155, 3);
             renderer.spawnBurst(px, py, 14, '#23150C', 130, 4);
             renderer.spawnBurst(px, py, 8, '#FFF4D9', 120, 2);
@@ -947,7 +1010,7 @@ export default function App() {
             renderer.spawnBurst(
               room.doorX + room.level.door.w / 2,
               room.doorY + room.level.door.h / 2,
-              28,
+              24,
               '#FACC15',
               150,
               4
@@ -977,15 +1040,14 @@ export default function App() {
 
         // Handle Trap Failure / Death Transition -> Crisp Auto-Restart at Checkpoint or Spawn
         if (result.levelFailedNow || (room.player.isDead && room.player.deathTimer <= 0)) {
+          clearAllHeldInputs();
           const freshRoom = respawnFromDeathKeepingKeys(room);
           freshRoom.player.spawnGraceTimer = 0.25;
-          edgeQueueRef.current.jumpPressed = false;
-          edgeQueueRef.current.jumpReleased = false;
           roomStateRef.current = freshRoom;
           setHud(createHudSnapshot(freshRoom));
         }
 
-        // Handle Level Completion Transition -> Screen 6 (DOOR CLEARED!)
+        // Handle Level Completion: Levels 01-19 auto-advance like Godot GameRoomController; Level 20 opens Victory Finale
         if (result.levelCompletedNow) {
           const updatedSave = recordLevelCompletionPure(
             saveDataRef.current,
@@ -1002,29 +1064,39 @@ export default function App() {
             lvlIdx >= 0 && lvlIdx + 1 < VALID_LEVEL_IDS.length
               ? VALID_LEVEL_IDS[lvlIdx + 1]
               : null;
-          const worldObj = getWorldById(room.level.worldId);
 
-          setOutcomeMode('VICTORY');
-          setLastClearSummary({
-            levelId: room.level.id,
-            levelNumber: room.level.number,
-            levelTitle: room.level.title,
-            worldNumber: worldObj.number,
-            worldTitle: worldObj.title,
-            clearTimeMs:
-              room.completedAtMs ?? Math.round(room.elapsedTime * 1000),
-            worldCompleted: getWorldProgressCount(
-              updatedSave,
-              room.level.worldId
-            ),
-            totalCompleted: updatedSave.completed_level_ids.length,
-            nextLevelId: nextId,
-            allWorldsCleared:
-              updatedSave.completed_level_ids.length >= TOTAL_LEVELS,
-            attemptCount: room.attemptCount,
-          });
           clearAllHeldInputs();
-          setShellState('gameover');
+
+          if (nextId !== null) {
+            clearTransitionTimers();
+            const tAdvance = window.setTimeout(() => {
+              loadAndStartLevel(nextId, 'playing', 1);
+            }, 260);
+            transitionTimersRef.current = [tAdvance];
+          } else {
+            const worldObj = getWorldById(room.level.worldId);
+            setOutcomeMode('VICTORY');
+            setLastClearSummary({
+              levelId: room.level.id,
+              levelNumber: room.level.number,
+              levelTitle: room.level.title,
+              worldNumber: worldObj.number,
+              worldTitle: worldObj.title,
+              clearTimeMs:
+                room.completedAtMs ?? Math.round(room.elapsedTime * 1000),
+              worldCompleted: getWorldProgressCount(
+                updatedSave,
+                room.level.worldId
+              ),
+              totalCompleted: updatedSave.completed_level_ids.length,
+              nextLevelId: null,
+              allWorldsCleared:
+                updatedSave.completed_level_ids.length >= TOTAL_LEVELS,
+              attemptCount: room.attemptCount,
+            });
+            setShellState('gameover');
+          }
+        }
         }
       } else if (currentShell === 'title') {
         room.elapsedTime += dt * 0.6;
@@ -1063,7 +1135,7 @@ export default function App() {
       cancelAnimationFrame(rafId);
       clearTimeout(timerId);
     };
-  }, [clearAllHeldInputs]);
+  }, [clearAllHeldInputs, loadAndStartLevel]);
 
   const handleSelectCharacter = (charId: CharacterId) => {
     const updated = commitSaveToStorage({
@@ -1078,6 +1150,7 @@ export default function App() {
       ...saveData,
       settings: newSettings,
     });
+    saveDataRef.current = updated;
     setSaveData(updated);
   };
 
@@ -1100,107 +1173,97 @@ export default function App() {
   const touchControlsVisible = saveData.settings.touch_controls_visible;
   const selectedCharacter = getCharacterById(saveData.selected_character_id);
   const previewLevel = getLevelById(currentLevelId);
-  const previewWorld = getWorldById(previewLevel.worldId);
-  const previewStageIdx = ((previewLevel.number - 1) % LEVELS_PER_WORLD) + 1;
-  const deathsCount = Math.max(0, hud.attemptCount - 1);
+  const hudLevelPadded = String(hud.levelNumber).padStart(2, '0');
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-[#18120C] select-none">
+    <main className="relative h-screen w-screen overflow-hidden bg-[#0E1117] select-none">
       {/* ====================================================================
           FULL-VIEWPORT 16:9 LANDSCAPE PIXEL-ART CANVAS
           ==================================================================== */}
-      <div className="absolute inset-0 flex items-center justify-center bg-[#18120C]">
+      <div className="absolute inset-0 flex items-center justify-center bg-[#0E1117]">
         <canvas
           ref={canvasRef}
           width={LOGICAL_WIDTH}
           height={LOGICAL_HEIGHT}
           data-testid="game-canvas"
-          className="pixel-canvas h-full w-full max-w-[177.78vh] max-h-[56.25vw] object-contain"
+          className="pixel-canvas h-full w-full max-w-[177.78vh] max-h-[56.25vw] object-contain border-x border-[#364052]/60"
         />
       </div>
 
       {/* ====================================================================
-          BOOT / LOADING SCREEN (Warm Amber Blueprint Grid + Niko + Cracked Block)
+          BOOT / LOADING SCREEN (Option C Obsidian-Slate Console Vault)
           ==================================================================== */}
       {isBootLoading && (
-        <div
-          onClick={completeBootLoading}
+        <VaultScreenFrame
+          className="z-50 cursor-pointer"
           role="button"
           tabIndex={0}
-          aria-label="Game Loading Screen — Tap to Start"
+          ariaLabel="Game Loading Screen — Tap to Start"
+          onClick={completeBootLoading}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') completeBootLoading();
           }}
-          className="fixed inset-0 z-50 flex flex-col items-center justify-between overflow-hidden cursor-pointer select-none"
-          style={getAmberBlueprintStyle(hud.worldNumber)}
+          bottomBar={
+            <div className="mx-auto flex w-full max-w-6xl items-center justify-between font-mono text-[10px] sm:text-xs font-black tracking-[0.18em] text-[#F7F5EE]">
+              <span>CALIBRATING VAULT ROOMS...</span>
+              <span className="text-[#F5C724]">20 LEVELS</span>
+            </div>
+          }
         >
-          {/* Top Espresso Architectural Trim */}
-          <div className="flex h-10 w-full shrink-0 items-center justify-between border-b-[3px] border-[#0D0906] bg-[#18120C] px-4 sm:px-6 font-mono text-[11px] font-bold tracking-widest text-[#D49A42]">
-            <span>LOADING PROTOCOL</span>
-            <span>BUILD v1.0.4</span>
+          <div className="flex flex-1 items-center justify-center">
+            <BootLoadingContent progress={bootProgress} />
           </div>
-
-          <BootLoadingContent progress={bootProgress} />
-
-          {/* Bottom Espresso Architectural Trim */}
-          <div className="flex h-10 w-full shrink-0 items-center justify-between border-t-[3px] border-[#0D0906] bg-[#18120C] px-4 sm:px-6 font-mono text-[11px] font-bold tracking-widest text-[#D49A42]">
-            <span className="tabular-nums">
-              SAVED: {savedPadded} / {TOTAL_LEVELS}
-            </span>
-            <span>4 WORLDS · {TOTAL_LEVELS} LEVELS</span>
-          </div>
-        </div>
+        </VaultScreenFrame>
       )}
 
       {/* ====================================================================
-          MAIN MENU — Clean 2-Column Balanced Blueprint Architecture
+          MAIN LOBBY — Option C Neo-Retro Arcade Console (Obsidian-Slate + Molten Gold)
           ==================================================================== */}
       {shellState === 'title' && (
-        <div
-          className="fixed inset-0 z-20 flex flex-col justify-between overflow-y-auto select-none"
-          style={getAmberBlueprintStyle(hud.worldNumber)}
-        >
-          {/* Top Architectural Espresso & Hazard-Stripe Trim Bar */}
-          <div className="relative flex h-8 [@media(max-height:540px)]:h-6 w-full shrink-0 items-center justify-end border-b-[3px] border-[#0D0906] bg-[#18120C] px-10 sm:px-14">
-            <div
-              className="pointer-events-none absolute left-0 top-0 h-full w-8 sm:w-12 border-r-2 border-[#0D0906]"
-              style={HAZARD_STRIPE_STYLE}
-            />
-            <div
-              className="pointer-events-none absolute right-0 top-0 h-full w-8 sm:w-12 border-l-2 border-[#0D0906]"
-              style={HAZARD_STRIPE_STYLE}
-            />
-            <button
-              type="button"
-              onClick={handleDownloadApk}
-              aria-label="Download UNSTABLE Android APK (47 MB)"
-              className="font-mono text-[10px] font-black tracking-wider text-[#F5C724] hover:text-[#F7F3E8] transition-colors whitespace-nowrap"
-            >
-              {apkDownloadState.status === 'downloading'
-                ? `↓ APK ${apkDownloadState.progress}%`
-                : apkDownloadState.status === 'done'
-                ? '↓ SAVE APK'
-                : '↓ ANDROID APK'}
-            </button>
-          </div>
+        <VaultScreenFrame
+          className="z-20"
+          bottomBar={
+            <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => setActiveModal('PROGRESS')}
+                aria-label={`Saved Progress ${totalCompletedCount} of ${TOTAL_LEVELS}`}
+                className="flex flex-1 max-w-[420px] items-center gap-3 text-left hover:opacity-90 transition-opacity"
+              >
+                <span className="font-mono text-[11px] sm:text-xs font-black tracking-wider text-[#F7F5EE] tabular-nums whitespace-nowrap">
+                  SAVED: {savedPadded} / {TOTAL_LEVELS}
+                </span>
+                <SegmentedVaultProgress
+                  filled={totalCompletedCount}
+                  total={TOTAL_LEVELS}
+                  className="flex-1"
+                />
+              </button>
 
-          {/* Balanced Two-Column Hero Content */}
-          <div className="safe-area-shell mx-auto flex w-full max-w-5xl flex-1 flex-col md:flex-row items-center justify-center gap-8 [@media(max-height:540px)]:gap-5 lg:gap-12 py-4 [@media(max-height:540px)]:py-2">
-            {/* Left Column: Logo + 4 Uniform 16px-Spaced Buttons */}
-            <div className="flex w-full max-w-[360px] [@media(max-height:540px)]:max-w-[270px] flex-col items-start">
+              <span className="font-mono text-[11px] sm:text-xs font-black tracking-[0.16em] text-[#F5C724] whitespace-nowrap">
+                20 LEVELS
+              </span>
+            </div>
+          }
+        >
+          {/* Balanced Two-Column Landscape Hero (Side-by-Side from 640px+ / all landscape phones & desktop) */}
+          <div className="mx-auto my-auto flex w-full max-w-6xl flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6 lg:gap-14 py-1">
+            {/* Left Column: Fractured UNSTABLE Logo + 4-Button Vertical Stack (NO Exit button on Lobby) */}
+            <div className="flex w-full max-w-[360px] sm:max-w-[330px] lg:max-w-[390px] [@media(max-height:460px)]:max-w-[280px] flex-col items-center">
               <UnstableLogoSvg />
 
               <nav
                 aria-label="Main Menu"
-                className="mt-6 [@media(max-height:540px)]:mt-2.5 flex w-full flex-col gap-4 [@media(max-height:540px)]:gap-2"
+                data-testid="lobby-vertical-nav"
+                className="mt-4 [@media(max-height:500px)]:mt-2.5 [@media(max-height:420px)]:mt-2 flex w-full max-w-[310px] [@media(max-height:460px)]:max-w-[260px] flex-col gap-2.5 [@media(max-height:500px)]:gap-1.5"
               >
                 <button
                   type="button"
                   data-start="true"
                   onClick={handleStartFromTitle}
-                  className="flex h-14 [@media(max-height:540px)]:h-10 w-full items-center justify-center gap-3 rounded-xl border-[3px] border-[#18120C] bg-[#F5C724] font-display text-lg [@media(max-height:540px)]:text-sm font-black tracking-wider text-[#18120C] shadow-[0_5px_0_#18120C] [@media(max-height:540px)]:shadow-[0_3px_0_#18120C] hover:bg-[#FDE047] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap"
+                  className="flex h-12 lg:h-14 [@media(max-height:500px)]:h-10 [@media(max-height:420px)]:h-9 w-full items-center justify-center gap-2.5 rounded-lg border-2 border-[#0B0D11] bg-[#F5C724] font-display text-base lg:text-lg [@media(max-height:460px)]:text-sm font-black tracking-[0.14em] text-[#0B0D11] shadow-[0_4px_0_#0B0D11] hover:bg-[#FDE047] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap"
                 >
-                  <svg width="16" height="18" viewBox="0 0 16 18" fill="currentColor" aria-hidden="true">
+                  <svg width="13" height="15" viewBox="0 0 16 18" fill="currentColor" aria-hidden="true">
                     <polygon points="2,1 15,9 2,17" />
                   </svg>
                   <span>PLAY</span>
@@ -1209,25 +1272,25 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveModal('WORLD_LEVEL_SELECT')}
-                  className="flex h-14 [@media(max-height:540px)]:h-10 w-full items-center justify-center gap-3 rounded-xl border-[3px] border-[#18120C] bg-[#18120C] font-display text-base [@media(max-height:540px)]:text-xs font-extrabold tracking-wider text-[#F7F3E8] shadow-[0_5px_0_rgba(24,18,12,0.5)] [@media(max-height:540px)]:shadow-[0_3px_0_rgba(24,18,12,0.5)] hover:bg-[#241A11] hover:text-[#F5C724] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap"
+                  className="flex h-11 lg:h-12 [@media(max-height:500px)]:h-9 [@media(max-height:420px)]:h-8 w-full items-center justify-center gap-2.5 rounded-lg border-2 border-[#465168] bg-[#1D2330] font-display text-xs sm:text-sm [@media(max-height:460px)]:text-xs font-black tracking-[0.14em] text-[#F7F5EE] shadow-[0_4px_0_#0B0D11] hover:border-[#F5C724] hover:bg-[#283042] hover:text-[#F5C724] active:translate-y-[1px] active:shadow-none transition-all whitespace-nowrap"
                 >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
-                    <rect x="3" y="4" width="18" height="16" rx="2" />
-                    <path d="M9 4v16M15 4v16M3 10h18" />
+                  <svg width="16" height="14" viewBox="0 0 16 14" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+                    <rect x="1" y="1" width="14" height="12" rx="1" />
+                    <path d="M5 1v12M11 1v12M1 7h14" />
                   </svg>
-                  <span>LEVEL MAP</span>
+                  <span>LEVELS</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setActiveModal('CHARACTER_SELECT')}
-                  className="flex h-14 [@media(max-height:540px)]:h-10 w-full items-center justify-center gap-3 rounded-xl border-[3px] border-[#18120C] bg-[#18120C] font-display text-base [@media(max-height:540px)]:text-xs font-extrabold tracking-wider text-[#F7F3E8] shadow-[0_5px_0_rgba(24,18,12,0.5)] [@media(max-height:540px)]:shadow-[0_3px_0_rgba(24,18,12,0.5)] hover:bg-[#241A11] hover:text-[#F5C724] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap"
+                  className="flex h-11 lg:h-12 [@media(max-height:500px)]:h-9 [@media(max-height:420px)]:h-8 w-full items-center justify-center gap-2.5 rounded-lg border-2 border-[#465168] bg-[#1D2330] font-display text-xs sm:text-sm [@media(max-height:460px)]:text-xs font-black tracking-[0.14em] text-[#F7F5EE] shadow-[0_4px_0_#0B0D11] hover:border-[#F5C724] hover:bg-[#283042] hover:text-[#F5C724] active:translate-y-[1px] active:shadow-none transition-all whitespace-nowrap"
                 >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <rect x="8" y="3" width="8" height="7" rx="1" />
-                    <rect x="6" y="11" width="12" height="7" rx="1" />
-                    <rect x="7" y="18" width="3.5" height="4" />
-                    <rect x="13.5" y="18" width="3.5" height="4" />
+                  <svg width="14" height="16" viewBox="0 0 14 16" fill="currentColor" shapeRendering="crispEdges" aria-hidden="true">
+                    <rect x="4" y="1" width="6" height="5" />
+                    <rect x="2" y="7" width="10" height="5" />
+                    <rect x="3" y="12" width="3" height="3" />
+                    <rect x="8" y="12" width="3" height="3" />
                   </svg>
                   <span>CHARACTERS</span>
                 </button>
@@ -1235,157 +1298,47 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveModal('SETTINGS')}
-                  className="flex h-14 [@media(max-height:540px)]:h-10 w-full items-center justify-center gap-3 rounded-xl border-[3px] border-[#18120C] bg-[#18120C] font-display text-base [@media(max-height:540px)]:text-xs font-extrabold tracking-wider text-[#F7F3E8] shadow-[0_5px_0_rgba(24,18,12,0.5)] [@media(max-height:540px)]:shadow-[0_3px_0_rgba(24,18,12,0.5)] hover:bg-[#241A11] hover:text-[#F5C724] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap"
+                  className="flex h-11 lg:h-12 [@media(max-height:500px)]:h-9 [@media(max-height:420px)]:h-8 w-full items-center justify-center gap-2.5 rounded-lg border-2 border-[#465168] bg-[#1D2330] font-display text-xs sm:text-sm [@media(max-height:460px)]:text-xs font-black tracking-[0.14em] text-[#F7F5EE] shadow-[0_4px_0_#0B0D11] hover:border-[#F5C724] hover:bg-[#283042] hover:text-[#F5C724] active:translate-y-[1px] active:shadow-none transition-all whitespace-nowrap"
                 >
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <circle cx="12" cy="12" r="3" />
-                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.02 7.02 0 0 0-1.63-.94l-.36-2.54a.49.49 0 0 0-.49-.42h-3.84a.49.49 0 0 0-.49.42l-.36 2.54c-.58.23-1.12.54-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.5.4 1.05.71 1.63.94l.36 2.54c.04.24.25.42.49.42h3.84c.24 0 .45-.18.49-.42l.36-2.54c.58-.23 1.13-.54 1.63-.94l2.39.96a.5.5 0 0 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z" />
                   </svg>
                   <span>SETTINGS</span>
                 </button>
               </nav>
             </div>
 
-            {/* Right Column: Framed Live Stage Preview Card */}
-            <div className="flex w-full max-w-[460px] [@media(max-height:540px)]:max-w-[330px] justify-center">
+            {/* Right Column: Neo-Retro Console Monitor STAGE PREVIEW */}
+            <div className="flex w-full sm:w-auto flex-1 justify-center">
               <StagePreviewCard
-                worldNumber={previewWorld.number}
-                stageNumber={previewStageIdx}
-                worldTitle={previewWorld.title}
+                levelNumber={previewLevel.number}
+                levelTitle={previewLevel.title}
                 character={selectedCharacter}
                 onStartPreview={handleStartFromTitle}
               />
             </div>
           </div>
-
-          {/* Bottom Progress Bar Strip (Symmetrically Centered) */}
-          <footer className="relative flex min-h-[46px] [@media(max-height:540px)]:min-h-[34px] w-full shrink-0 items-center justify-between gap-4 border-t-[3px] border-[#0D0906] bg-[#18120C] px-10 sm:px-14 py-2 [@media(max-height:540px)]:py-1">
-            <div
-              className="pointer-events-none absolute left-0 top-0 h-full w-8 sm:w-12 border-r-2 border-[#0D0906]"
-              style={HAZARD_STRIPE_STYLE}
-            />
-            <div
-              className="pointer-events-none absolute right-0 top-0 h-full w-8 sm:w-12 border-l-2 border-[#0D0906]"
-              style={HAZARD_STRIPE_STYLE}
-            />
-
-            <button
-              type="button"
-              onClick={() => setActiveModal('PROGRESS')}
-              aria-label={`Saved Progress ${totalCompletedCount} of ${TOTAL_LEVELS}`}
-              className="flex flex-1 items-center justify-between gap-3 sm:gap-5 text-left min-w-0"
-            >
-              <span className="font-mono text-[11px] sm:text-xs font-black tracking-wider text-[#F7F3E8] tabular-nums whitespace-nowrap">
-                SAVED: {savedPadded} / {TOTAL_LEVELS}
-              </span>
-              <div
-                className="mx-auto grid flex-1 max-w-[140px] sm:max-w-md gap-px sm:gap-0.5 rounded border border-[#4D3B29] bg-[#241A11] p-1"
-                style={{ gridTemplateColumns: 'repeat(20, minmax(0, 1fr))' }}
-              >
-                {Array.from({ length: 20 }).map((_, seg) => {
-                  const filled = totalCompletedCount >= seg + 1;
-                  return (
-                    <div
-                      key={seg}
-                      className="h-2 sm:h-2.5"
-                      style={{
-                        backgroundColor: filled ? '#F5C724' : '#352619',
-                      }}
-                    />
-                  );
-                })}
-              </div>
-              <span className="font-mono text-[10px] sm:text-xs font-bold tracking-wider text-[#D49A42] whitespace-nowrap">
-                4 WORLDS · {TOTAL_LEVELS} STAGES
-              </span>
-            </button>
-          </footer>
-        </div>
+        </VaultScreenFrame>
       )}
 
       {/* ====================================================================
-          GAMEPLAY SCREEN — Minimalist HUD + Ergonomic Tactile Touch Controls
+          GAMEPLAY SCREEN — Minimal Option C Obsidian/Gold HUD (ONLY Level & Pause)
           ==================================================================== */}
       {shellState === 'playing' && (
         <div className="safe-area-hud pointer-events-none fixed inset-0 z-10 flex flex-col justify-between">
-          {/* Top HUD: Compact W1 - LVL 1 + Deaths Pill Left | Two Circular Controls Right */}
+          {/* Top HUD: Minimal LEVEL XX Obsidian/Gold Badge Left | Compact Pause Button Right */}
           <div className="relative flex items-center justify-between gap-3">
             <div className="pointer-events-auto flex items-center">
               <div
-                data-testid="hud-world-level"
-                className="flex h-10 sm:h-11 items-center gap-3 rounded-xl border-2 border-[#4D3B29] bg-[#18120C]/92 px-3.5 font-mono text-xs sm:text-sm font-black text-[#F7F3E8] shadow-[0_3px_0_rgba(13,9,6,0.75)]"
-                aria-label={`World ${hud.worldNumber} Level ${hud.worldStageIndex}`}
+                data-testid="hud-level-number"
+                className="rounded-lg border-2 border-[#F5C724] bg-[#141821]/92 px-3 py-1 font-display text-xs sm:text-sm font-black tracking-[0.14em] text-[#F5C724] shadow-[0_3px_0_rgba(11,13,17,0.8)] tabular-nums whitespace-nowrap"
+                aria-label={`Level ${hudLevelPadded}`}
               >
-                <span className="tracking-tight text-[#F5C724] tabular-nums whitespace-nowrap">
-                  W{hud.worldNumber} - LVL {hud.worldStageIndex}
-                </span>
-                {hud.hasCheckpoint && (
-                  <>
-                    <span className="h-3.5 w-px bg-[#4D3B29]" aria-hidden="true" />
-                    <span
-                      data-testid="hud-checkpoint-badge"
-                      className="font-mono text-[10px] font-black text-[#22C55E]"
-                    >
-                      CP
-                    </span>
-                  </>
-                )}
-                <span className="h-3.5 w-px bg-[#4D3B29]" aria-hidden="true" />
-                <span
-                  data-testid="hud-death-counter"
-                  className="flex items-center gap-1.5 text-[#F7F3E8] tabular-nums whitespace-nowrap"
-                  aria-label={`Deaths ${deathsCount}`}
-                >
-                  <svg width="13" height="13" viewBox="0 0 16 16" fill="#E63946" aria-hidden="true">
-                    <path d="M8 1.5C4.5 1.5 2 4 2 7.2c0 1.9.9 3.5 2.3 4.5V14h2.2v-1.5h1V14h1v-1.5h1V14h2.2v-2.3c1.4-1 2.3-2.6 2.3-4.5C14 4 11.5 1.5 8 1.5zM5.6 8.6a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6zm4.8 0a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6z" />
-                  </svg>
-                  <span>{deathsCount}</span>
-                </span>
+                LEVEL {hudLevelPadded}
               </div>
-
-              {hud.bossActive && (
-                <div
-                  data-testid="hud-boss-bar"
-                  className="ml-3 hidden sm:flex items-center gap-2 rounded-xl border-2 border-[#E63946] bg-[#18120C]/92 px-3 py-1 font-mono text-[11px] font-black text-[#F7F3E8]"
-                >
-                  <span className="h-2 w-2 rounded-full bg-[#E63946]" />
-                  <span className="text-[#F5C724]">{hud.bossLabel || hud.bossName}</span>
-                  <span className="text-[#D6C8B0] tabular-nums">
-                    {hud.bossPhase}/{hud.bossMaxPhases}
-                  </span>
-                </div>
-              )}
             </div>
 
-            {/* Two Well-Spaced Circular Controls: QUICK RESTART & PAUSE */}
-            <div className="pointer-events-auto flex items-center gap-3">
-              <button
-                type="button"
-                tabIndex={-1}
-                aria-label="Reset Level"
-                title="Quick Restart (R)"
-                onClick={(e) => {
-                  e.currentTarget.blur();
-                  handleRestartRoom();
-                }}
-                className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full border-2 border-[#4D3B29] bg-[#18120C]/92 text-[#F7F3E8] shadow-[0_3px_0_rgba(13,9,6,0.75)] hover:border-[#F5C724] hover:text-[#F5C724] active:scale-95 transition-all"
-              >
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-                  <path d="M3 3v5h5" />
-                </svg>
-              </button>
-
+            <div className="pointer-events-auto flex items-center">
               <button
                 type="button"
                 tabIndex={-1}
@@ -1395,11 +1348,11 @@ export default function App() {
                   e.currentTarget.blur();
                   handleTogglePause();
                 }}
-                className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-full border-2 border-[#4D3B29] bg-[#18120C]/92 text-[#F7F3E8] shadow-[0_3px_0_rgba(13,9,6,0.75)] hover:border-[#F5C724] hover:text-[#F5C724] active:scale-95 transition-all"
+                className="flex h-10 w-10 sm:h-11 sm:w-11 items-center justify-center rounded-lg border-2 border-[#465168] bg-[#141821]/92 text-[#F7F5EE] shadow-[0_3px_0_rgba(11,13,17,0.8)] hover:border-[#F5C724] hover:text-[#F5C724] active:scale-95 transition-all"
               >
                 <svg
-                  width="17"
-                  height="17"
+                  width="16"
+                  height="16"
                   viewBox="0 0 24 24"
                   fill="currentColor"
                   aria-hidden="true"
@@ -1411,127 +1364,169 @@ export default function App() {
             </div>
           </div>
 
-          {/* Ergonomic Multitouch Pads (safe-area clamped & instant press glow/scale) */}
-          {touchControlsVisible && !hud.isEnteringDoor && (
-            <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
-              {(['left', 'right', 'jump'] as const).map((btnId) => {
-                const cfg = touchControlsMap[btnId];
-                const geom = getShapeGeometry(btnId, cfg, 60);
-                const isPressed = pressedTouchBtns[btnId];
-                const label =
-                  btnId === 'left'
-                    ? 'Move Left'
-                    : btnId === 'right'
-                    ? 'Move Right'
-                    : 'Jump';
+          {/* 1:1 Floating Gameplay Touch Controls HUD (Exact Same Resolver as Edit Mode) */}
+          {touchControlsVisible && !hud.isEnteringDoor && (() => {
+            const resolvedTouch = resolveFloatingTouchLayout(
+              touchControlsMap,
+              viewportSize.width,
+              viewportSize.height
+            );
+            const releasePointer = (pointerId: number) => {
+              const prev = touchPointerMapRef.current.get(pointerId);
+              if (prev === undefined) return;
+              touchPointerMapRef.current.delete(pointerId);
+              recomputeTouchHeld();
+              if (prev === 'jump' && !touchHeldRef.current.jump) {
+                edgeQueueRef.current.jumpReleased = true;
+              }
+            };
 
-                // Ensure safe-area margin and non-overlapping thumb gap even on narrow 390px viewports
-                const minMarginPx = Math.round(geom.width * 0.5 + 16);
-                let centerX = cfg.pos[0] * viewportWidth;
-                if (btnId === 'left') {
-                  centerX = Math.max(minMarginPx, centerX);
-                } else if (btnId === 'right') {
-                  const leftCenter = Math.max(
-                    minMarginPx,
-                    touchControlsMap.left.pos[0] * viewportWidth
-                  );
-                  if (touchControlsMap.left.pos[0] < touchControlsMap.right.pos[0]) {
-                    centerX = Math.max(centerX, leftCenter + geom.width + 16);
+            return (
+              <div
+                data-testid="floating-touch-hud"
+                className="pointer-events-none fixed inset-0 z-10 overflow-hidden"
+                onPointerMove={(e) => {
+                  const tracked = touchPointerMapRef.current.get(e.pointerId);
+                  if (tracked !== 'left' && tracked !== 'right') return;
+                  const lr = resolvedTouch.left;
+                  const rr = resolvedTouch.right;
+                  const distL = Math.hypot(e.clientX - lr.centerX, e.clientY - lr.centerY);
+                  const distR = Math.hypot(e.clientX - rr.centerX, e.clientY - rr.centerY);
+                  const maxReach = Math.max(lr.width, rr.width) * 1.15;
+                  if (Math.min(distL, distR) <= maxReach) {
+                    const nextAction: TouchButtonId = distL <= distR ? 'left' : 'right';
+                    if (nextAction !== tracked) {
+                      touchPointerMapRef.current.set(e.pointerId, nextAction);
+                      recomputeTouchHeld();
+                    }
                   }
-                } else if (btnId === 'jump' && touchControlsMap.jump.pos[0] > 0.5) {
-                  centerX = Math.min(viewportWidth - minMarginPx, centerX);
-                }
-                const leftPct = (centerX / Math.max(1, viewportWidth)) * 100;
+                }}
+                onPointerUp={(e) => releasePointer(e.pointerId)}
+                onPointerCancel={(e) => releasePointer(e.pointerId)}
+                onLostPointerCapture={(e) => releasePointer(e.pointerId)}
+              >
+                {(['left', 'right', 'jump'] as const).map((btnId) => {
+                  const cfg = touchControlsMap[btnId];
+                  const rect = resolvedTouch[btnId];
+                  const isPressed = pressedTouchBtns[btnId];
+                  const label =
+                    btnId === 'left'
+                      ? 'Move Left'
+                      : btnId === 'right'
+                      ? 'Move Right'
+                      : 'Jump';
+                  const glyphSize = Math.max(
+                    18,
+                    Math.round(Math.min(rect.width, rect.height) * (btnId === 'jump' ? 0.46 : 0.44))
+                  );
 
-                return (
-                  <button
-                    key={btnId}
-                    type="button"
-                    tabIndex={-1}
-                    data-testid={`touch-btn-${btnId}`}
-                    data-shape={cfg.shape}
-                    data-pressed={isPressed ? 'true' : 'false'}
-                    aria-label={label}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      e.currentTarget.setPointerCapture?.(e.pointerId);
-                      touchPointerMapRef.current.set(e.pointerId, btnId);
-                      recomputeTouchHeld();
-                      if (btnId === 'jump') {
-                        edgeQueueRef.current.jumpPressed = true;
-                      }
-                    }}
-                    onPointerUp={(e) => {
-                      const prev = touchPointerMapRef.current.get(e.pointerId);
-                      touchPointerMapRef.current.delete(e.pointerId);
-                      recomputeTouchHeld();
-                      if (prev === 'jump' && !touchHeldRef.current.jump) {
-                        edgeQueueRef.current.jumpReleased = true;
-                      }
-                    }}
-                    onPointerCancel={(e) => {
-                      const prev = touchPointerMapRef.current.get(e.pointerId);
-                      touchPointerMapRef.current.delete(e.pointerId);
-                      recomputeTouchHeld();
-                      if (prev === 'jump' && !touchHeldRef.current.jump) {
-                        edgeQueueRef.current.jumpReleased = true;
-                      }
-                    }}
-                    style={{
-                      position: 'absolute',
-                      left: `${leftPct}%`,
-                      top: `${cfg.pos[1] * 100}%`,
-                      width: `${geom.width}px`,
-                      height: `${geom.height}px`,
-                      borderRadius: geom.borderRadius,
-                      opacity: isPressed ? 1 : cfg.opacity,
-                      transform: isPressed
-                        ? 'translate(-50%, -50%) scale(0.92)'
-                        : 'translate(-50%, -50%) scale(1)',
-                      touchAction: 'none',
-                    }}
-                    className={`pointer-events-auto flex items-center justify-center border-[3px] transition-all duration-75 ${
-                      isPressed
-                        ? 'border-[#18120C] bg-[#F5C724] text-[#18120C] ring-4 ring-[#F5C724]/45 shadow-none'
-                        : btnId === 'jump'
-                        ? 'border-[#F5C724]/85 bg-[#18120C]/88 text-[#F5C724] shadow-[0_4px_0_rgba(13,9,6,0.85)]'
-                        : 'border-[#4D3B29] bg-[#18120C]/88 text-[#F7F3E8] shadow-[0_4px_0_rgba(13,9,6,0.85)]'
-                    }`}
-                  >
-                    <TouchButtonGlyph
-                      id={btnId}
-                      size={Math.round((btnId === 'jump' ? 26 : 22) * cfg.scale)}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-          )}
+                  return (
+                    <button
+                      key={btnId}
+                      type="button"
+                      tabIndex={-1}
+                      data-testid={`touch-btn-${btnId}`}
+                      data-shape={cfg.shape}
+                      data-pressed={isPressed ? 'true' : 'false'}
+                      aria-label={label}
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        try {
+                          e.currentTarget.setPointerCapture?.(e.pointerId);
+                        } catch {
+                          // Ignore synthetic/unsupported pointer capture errors
+                        }
+                        touchPointerMapRef.current.set(e.pointerId, btnId);
+                        recomputeTouchHeld();
+                        if (btnId === 'jump') {
+                          edgeQueueRef.current.jumpPressed = true;
+                        }
+                      }}
+                      onPointerMove={(e) => {
+                        const tracked = touchPointerMapRef.current.get(e.pointerId);
+                        if (tracked !== 'left' && tracked !== 'right') return;
+                        const lr = resolvedTouch.left;
+                        const rr = resolvedTouch.right;
+                        const distL = Math.hypot(e.clientX - lr.centerX, e.clientY - lr.centerY);
+                        const distR = Math.hypot(e.clientX - rr.centerX, e.clientY - rr.centerY);
+                        const maxReach = Math.max(lr.width, rr.width) * 1.15;
+                        if (Math.min(distL, distR) <= maxReach) {
+                          const nextAction: TouchButtonId = distL <= distR ? 'left' : 'right';
+                          if (nextAction !== tracked) {
+                            touchPointerMapRef.current.set(e.pointerId, nextAction);
+                            recomputeTouchHeld();
+                          }
+                        }
+                      }}
+                      onPointerUp={(e) => {
+                        try {
+                          if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+                            e.currentTarget.releasePointerCapture(e.pointerId);
+                          }
+                        } catch {
+                          // Ignore
+                        }
+                        releasePointer(e.pointerId);
+                      }}
+                      onPointerCancel={(e) => releasePointer(e.pointerId)}
+                      onLostPointerCapture={(e) => releasePointer(e.pointerId)}
+                      style={{
+                        position: 'absolute',
+                        left: `${rect.x}px`,
+                        top: `${rect.y}px`,
+                        width: `${rect.width}px`,
+                        height: `${rect.height}px`,
+                        borderRadius: rect.borderRadius,
+                        opacity: isPressed ? Math.min(0.98, Math.max(0.92, cfg.opacity + 0.14)) : cfg.opacity,
+                        transform: isPressed ? 'scale(0.94)' : 'scale(1)',
+                        touchAction: 'none',
+                        boxShadow: isPressed
+                          ? '0 2px 0 rgba(11,13,17,0.78)'
+                          : '0 4px 0 rgba(11,13,17,0.72)',
+                      }}
+                      className={`pointer-events-auto flex items-center justify-center border-2 transition-transform duration-75 ${
+                        isPressed
+                          ? 'border-[#F7F5EE] bg-[#F5C724] text-[#0B0D11]'
+                          : btnId === 'jump'
+                          ? 'border-[#F5C724]/92 bg-[#141821]/84 text-[#F5C724]'
+                          : 'border-[#A8B3C5]/80 bg-[#141821]/84 text-[#F7F5EE]'
+                      }`}
+                    >
+                      <TouchButtonGlyph id={btnId} size={glyphSize} />
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
         </div>
       )}
 
       {/* ====================================================================
-          PAUSE MODAL (Clean, Uncluttered Mobile Dialog)
+          PAUSE MODAL (Option C Obsidian-Slate Console Dialog — EXIT ONLY INSIDE PAUSE)
           ==================================================================== */}
       {shellState === 'paused' && (
         <div
-          className="fixed inset-0 z-30 flex items-center justify-center bg-[#18120C]/80 p-4 select-none"
+          className="fixed inset-0 z-30 flex items-center justify-center bg-[#0B0D11]/82 p-3 sm:p-4 select-none"
           role="dialog"
           aria-modal="true"
           aria-label="Paused"
         >
-          <div className="w-full max-w-xs rounded-2xl border-[3px] border-[#18120C] bg-[#D49A42] p-5 text-center shadow-[0_10px_0_#0D0906]">
-            <div className="rounded-lg border-2 border-[#18120C] bg-[#18120C] py-2">
-              <h2 className="font-display text-2xl font-black tracking-widest text-[#F7F3E8]">
+          <div className="w-full max-w-xs max-h-[92vh] overflow-y-auto rounded-xl border-2 border-[#F5C724] bg-[#141821] p-4 [@media(max-height:460px)]:p-3 text-center shadow-[0_10px_0_#0B0D11]">
+            <div className="rounded-lg border border-[#2D3546] bg-[#1C222E] py-2 [@media(max-height:460px)]:py-1.5 px-3">
+              <h2 className="font-display text-xl sm:text-2xl [@media(max-height:460px)]:text-base font-black tracking-[0.16em] text-[#F7F5EE]">
                 PAUSED
               </h2>
+              <p className="mt-0.5 font-mono text-[10px] font-bold tracking-[0.16em] text-[#F5C724]">
+                LEVEL {hudLevelPadded} · {hud.levelTitle.toUpperCase()}
+              </p>
             </div>
 
-            <div className="mt-4 flex flex-col gap-3">
+            <div className="mt-3 [@media(max-height:460px)]:mt-2 flex flex-col gap-2 [@media(max-height:460px)]:gap-1.5">
               <button
                 type="button"
                 onClick={handleTogglePause}
-                className="w-full rounded-xl border-[3px] border-[#18120C] bg-[#F5C724] py-3 font-display text-sm font-black tracking-wider text-[#18120C] shadow-[0_4px_0_#18120C] hover:bg-[#FDE047] active:translate-y-[2px] active:shadow-none transition-all"
+                className="w-full rounded-lg border-2 border-[#0B0D11] bg-[#F5C724] py-2.5 [@media(max-height:460px)]:py-1.5 font-display text-xs sm:text-sm font-black tracking-wider text-[#0B0D11] shadow-[0_3px_0_#0B0D11] hover:bg-[#FDE047] active:translate-y-[1px] active:shadow-none transition-all"
               >
                 RESUME
               </button>
@@ -1539,15 +1534,28 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleRestartRoom}
-                className="w-full rounded-xl border-2 border-[#18120C] bg-[#18120C] py-3 font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#F7F3E8] shadow-[0_3px_0_rgba(13,9,6,0.5)] hover:text-[#F5C724] active:translate-y-[1px] active:shadow-none transition-all"
+                className="w-full rounded-lg border-2 border-[#465168] bg-[#1C222E] py-2.5 [@media(max-height:460px)]:py-1.5 font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#F7F5EE] shadow-[0_3px_0_#0B0D11] hover:border-[#F5C724] hover:bg-[#283042] hover:text-[#F5C724] active:translate-y-[1px] active:shadow-none transition-all"
               >
-                RESTART STAGE
+                RESTART LEVEL
+              </button>
+
+              <button
+                type="button"
+                data-testid="pause-edit-controls-btn"
+                onClick={() => {
+                  clearAllHeldInputs();
+                  setTouchStudioReturnTo('PAUSE');
+                  setActiveModal('TOUCH_STUDIO');
+                }}
+                className="w-full rounded-lg border-2 border-[#F5C724]/85 bg-[#1C222E] py-2.5 [@media(max-height:460px)]:py-1.5 font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#F5C724] shadow-[0_3px_0_#0B0D11] hover:border-[#F5C724] hover:bg-[#283042] active:translate-y-[1px] active:shadow-none transition-all"
+              >
+                EDIT CONTROLS
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveModal('SETTINGS')}
-                className="w-full rounded-xl border-2 border-[#18120C] bg-[#18120C] py-3 font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#F5C724] shadow-[0_3px_0_rgba(13,9,6,0.5)] hover:bg-[#241A11] active:translate-y-[1px] active:shadow-none transition-all"
+                className="w-full rounded-lg border-2 border-[#465168] bg-[#1C222E] py-2.5 [@media(max-height:460px)]:py-1.5 font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#F7F5EE] shadow-[0_3px_0_#0B0D11] hover:border-[#F5C724] hover:bg-[#283042] hover:text-[#F5C724] active:translate-y-[1px] active:shadow-none transition-all"
               >
                 SETTINGS
               </button>
@@ -1558,9 +1566,22 @@ export default function App() {
                   clearAllHeldInputs();
                   setShellState('title');
                 }}
-                className="w-full rounded-xl border-2 border-[#18120C] bg-[#241A11] py-3 font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#F7F3E8] shadow-[0_3px_0_rgba(13,9,6,0.5)] hover:text-[#F5C724] active:translate-y-[1px] active:shadow-none transition-all"
+                className="w-full rounded-lg border border-[#2D3546] bg-[#0B0D11] py-2.5 [@media(max-height:460px)]:py-1.5 font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#A8B3C5] shadow-[0_3px_0_#0B0D11] hover:border-[#F5C724] hover:text-[#F7F5EE] active:translate-y-[1px] active:shadow-none transition-all"
               >
                 MAIN MENU
+              </button>
+
+              <button
+                type="button"
+                data-testid="pause-exit-btn"
+                onClick={() => {
+                  clearAllHeldInputs();
+                  setActiveModal('NONE');
+                  setShellState('title');
+                }}
+                className="w-full rounded-lg border border-[#9B1C26] bg-[#281218] py-2 [@media(max-height:460px)]:py-1.5 font-display text-xs font-black tracking-wider text-[#FCA5A5] shadow-[0_3px_0_#0B0D11] hover:bg-[#9B1C26] hover:text-[#F7F5EE] active:translate-y-[1px] active:shadow-none transition-all"
+              >
+                EXIT
               </button>
             </div>
           </div>
@@ -1568,11 +1589,11 @@ export default function App() {
       )}
 
       {/* ====================================================================
-          STAGE CLEARED MODAL
+          LEVEL CLEARED / GAME OVER MODAL (Option C Obsidian-Slate Cards)
           ==================================================================== */}
       {shellState === 'gameover' && lastClearSummary && (
         <div
-          className="fixed inset-0 z-30 flex flex-col items-center justify-center bg-[#18120C]/85 p-4 select-none"
+          className="fixed inset-0 z-30 flex flex-col items-center justify-center bg-[#0B0D11]/85 p-3 sm:p-4 select-none"
           role="dialog"
           aria-modal="true"
           aria-label={
@@ -1580,22 +1601,22 @@ export default function App() {
           }
         >
           {outcomeMode === 'DEFEAT' ? (
-            <div className="flex w-full max-w-xs flex-col items-center rounded-2xl border-[3px] border-[#18120C] bg-[#D49A42] p-5 text-center shadow-[0_10px_0_#0D0906]">
-              <div className="w-full rounded-lg border-2 border-[#18120C] bg-[#9B1C26] py-2">
-                <h2 className="font-display text-xl sm:text-2xl font-black tracking-wider text-[#F7F3E8]">
-                  TRAP TRIGGERED!
+            <div className="flex w-full max-w-xs max-h-[92vh] overflow-y-auto flex-col items-center rounded-xl border-2 border-[#E63946] bg-[#141821] p-5 [@media(max-height:460px)]:p-3.5 text-center shadow-[0_10px_0_#0B0D11]">
+              <div className="w-full rounded-lg border border-[#E63946]/50 bg-[#9B1C26] py-2">
+                <h2 className="font-display text-xl sm:text-2xl font-black tracking-wider text-[#F7F5EE]">
+                  TRAP TRIGGERED
                 </h2>
               </div>
-              <p className="mt-2 font-mono text-xs font-extrabold text-[#18120C]">
+              <p className="mt-2.5 font-mono text-xs font-bold text-[#A8B3C5]">
                 {lastClearSummary.deathReason}
               </p>
 
-              <div className="mt-5 flex w-full flex-col gap-3">
+              <div className="mt-5 [@media(max-height:460px)]:mt-3 flex w-full flex-col gap-2.5 [@media(max-height:460px)]:gap-1.5">
                 <button
                   type="button"
                   data-start="true"
                   onClick={handleRestartRoom}
-                  className="w-full rounded-xl border-[3px] border-[#18120C] bg-[#F5C724] py-3 font-display text-sm font-black tracking-wider text-[#18120C] shadow-[0_4px_0_#18120C] hover:bg-[#FDE047]"
+                  className="w-full rounded-lg border-2 border-[#0B0D11] bg-[#F5C724] py-3 [@media(max-height:460px)]:py-2 font-display text-sm font-black tracking-wider text-[#0B0D11] shadow-[0_4px_0_#0B0D11] hover:bg-[#FDE047]"
                 >
                   TRY AGAIN
                 </button>
@@ -1603,29 +1624,34 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setShellState('title')}
-                  className="w-full rounded-xl border-2 border-[#18120C] bg-[#18120C] py-3 font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#F7F3E8]"
+                  className="w-full rounded-lg border-2 border-[#465168] bg-[#1C222E] py-3 [@media(max-height:460px)]:py-2 font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#F7F5EE] hover:border-[#F5C724] hover:text-[#F5C724]"
                 >
                   MAIN MENU
                 </button>
               </div>
             </div>
           ) : (
-            <div className="flex w-full max-w-sm flex-col items-center rounded-2xl border-[3px] border-[#18120C] bg-[#D49A42] p-6 text-center shadow-[0_10px_0_#0D0906]">
-              <div className="w-full rounded-xl border-2 border-[#18120C] bg-[#18120C] py-2.5">
-                <h2 className="font-display text-2xl sm:text-3xl font-black tracking-wider text-[#F5C724]">
-                  STAGE CLEARED!
+            <div className="flex w-full max-w-sm max-h-[92vh] overflow-y-auto flex-col items-center rounded-xl border-2 border-[#F5C724] bg-[#141821] p-5 [@media(max-height:460px)]:p-3.5 text-center shadow-[0_10px_0_#0B0D11]">
+              <div className="w-full rounded-lg border border-[#2D3546] bg-[#1C222E] py-2 [@media(max-height:460px)]:py-1.5 px-3">
+                <h2 className="font-display text-xl sm:text-2xl [@media(max-height:460px)]:text-lg font-black tracking-wider text-[#F5C724]">
+                  {lastClearSummary.nextLevelId
+                    ? `LEVEL ${String(lastClearSummary.levelNumber).padStart(2, '0')} CLEARED`
+                    : 'ALL 20 ROOMS CLEARED'}
                 </h2>
+                <p className="mt-0.5 font-mono text-[11px] font-bold tracking-[0.16em] text-[#A8B3C5]">
+                  {lastClearSummary.levelTitle.toUpperCase()} · {(lastClearSummary.clearTimeMs / 1000).toFixed(1)}S
+                </p>
               </div>
 
-              <div className="my-4 flex items-center justify-center gap-3 text-[#F5C724]">
+              <div className="my-3.5 [@media(max-height:460px)]:my-2 flex items-center justify-center gap-3 text-[#F5C724]">
                 {[0, 1, 2].map((i) => (
                   <svg
                     key={i}
-                    width={i === 1 ? 42 : 34}
-                    height={i === 1 ? 42 : 34}
+                    width={i === 1 ? 34 : 26}
+                    height={i === 1 ? 34 : 26}
                     viewBox="0 0 24 24"
                     fill="currentColor"
-                    stroke="#18120C"
+                    stroke="#0B0D11"
                     strokeWidth="2"
                   >
                     <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
@@ -1633,7 +1659,7 @@ export default function App() {
                 ))}
               </div>
 
-              <div className="flex w-full flex-col gap-3">
+              <div className="flex w-full flex-col gap-2.5 [@media(max-height:460px)]:gap-1.5">
                 {lastClearSummary.nextLevelId ? (
                   <button
                     type="button"
@@ -1645,30 +1671,30 @@ export default function App() {
                         1
                       )
                     }
-                    className="h-14 w-full rounded-xl border-[3px] border-[#18120C] bg-[#F5C724] font-display text-base font-black tracking-wider text-[#18120C] shadow-[0_4px_0_#18120C] hover:bg-[#FDE047] active:translate-y-[1px] active:shadow-none transition-all"
+                    className="h-11 w-full rounded-lg border-2 border-[#0B0D11] bg-[#F5C724] font-display text-sm sm:text-base font-black tracking-wider text-[#0B0D11] shadow-[0_4px_0_#0B0D11] hover:bg-[#FDE047] active:translate-y-[1px] active:shadow-none transition-all"
                   >
-                    NEXT STAGE ▶
+                    NEXT LEVEL ▶
                   </button>
                 ) : (
                   <button
                     type="button"
                     data-start="true"
                     onClick={() => setActiveModal('WORLD_LEVEL_SELECT')}
-                    className="h-14 w-full rounded-xl border-[3px] border-[#18120C] bg-[#22C55E] font-display text-sm font-black tracking-wider text-[#18120C] shadow-[0_4px_0_#18120C]"
+                    className="h-11 w-full rounded-lg border-2 border-[#0B0D11] bg-[#22C55E] font-display text-sm font-black tracking-wider text-[#0B0D11] shadow-[0_4px_0_#0B0D11] hover:brightness-110"
                   >
                     {lastClearSummary.levelNumber === 20
-                      ? 'CORE WARDEN DEFEATED · VICTORY!'
+                      ? 'FINAL LIE CLEARED · ALL 20 COMPLETE!'
                       : 'ALL 20 LEVELS CONQUERED!'}
                   </button>
                 )}
 
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() =>
                       loadAndStartLevel(lastClearSummary.levelId, 'playing', 1)
                     }
-                    className="h-11 rounded-xl border-2 border-[#18120C] bg-[#18120C] font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#F7F3E8] shadow-[0_3px_0_rgba(13,9,6,0.5)] hover:text-[#F5C724] active:translate-y-[1px] active:shadow-none transition-all"
+                    className="h-10 rounded-lg border-2 border-[#465168] bg-[#1C222E] font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#F7F5EE] shadow-[0_3px_0_#0B0D11] hover:border-[#F5C724] hover:text-[#F5C724] active:translate-y-[1px] active:shadow-none transition-all"
                   >
                     REPLAY
                   </button>
@@ -1676,15 +1702,22 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setShellState('title')}
-                    className="h-11 rounded-xl border-2 border-[#18120C] bg-[#241A11] font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#F7F3E8] shadow-[0_3px_0_rgba(13,9,6,0.5)] hover:text-[#F5C724] active:translate-y-[1px] active:shadow-none transition-all"
+                    className="h-10 rounded-lg border border-[#2D3546] bg-[#0B0D11] font-display text-xs sm:text-sm font-extrabold tracking-wider text-[#A8B3C5] shadow-[0_3px_0_#0B0D11] hover:border-[#F5C724] hover:text-[#F7F5EE] active:translate-y-[1px] active:shadow-none transition-all"
                   >
                     MAIN MENU
                   </button>
                 </div>
               </div>
 
-              <div className="mt-4 rounded-lg border border-[#18120C] bg-[#18120C] px-3.5 py-1 font-mono text-[11px] font-extrabold text-[#F7F3E8] tabular-nums">
-                SAVED: {String(lastClearSummary.totalCompleted).padStart(2, '0')} / {TOTAL_LEVELS}
+              <div className="mt-3.5 [@media(max-height:460px)]:mt-2 flex w-full items-center gap-2.5 rounded-lg border border-[#2D3546] bg-[#1C222E] px-3 py-1.5">
+                <span className="font-mono text-[10px] font-black text-[#F7F5EE] tabular-nums whitespace-nowrap">
+                  SAVED {String(lastClearSummary.totalCompleted).padStart(2, '0')} / {TOTAL_LEVELS}
+                </span>
+                <SegmentedVaultProgress
+                  filled={lastClearSummary.totalCompleted}
+                  total={TOTAL_LEVELS}
+                  className="flex-1"
+                />
               </div>
             </div>
           )}
@@ -1721,7 +1754,10 @@ export default function App() {
           apkStatus={apkDownloadState.status}
           apkProgress={apkDownloadState.progress}
           onUpdateSettings={handleUpdateSettings}
-          onOpenTouchStudio={() => setActiveModal('TOUCH_STUDIO')}
+          onOpenTouchStudio={() => {
+            setTouchStudioReturnTo('SETTINGS');
+            setActiveModal('TOUCH_STUDIO');
+          }}
           onDownloadApk={handleDownloadApk}
           onResetProgress={handleResetProgress}
           onOpenProgress={() => setActiveModal('PROGRESS')}
@@ -1734,9 +1770,11 @@ export default function App() {
           settings={saveData.settings}
           onSave={(updated) => {
             handleUpdateSettings(updated);
-            setActiveModal('SETTINGS');
+            setActiveModal(touchStudioReturnTo === 'PAUSE' ? 'NONE' : 'SETTINGS');
           }}
-          onClose={() => setActiveModal('SETTINGS')}
+          onClose={() =>
+            setActiveModal(touchStudioReturnTo === 'PAUSE' ? 'NONE' : 'SETTINGS')
+          }
         />
       )}
 
@@ -1780,9 +1818,9 @@ export default function App() {
               return (
                 <div
                   key={col}
-                  className={`flex flex-col h-full w-full border-r-2 border-[#0D0906] ${animClass}`}
+                  className={`flex flex-col h-full w-full border-r-2 border-[#0B0D11] ${animClass}`}
                   style={{
-                    backgroundColor: '#18120C',
+                    backgroundColor: '#141821',
                     animationDelay: `${col * 14}ms`,
                   }}
                 >
@@ -1797,7 +1835,7 @@ export default function App() {
 
           <div className="absolute inset-0 flex items-center justify-center">
             <div
-              className={`flex items-center gap-3 rounded-xl border-[3px] border-[#18120C] bg-[#F5C724] px-6 py-3 shadow-[0_6px_0_#0D0906] ${
+              className={`flex items-center gap-3 rounded-xl border-2 border-[#0B0D11] bg-[#F5C724] px-6 py-3 shadow-[0_6px_0_#0B0D11] ${
                 levelTransition.phase === 'closing'
                   ? 'level-badge-in'
                   : 'level-badge-out'
@@ -1809,12 +1847,12 @@ export default function App() {
                 viewBox="0 0 12 14"
                 shapeRendering="crispEdges"
               >
-                <rect x="0" y="0" width="12" height="14" fill="#18120C" />
+                <rect x="0" y="0" width="12" height="14" fill="#0B0D11" />
                 <rect x="2" y="2" width="8" height="12" fill="#F5C724" />
-                <rect x="3" y="3" width="6" height="11" fill="#18120C" />
+                <rect x="3" y="3" width="6" height="11" fill="#0B0D11" />
                 <rect x="7" y="8" width="1.5" height="1.5" fill="#F5C724" />
               </svg>
-              <span className="font-display text-2xl sm:text-3xl font-black tracking-widest text-[#18120C] tabular-nums">
+              <span className="font-display text-2xl sm:text-3xl font-black tracking-widest text-[#0B0D11] tabular-nums">
                 {levelTransition.stageLabel}
               </span>
             </div>

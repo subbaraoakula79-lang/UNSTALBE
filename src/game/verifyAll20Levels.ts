@@ -129,14 +129,13 @@ function getGoalWaypoint(state: RoomRuntimeState): { x: number; y: number } {
     }
   }
 
-  // Special snake-shaft guidance for tall vertical chambers (level_014)
+  // Special snake-shaft guidance for tall vertical chambers (level_014: 5 tiers at y=144, 336, 528, 720, 900)
   if (state.roomHeight > 500) {
     const py = state.player.y;
-    if (py < 215) return { x: 840, y: 205 };
-    if (py < 455) return { x: 110, y: 440 };
-    if (py < 695) return { x: 840, y: 680 };
-    if (py < 935) return { x: 110, y: 920 };
-    if (py < 1195) return { x: 840, y: 1180 };
+    if (py < 175) return { x: 870, y: 140 };
+    if (py < 365) return { x: 84, y: 330 };
+    if (py < 555) return { x: 870, y: 520 };
+    if (py < 750) return { x: 84, y: 710 };
     return doorTarget;
   }
 
@@ -146,12 +145,11 @@ function getGoalWaypoint(state: RoomRuntimeState): { x: number; y: number } {
 function getDeckIndex(state: RoomRuntimeState): number {
   if (state.roomHeight <= 500) return 0;
   const py = state.player.y;
-  if (py < 215) return 0;
-  if (py < 455) return 1;
-  if (py < 695) return 2;
-  if (py < 935) return 3;
-  if (py < 1195) return 4;
-  return 5;
+  if (py < 175) return 0;
+  if (py < 365) return 1;
+  if (py < 555) return 2;
+  if (py < 750) return 3;
+  return 4;
 }
 
 function scoreState(state: RoomRuntimeState, depth: number): number {

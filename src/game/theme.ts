@@ -1,19 +1,32 @@
 import React from 'react';
 
 export const PALETTE = {
-  amberGrid: '#D49A42',
-  amberLight: '#DEAA58',
-  amberDark: '#BE8432',
-  espresso: '#18120C',
-  espressoPanel: '#241A11',
-  espressoSoft: '#352619',
+  // Option C — Neo-Retro Arcade Console Menu & HUD Palette (Zero Purple)
+  consoleDarkest: '#0B0D11',
+  consoleCanvas: '#11141B',
+  consolePanel: '#141821',
+  consoleSurface: '#1C222E',
+  consoleBtn: '#1D2330',
+  consoleHover: '#283042',
+  hairline: '#2D3546',
+  hairlineLight: '#465168',
   hazardYellow: '#F5C724',
   hazardYellowHover: '#FDE047',
-  cream: '#F7F3E8',
-  creamMuted: '#D6C8B0',
+  ivory: '#F7F5EE',
+  slateSand: '#A8B3C5',
   crimson: '#E63946',
   crimsonDark: '#9B1C26',
   emerald: '#22C55E',
+
+  // Sun-Baked Sandstone Gameplay Chamber (warm contrast vs dark console menus)
+  amberGrid: '#E0AC4D',
+  amberLight: '#E5B558',
+  amberDark: '#D4993B',
+  espresso: '#0B0D11',
+  espressoPanel: '#141821',
+  espressoSoft: '#2D3546',
+  cream: '#F7F5EE',
+  creamMuted: '#A8B3C5',
 } as const;
 
 export interface WorldBlueprintTheme {
@@ -26,32 +39,32 @@ export interface WorldBlueprintTheme {
 
 const WORLD_BLUEPRINT_THEMES: Record<number, WorldBlueprintTheme> = {
   1: {
-    bgBase: '#D49A42',
-    bgCanvasTop: '#D9A14A',
-    bgCanvasBottom: '#C78B35',
-    gridLine: 'rgba(24, 18, 12, 0.085)',
-    crosshair: 'rgba(24, 18, 12, 0.24)',
+    bgBase: '#DFAA4B',
+    bgCanvasTop: '#E5B558',
+    bgCanvasBottom: '#D4993B',
+    gridLine: 'rgba(17, 20, 27, 0.065)',
+    crosshair: 'rgba(17, 20, 27, 0.08)',
   },
   2: {
-    bgBase: '#CC8A47',
-    bgCanvasTop: '#D3924F',
-    bgCanvasBottom: '#B87433',
-    gridLine: 'rgba(24, 18, 12, 0.09)',
-    crosshair: 'rgba(24, 18, 12, 0.24)',
+    bgBase: '#DCA649',
+    bgCanvasTop: '#E2B155',
+    bgCanvasBottom: '#CF9438',
+    gridLine: 'rgba(17, 20, 27, 0.065)',
+    crosshair: 'rgba(17, 20, 27, 0.08)',
   },
   3: {
-    bgBase: '#C59A5B',
-    bgCanvasTop: '#CCA162',
-    bgCanvasBottom: '#AF8345',
-    gridLine: 'rgba(24, 18, 12, 0.09)',
-    crosshair: 'rgba(24, 18, 12, 0.24)',
+    bgBase: '#D9A248',
+    bgCanvasTop: '#DFAD52',
+    bgCanvasBottom: '#CA8E35',
+    gridLine: 'rgba(17, 20, 27, 0.065)',
+    crosshair: 'rgba(17, 20, 27, 0.08)',
   },
   4: {
-    bgBase: '#DAA542',
-    bgCanvasTop: '#E0AC4B',
-    bgCanvasBottom: '#BF872C',
-    gridLine: 'rgba(24, 18, 12, 0.095)',
-    crosshair: 'rgba(24, 18, 12, 0.25)',
+    bgBase: '#E2AE4E',
+    bgCanvasTop: '#E8B95C',
+    bgCanvasBottom: '#D79C3C',
+    gridLine: 'rgba(17, 20, 27, 0.065)',
+    crosshair: 'rgba(17, 20, 27, 0.08)',
   },
 };
 
@@ -64,25 +77,44 @@ export function getAmberBlueprintStyle(worldNumber = 1): React.CSSProperties {
   return {
     backgroundColor: theme.bgBase,
     backgroundImage: [
-      `radial-gradient(circle at 1px 1px, ${theme.crosshair} 1px, transparent 0)`,
-      `linear-gradient(${theme.gridLine} 1px, transparent 1px)`,
-      `linear-gradient(90deg, ${theme.gridLine} 1px, transparent 1px)`,
+      `linear-gradient(to right, ${theme.gridLine} 1px, transparent 1px)`,
+      `linear-gradient(to bottom, ${theme.gridLine} 1px, transparent 1px)`,
+      `linear-gradient(180deg, ${theme.bgCanvasTop} 0%, ${theme.bgCanvasBottom} 100%)`,
     ].join(', '),
-    backgroundSize: '128px 128px, 32px 32px, 32px 32px',
+    backgroundSize: '36px 36px, 36px 36px, 100% 100%',
   };
 }
 
-export const DARK_BLUEPRINT_STYLE: React.CSSProperties = {
-  backgroundColor: '#18120C',
+export const LEVEL_DEVIL_MENU_STYLE: React.CSSProperties = {
+  backgroundColor: '#11141B',
+  backgroundImage:
+    'radial-gradient(circle at 66% 44%, rgba(245, 199, 36, 0.09), transparent 54%), linear-gradient(180deg, #151A24 0%, #0E1117 100%)',
+};
+
+/**
+ * Option C — Neo-Retro Arcade Console Blueprint Backdrop:
+ * Deep matte obsidian-slate canvas with subtle gold architectural blueprint grid
+ * and warm radial spotlight behind the stage monitor.
+ */
+export const GOLDEN_BLUEPRINT_STYLE: React.CSSProperties = {
+  backgroundColor: '#11141B',
   backgroundImage: [
-    'radial-gradient(circle at 1px 1px, rgba(245, 199, 36, 0.14) 1px, transparent 0)',
-    'linear-gradient(rgba(247, 243, 232, 0.045) 1px, transparent 1px)',
-    'linear-gradient(90deg, rgba(247, 243, 232, 0.045) 1px, transparent 1px)',
+    'linear-gradient(to right, rgba(245, 199, 36, 0.055) 1px, transparent 1px)',
+    'linear-gradient(to bottom, rgba(245, 199, 36, 0.055) 1px, transparent 1px)',
+    'radial-gradient(circle at 68% 46%, rgba(245, 199, 36, 0.085), transparent 52%)',
+    'linear-gradient(180deg, #161B26 0%, #0E1118 100%)',
   ].join(', '),
-  backgroundSize: '128px 128px, 32px 32px, 32px 32px',
+  backgroundSize: '32px 32px, 32px 32px, 100% 100%, 100% 100%',
+  backgroundPosition: 'center center, center center, 0 0, 0 0',
+};
+
+export const DARK_BLUEPRINT_STYLE: React.CSSProperties = {
+  backgroundColor: '#0B0D11',
+  backgroundImage:
+    'radial-gradient(circle at 68% 40%, rgba(245, 199, 36, 0.08), transparent 55%), linear-gradient(180deg, #141821 0%, #0B0D11 100%)',
 };
 
 export const HAZARD_STRIPE_STYLE: React.CSSProperties = {
   backgroundImage:
-    'repeating-linear-gradient(-45deg, #F5C724 0px, #F5C724 7px, #18120C 7px, #18120C 14px)',
+    'repeating-linear-gradient(-45deg, #F5C724 0px, #F5C724 7px, #0B0D11 7px, #0B0D11 14px)',
 };

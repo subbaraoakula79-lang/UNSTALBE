@@ -274,6 +274,7 @@ export interface HazardDef {
   fallSpeed?: number;
   slotWall?: 'LEFT' | 'RIGHT' | 'TOP' | 'BOTTOM' | 'TOP_OR_BOTTOM';
   slotCoord?: number;
+  direction?: 'R' | 'L' | 'B' | 'T';
   triggerOnSwitchCount?: number;
   triggerOnDoorOpen?: boolean;
 }
@@ -302,6 +303,36 @@ export interface FakeDoorDef {
   h: number;
   vanishMessage?: string;
   lethalOnTouch?: boolean;
+  startsVisible?: boolean;
+  appearX?: number;
+  appearAtDeceptionTime?: number;
+  moveSpeed?: number;
+}
+
+export interface DoorDeceptionTimedMoveDef {
+  atTime: number;
+  targetX?: number;
+  targetY?: number;
+  speed?: number;
+  swapWithFakeId?: string;
+  leaveFakeAtOldPos?: boolean;
+}
+
+export interface DoorDeceptionApproachMoveDef {
+  triggerRect?: { x: number; y: number; w: number; h: number };
+  triggerX?: number;
+  triggerDistance?: number;
+  targetX: number;
+  targetY: number;
+  speed?: number;
+  leaveFakeAtOldPos?: boolean;
+}
+
+export interface DoorDeceptionDef {
+  zoneRect?: { x: number; y: number; w: number; h: number };
+  durationSec?: number;
+  timedMoves?: DoorDeceptionTimedMoveDef[];
+  approachMoves?: DoorDeceptionApproachMoveDef[];
 }
 
 export interface DoorSequenceStepDef {
@@ -317,7 +348,7 @@ export interface DoorSequenceStepDef {
   appearOnLandPlatformId?: string;
   appearAfterTrapId?: string;
   appearAtTime?: number;
-  fakeBehavior?: 'VANISH_ADVANCE' | 'TRAP_ADVANCE';
+  fakeBehavior?: 'VANISH_ADVANCE' | 'TRAP_ADVANCE' | 'LETHAL';
   triggerRadius?: number;
   linkedTrapId?: string;
   dodgesOnceTo?: { x: number; y: number };
@@ -387,6 +418,7 @@ export interface LevelDefinition {
     dodgeSpeed?: number;
   };
   doorSequence?: DoorSequenceStepDef[];
+  doorDeception?: DoorDeceptionDef;
   fakeDoors?: FakeDoorDef[];
   teleportPads?: TeleportPadDef[];
   checkpoints?: CheckpointDef[];
@@ -474,8 +506,10 @@ export interface RuntimeHazardState {
   followPattern?: ResolvedFollowingSpikePattern;
   followPhase?: 'DORMANT' | 'EMERGING' | 'ACTIVE' | 'RETRACTING' | 'DONE';
   emergeProgress?: number;
+  activeAge?: number;
   sweepCompleted?: boolean;
   isFakeDecoy?: boolean;
+  landedFloor?: boolean;
 }
 
 export type ResolvedFollowingSpikePattern =
@@ -489,6 +523,12 @@ export type FollowingSpikePattern =
 
 export interface RuntimeFakeDoorState {
   def: FakeDoorDef;
+  currentX: number;
+  currentY: number;
+  targetX: number;
+  targetY: number;
+  visible: boolean;
+  moveSpeed: number;
   triggered: boolean;
 }
 
@@ -510,6 +550,7 @@ export interface RuntimeDoorSequenceStepState {
   currentY: number;
   targetX: number;
   targetY: number;
+  moveSpeed?: number;
   hasDodged: boolean;
 }
 
@@ -609,6 +650,11 @@ export interface RoomRuntimeState {
   playerVisualScale: number;
   playerVisualAlpha: number;
   fakeDoors: RuntimeFakeDoorState[];
+  doorDeceptionStarted?: boolean;
+  doorDeceptionTimer?: number;
+  doorTimedMovesDone?: number[];
+  doorApproachMovesDone?: number[];
+  doorMoveSpeed?: number;
   activatedSymbols: number;
   requiredSymbols: number;
   landedPlatformIds: string[];
@@ -641,8 +687,12 @@ export interface RoomRuntimeState {
   elapsedTime: number;
   hitstopTimer: number;
   cameraTrauma: number;
+  doorPopTimer?: number;
+  spikeSparkTimer?: number;
+  preLandSvy?: number;
   statusBanner: string | null;
   statusBannerTimer: number;
   completedAtMs: number | null;
   attemptCount: number;
+  shadowTrail?: Array<{ t: number; x: number; y: number; facing: 1 | -1 }>;
 }

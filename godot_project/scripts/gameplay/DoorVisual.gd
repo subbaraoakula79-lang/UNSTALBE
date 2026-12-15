@@ -31,15 +31,9 @@ static func draw_identical_door(
 		return
 	var a: float = clampf(alpha, 0.0, 1.0)
 	var op: float = clampf(open_amount, 0.0, 1.0)
-	var breath: float = 0.5 + 0.5 * sin(elapsed_time * 3.0)
 
-	# Subtle warm doorway aura (identical on genuine and decoy doors — zero giveaway difference)
-	canvas.draw_rect(
-		Rect2(dx - 3.0, dy - 3.0, dw + 6.0, dh + 3.0),
-		Color(1.0, 0.824, 0.110, (0.08 + 0.04 * breath) * a)
-	)
-
-	# Outer golden pixel frame
+	# Outer crisp dark outline + golden pixel frame (identical on genuine & decoy doors)
+	canvas.draw_rect(Rect2(dx - 1.0, dy - 1.0, dw + 2.0, dh + 1.0), Color(0.051, 0.035, 0.024, a))
 	canvas.draw_rect(Rect2(dx, dy, dw, dh), Color(COL_FRAME_GOLD.r, COL_FRAME_GOLD.g, COL_FRAME_GOLD.b, a))
 	canvas.draw_rect(Rect2(dx + 1.0, dy + 1.0, dw - 2.0, 2.0), Color(COL_FRAME_LIGHT.r, COL_FRAME_LIGHT.g, COL_FRAME_LIGHT.b, a))
 

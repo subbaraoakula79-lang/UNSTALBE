@@ -14,14 +14,15 @@ const ROOM_H: float = 360.0
 
 const MOVE_SPEED: float = 212.0
 const GROUND_ACCEL: float = 2300.0
-const GROUND_DECEL: float = 2900.0
+const GROUND_DECEL: float = 3600.0
 const ICE_DECEL: float = 320.0
 const AIR_ACCEL: float = 1720.0
 const JUMP_SPEED: float = 376.0
 const JUMP_HOLD_BOOST: float = 225.0
-const VARIABLE_JUMP_CUT: float = 0.68
-const MIN_JUMP_THRUST_TIME: float = 0.115
+const VARIABLE_JUMP_CUT: float = 0.52
+const MIN_JUMP_THRUST_TIME: float = 0.075
 const GRAVITY_ACCEL: float = 920.0
+const FALL_GRAVITY_MULT: float = 1.38
 const MAX_FALL_SPEED: float = 520.0
 const COYOTE_TIME_MAX: float = 0.135
 const JUMP_BUFFER_MAX: float = 0.15
@@ -74,6 +75,16 @@ var door_entry_start_pos: Vector2 = Vector2.ZERO
 var door_entry_target_pos: Vector2 = Vector2.ZERO
 var player_visual_scale: float = 1.0
 var player_visual_alpha: float = 1.0
+var vis_squash_x: float = 1.0
+var vis_squash_y: float = 1.0
+var hitstop_timer: float = 0.0
+var shake_timer: float = 0.0
+var shake_mag: float = 0.0
+var pre_land_svy: float = 0.0
+var spike_spark_timer: float = 0.0
+var _auto_advance_pending: bool = false
+var _auto_advance_timer: float = 0.0
+var _auto_advance_next_id: String = ""
 
 # Room runtime entities (zero key switches, zero simultaneous fake doors)
 var platforms: Array[Dictionary] = []
@@ -87,9 +98,9 @@ var activated_checkpoint_ids: Dictionary = {}
 var boss_state: Dictionary = {}
 var status_banner: String = ""
 var status_banner_timer: float = 0.0
-var fragment_pos: Vector2 = Vector2(-999, -999)
 var fragment_collected: bool = false
 var particles: Array[Dictionary] = []
+var shadow_trail: Array[Dictionary] = []
 var chaos_bridges_spawned: bool = false
 var chaos_shifted: bool = false
 var teleport_cooldown: float = 0.0
@@ -124,6 +135,7 @@ var _sb_pause_active: StyleBoxFlat = null
 var _sb_stage_badge: StyleBoxFlat = null
 var _sb_toast: StyleBoxFlat = null
 var _control_editor: ControlEditor = null
+var _control_editor_return_to: String = "pause" # "pause" | "settings"
 
 # Overlay UI
 @onready var overlay_layer: CanvasLayer = $OverlayLayer
@@ -151,6 +163,7 @@ func _ready() -> void:
 	get_tree().root.size_changed.connect(_apply_safe_area_controls)
 	if SettingsManager.has_signal("settings_changed"):
 		SettingsManager.settings_changed.connect(_on_settings_changed)
+	AudioManager.set_screen_context("gameplay", true)
 	_load_room(ProgressManager.current_level_id)
 
 func _setup_control_editor() -> void:
@@ -159,14 +172,28 @@ func _setup_control_editor() -> void:
 	overlay_layer.add_child(_control_editor)
 	_control_editor.editor_saved.connect(func(_s: Dictionary):
 		_apply_safe_area_controls()
-		if is_settings_open:
-			_rebuild_pause_settings()
+		_restore_after_control_editor()
 		queue_redraw()
 	)
 	_control_editor.editor_closed.connect(func():
-		if is_settings_open:
-			_rebuild_pause_settings()
+		_restore_after_control_editor()
 	)
+
+func _restore_after_control_editor() -> void:
+	_clear_touches()
+	if _control_editor_return_to == "settings":
+		is_settings_open = true
+		settings_panel.visible = true
+		pause_panel.visible = false
+		modal_dimmer.visible = true
+		AudioManager.set_screen_context("settings", true)
+		_rebuild_pause_settings()
+	elif is_paused_room:
+		is_settings_open = false
+		settings_panel.visible = false
+		pause_panel.visible = true
+		modal_dimmer.visible = true
+		AudioManager.set_screen_context("pause", true)
 
 func _on_settings_changed(_s: Dictionary) -> void:
 	_apply_safe_area_controls()
@@ -176,7 +203,7 @@ func _on_settings_changed(_s: Dictionary) -> void:
 
 func _notification(what: int) -> void:
 	match what:
-		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT:
+		NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 			_clear_touches()
 			if not is_level_cleared and not is_entering_door:
 				_set_paused(true)
@@ -196,15 +223,14 @@ func _notification(what: int) -> void:
 				_set_paused(not is_paused_room)
 
 func _style_overlays() -> void:
-	# 1:1 Web Architectural Amber Modal Cards (Pause, Stage Cleared, Trap Triggered) & Dark Settings Card
-	UITheme.style_panel(pause_panel, UITheme.BG_SANDSTONE, UITheme.BG_PRIMARY, 4, 24, 20, 16)
-	UITheme.style_panel(settings_panel, UITheme.BG_PRIMARY, UITheme.BG_DARKEST, 3, 22, 18, 14)
-	UITheme.style_panel(clear_panel, UITheme.BG_SANDSTONE, UITheme.BG_PRIMARY, 4, 24, 20, 16)
+	# Elevated Neo-Retro Arcade Console Modal Cards floating cleanly over the sunlit chamber
+	UITheme.style_panel(pause_panel, UITheme.BG_PRIMARY, UITheme.ACCENT_YELLOW, 2, 22, 18, 14)
+	UITheme.style_panel(settings_panel, UITheme.BG_PRIMARY, UITheme.ACCENT_YELLOW, 2, 22, 18, 14)
+	UITheme.style_panel(clear_panel, UITheme.BG_PRIMARY, UITheme.ACCENT_YELLOW, 2, 24, 20, 14)
 	if gameover_panel != null:
-		UITheme.style_panel(gameover_panel, UITheme.BG_SANDSTONE, UITheme.BG_PRIMARY, 4, 24, 20, 16)
+		UITheme.style_panel(gameover_panel, UITheme.BG_PRIMARY, UITheme.DANGER, 2, 24, 20, 14)
 
-	UITheme.style_ghost_button(settings_back_btn, 16)
-	settings_back_btn.icon = UITheme.get_button_icon("back", 16, UITheme.TEXT_MAIN)
+	UITheme.style_square_back_button(settings_back_btn, 44.0)
 
 	var settings_title: Label = settings_panel.get_node_or_null("VBox/Header/TitleLabel")
 	if settings_title != null:
@@ -212,52 +238,56 @@ func _style_overlays() -> void:
 
 	var pause_title: Label = pause_panel.get_node_or_null("VBox/TitleLabel")
 	if pause_title != null:
-		UITheme.apply_label(pause_title, 28, UITheme.TEXT_MAIN, 900, 3)
-		pause_title.add_theme_stylebox_override("normal", UITheme.make_stylebox(UITheme.BG_PRIMARY, UITheme.BG_DARKEST, 2, 16, 8, 10, 0))
-	UITheme.apply_label(pause_subtitle, 15, UITheme.BG_PRIMARY, 800, 1)
+		UITheme.apply_label(pause_title, 26, UITheme.ACCENT_YELLOW, 900, 3)
+	UITheme.apply_label(pause_subtitle, 14, UITheme.TEXT_SECONDARY, 700, 1)
 
 	var resume_btn: Button = pause_panel.get_node_or_null("VBox/ResumeButton")
 	var restart_btn: Button = pause_panel.get_node_or_null("VBox/RestartButton")
+	var p_edit_ctrl_btn: Button = pause_panel.get_node_or_null("VBox/EditControlsButton")
 	var p_settings_btn: Button = pause_panel.get_node_or_null("VBox/SettingsButton")
 	var p_menu_btn: Button = pause_panel.get_node_or_null("VBox/MenuButton")
+	var p_exit_btn: Button = pause_panel.get_node_or_null("VBox/ExitButton")
 	if resume_btn != null:
-		UITheme.style_primary_button(resume_btn, 20)
+		UITheme.style_primary_button(resume_btn, 19)
 	if restart_btn != null:
-		UITheme.style_secondary_button(restart_btn, 17, UITheme.BG_PRIMARY)
+		UITheme.style_secondary_button(restart_btn, 16, UITheme.HAIRLINE_LIGHT)
+	if p_edit_ctrl_btn != null:
+		UITheme.style_secondary_button(p_edit_ctrl_btn, 16, UITheme.ACCENT_YELLOW)
+		p_edit_ctrl_btn.add_theme_color_override("font_color", UITheme.ACCENT_YELLOW)
 	if p_settings_btn != null:
-		UITheme.style_secondary_button(p_settings_btn, 17, UITheme.BG_PRIMARY)
-		p_settings_btn.add_theme_color_override("font_color", UITheme.ACCENT_YELLOW)
+		UITheme.style_secondary_button(p_settings_btn, 16, UITheme.HAIRLINE_LIGHT)
+		p_settings_btn.add_theme_color_override("font_color", UITheme.TEXT_MAIN)
 	if p_menu_btn != null:
-		UITheme.style_state_button(p_menu_btn, UITheme.BG_SECONDARY, UITheme.SURFACE_HOVER, UITheme.TEXT_MAIN, UITheme.BG_PRIMARY, 2, 17, 800, 12, 3)
+		UITheme.style_state_button(p_menu_btn, UITheme.BG_SECONDARY, UITheme.SURFACE_HOVER, UITheme.TEXT_MAIN, UITheme.HAIRLINE_LIGHT, 2, 16, 700, 8, 2)
+	if p_exit_btn != null:
+		UITheme.style_danger_button(p_exit_btn, false, 15)
 
 	UITheme.apply_label(clear_title, 28, UITheme.ACCENT_YELLOW, 900, 2)
-	clear_title.add_theme_stylebox_override("normal", UITheme.make_stylebox(UITheme.BG_PRIMARY, UITheme.BG_DARKEST, 2, 16, 8, 10, 0))
-	UITheme.apply_label(clear_subtitle, 16, UITheme.BG_PRIMARY, 900, 1)
+	UITheme.apply_label(clear_subtitle, 16, UITheme.TEXT_SECONDARY, 800, 1)
 	var c_replay_btn: Button = clear_panel.get_node_or_null("VBox/SecondaryRow/ReplayButton")
 	var c_menu_btn: Button = clear_panel.get_node_or_null("VBox/SecondaryRow/MenuButton")
 	if next_btn != null:
 		UITheme.style_primary_button(next_btn, 21)
 	if c_replay_btn != null:
-		UITheme.style_secondary_button(c_replay_btn, 16, UITheme.BG_PRIMARY)
+		UITheme.style_secondary_button(c_replay_btn, 16, UITheme.HAIRLINE_LIGHT)
 	if c_menu_btn != null:
-		UITheme.style_state_button(c_menu_btn, UITheme.BG_SECONDARY, UITheme.SURFACE_HOVER, UITheme.TEXT_MAIN, UITheme.BG_PRIMARY, 2, 16, 800, 12, 3)
+		UITheme.style_state_button(c_menu_btn, UITheme.BG_SECONDARY, UITheme.SURFACE_HOVER, UITheme.TEXT_MAIN, UITheme.HAIRLINE_LIGHT, 2, 16, 700, 8, 2)
 
 	if gameover_panel != null:
-		UITheme.apply_label(gameover_title, 26, UITheme.TEXT_MAIN, 900, 2)
-		gameover_title.add_theme_stylebox_override("normal", UITheme.make_stylebox(UITheme.DANGER_DARK, UITheme.BG_PRIMARY, 2, 14, 8, 10, 0))
-		UITheme.apply_label(gameover_subtitle, 15, UITheme.BG_PRIMARY, 800, 1)
+		UITheme.apply_label(gameover_title, 26, UITheme.DANGER, 900, 2)
+		UITheme.apply_label(gameover_subtitle, 15, UITheme.TEXT_SECONDARY, 700, 1)
 		var g_retry_btn: Button = gameover_panel.get_node_or_null("VBox/RetryButton")
 		var g_menu_btn: Button = gameover_panel.get_node_or_null("VBox/MenuButton")
 		if g_retry_btn != null:
 			UITheme.style_primary_button(g_retry_btn, 20)
 		if g_menu_btn != null:
-			UITheme.style_secondary_button(g_menu_btn, 17, UITheme.BG_PRIMARY)
+			UITheme.style_secondary_button(g_menu_btn, 17, UITheme.HAIRLINE_LIGHT)
 
-	# Cached HUD pills matching Web 1:1 (rounded-xl dark espresso with #4D3B29 border & drop shadow)
-	_sb_pause_idle = UITheme.make_stylebox(Color(0.094, 0.071, 0.047, 0.92), UITheme.HAIRLINE_LIGHT, 2, 0, 0, 42, 3)
-	_sb_pause_active = UITheme.make_stylebox(UITheme.ACCENT_YELLOW, UITheme.BG_PRIMARY, 2, 0, 0, 42, 0)
-	_sb_stage_badge = UITheme.make_stylebox(Color(0.094, 0.071, 0.047, 0.92), UITheme.HAIRLINE_LIGHT, 2, 14, 6, 12, 3)
-	_sb_toast = UITheme.make_stylebox(UITheme.BG_PRIMARY, UITheme.DANGER, 2, 0, 0, 10, 3)
+	# Crisp Obsidian-Slate + Gold HUD micro-badge & Pause button styles
+	_sb_pause_idle = UITheme.make_stylebox(Color(0.067, 0.082, 0.114, 0.90), UITheme.HAIRLINE_LIGHT, 2, 0, 0, 10, 2)
+	_sb_pause_active = UITheme.make_stylebox(UITheme.ACCENT_YELLOW, UITheme.BG_DARKEST, 2, 0, 0, 10, 0)
+	_sb_stage_badge = UITheme.make_stylebox(Color(0.067, 0.082, 0.114, 0.90), UITheme.ACCENT_YELLOW, 2, 0, 0, 10, 2)
+	_sb_toast = null
 
 func _get_viewport_size() -> Vector2:
 	var vp: Vector2 = get_viewport_rect().size
@@ -311,18 +341,11 @@ func _compact_dialog_buttons(panel: PanelContainer, btn_h: float, sep: int, pad_
 func _apply_safe_area_controls() -> void:
 	var vp: Vector2 = _get_viewport_size()
 	var v_ratio: float = vp.y / 1080.0
-	var pad_l: float = maxf(18.0, 40.0 * v_ratio)
-	var pad_r: float = maxf(18.0, 40.0 * v_ratio)
-	var pad_t: float = maxf(14.0, 22.0 * v_ratio)
-	var pad_b: float = maxf(18.0, 30.0 * v_ratio)
-
-	var safe_rect: Rect2i = DisplayServer.get_display_safe_area()
-	var scr: Vector2i = DisplayServer.screen_get_size()
-	if scr.x > 0 and scr.y > 0:
-		pad_l = maxf(pad_l, (float(safe_rect.position.x) / float(scr.x)) * vp.x)
-		pad_r = maxf(pad_r, (float(scr.x - safe_rect.end.x) / float(scr.x)) * vp.x)
-		pad_t = maxf(pad_t, (float(safe_rect.position.y) / float(scr.y)) * vp.y)
-		pad_b = maxf(pad_b, (float(scr.y - safe_rect.end.y) / float(scr.y)) * vp.y)
+	var pads: Dictionary = SettingsManager.get_gameplay_safe_pads(vp)
+	var pad_l: float = float(pads["l"])
+	var pad_r: float = float(pads["r"])
+	var pad_t: float = float(pads["t"])
+	var pad_b: float = float(pads["b"])
 
 	var touch_rects: Dictionary = SettingsManager.compute_touch_rects(vp, pad_l, pad_r, pad_t, pad_b)
 	rect_left = touch_rects["left"]
@@ -331,30 +354,30 @@ func _apply_safe_area_controls() -> void:
 	touch_shapes = touch_rects.get("shapes", {"left": "circle", "right": "circle", "jump": "circle"})
 	touch_opacities = touch_rects.get("opacities", {"left": SettingsManager.button_opacity, "right": SettingsManager.button_opacity, "jump": SettingsManager.button_opacity})
 
-	# Strictly aligned Gameplay HUD: Level Info badge, Restart, and Pause share identical height & horizontal centerline
-	var hud_h: float = clampf(60.0 * v_ratio, 42.0, 66.0)
+	# Minimal Gameplay HUD (PDF Sec 11): ONLY current level number badge (top-left) and Pause button (top-right)
+	var hud_h: float = clampf(56.0 * v_ratio, 42.0, 62.0)
 	var hud_gap: float = clampf(12.0 * v_ratio, 8.0, 16.0)
 	rect_pause = Rect2(vp.x - pad_r - hud_h, pad_t, hud_h, hud_h)
-	rect_restart = Rect2(rect_pause.position.x - hud_gap - hud_h, pad_t, hud_h, hud_h)
+	rect_restart = Rect2(0.0, 0.0, 0.0, 0.0)
 
 	stage_badge_pos = Vector2(pad_l, pad_t)
-	var max_badge_w: float = maxf(180.0, rect_restart.position.x - pad_l - hud_gap)
-	stage_badge_size = Vector2(minf(maxf(220.0, 320.0 * v_ratio), max_badge_w), hud_h)
+	var max_badge_w: float = maxf(116.0, rect_pause.position.x - pad_l - hud_gap)
+	stage_badge_size = Vector2(minf(maxf(120.0, 152.0 * v_ratio), max_badge_w), hud_h)
 
 	# Compact dialog button heights & padding on 800x480 screens, full-size on 1080p+
 	var compact_ui: bool = vp.y < 600.0
-	var dlg_btn_h: float = 40.0 if compact_ui else clampf(54.0 * maxf(0.85, v_ratio), 46.0, 58.0)
-	var dlg_sep: int = 10 if compact_ui else 14
-	var dlg_pad_x: int = 18 if compact_ui else 28
-	var dlg_pad_y: int = 14 if compact_ui else 24
+	var dlg_btn_h: float = 34.0 if compact_ui else clampf(44.0 * maxf(0.85, v_ratio), 40.0, 48.0)
+	var dlg_sep: int = 6 if compact_ui else 10
+	var dlg_pad_x: int = 16 if compact_ui else 24
+	var dlg_pad_y: int = 12 if compact_ui else 18
 	_compact_dialog_buttons(pause_panel, dlg_btn_h, dlg_sep, dlg_pad_x, dlg_pad_y)
-	_compact_dialog_buttons(clear_panel, dlg_btn_h, dlg_sep, dlg_pad_x, dlg_pad_y)
-	_compact_dialog_buttons(gameover_panel, dlg_btn_h, dlg_sep, dlg_pad_x, dlg_pad_y)
+	_compact_dialog_buttons(clear_panel, dlg_btn_h + 4.0, dlg_sep + 2, dlg_pad_x, dlg_pad_y)
+	_compact_dialog_buttons(gameover_panel, dlg_btn_h + 4.0, dlg_sep + 2, dlg_pad_x, dlg_pad_y)
 
 	# Clamp and center all modal overlays safely inside viewport safe areas
-	var dialog_w: float = clampf(480.0 * maxf(0.82, v_ratio), 320.0, 520.0)
-	var dialog_h_scale: float = clampf(v_ratio, 0.72, 1.05)
-	_fit_centered_overlay(pause_panel, vp, pad_l, pad_r, pad_t, pad_b, dialog_w, 440.0 * dialog_h_scale)
+	var dialog_w: float = clampf(470.0 * maxf(0.82, v_ratio), 320.0, 510.0)
+	var dialog_h_scale: float = clampf(v_ratio, 0.74, 1.05)
+	_fit_centered_overlay(pause_panel, vp, pad_l, pad_r, pad_t, pad_b, dialog_w, 510.0 * dialog_h_scale)
 	_fit_centered_overlay(settings_panel, vp, pad_l, pad_r, pad_t, pad_b, minf(1140.0, vp.x - pad_l - pad_r), minf(680.0, vp.y - pad_t - pad_b))
 	_fit_centered_overlay(clear_panel, vp, pad_l, pad_r, pad_t, pad_b, dialog_w, 336.0 * dialog_h_scale)
 	_fit_centered_overlay(gameover_panel, vp, pad_l, pad_r, pad_t, pad_b, dialog_w, 340.0 * dialog_h_scale)
@@ -379,6 +402,16 @@ func _load_room(level_id: String, keep_checkpoint: bool = false) -> void:
 	door_entry_timer = 0.0
 	player_visual_scale = 1.0
 	player_visual_alpha = 1.0
+	vis_squash_x = 1.0
+	vis_squash_y = 1.0
+	hitstop_timer = 0.0
+	shake_timer = 0.0
+	shake_mag = 0.0
+	pre_land_svy = 0.0
+	spike_spark_timer = 0.0
+	_auto_advance_pending = false
+	_auto_advance_timer = 0.0
+	_auto_advance_next_id = ""
 	transition_alpha = 0.0 if SettingsManager.reduced_motion else 1.0
 	chaos_bridges_spawned = false
 	chaos_shifted = false
@@ -410,7 +443,7 @@ func _load_room(level_id: String, keep_checkpoint: bool = false) -> void:
 		px = float(sp.get("x", 48))
 		py = float(sp.get("y", 200))
 		fragment_collected = false
-	cam_x = clampf(px + pw * 0.5 - ROOM_W * 0.44, 0.0, maxf(0.0, room_w - ROOM_W))
+	cam_x = clampf(px + pw * 0.5 - ROOM_W * 0.42, 0.0, maxf(0.0, room_w - ROOM_W))
 	cam_y = clampf(py + ph * 0.5 - ROOM_H * 0.5, 0.0, maxf(0.0, room_h - ROOM_H))
 	pvx = 0.0
 	pvy = 0.0
@@ -426,34 +459,10 @@ func _load_room(level_id: String, keep_checkpoint: bool = false) -> void:
 	death_timer = 0.0
 	death_reason = ""
 	particles.clear()
+	shadow_trail.clear()
 
-	# Boss Encounter State (Level 20: The Core Warden)
+	# No boss fight in any level (including Level 20 — FINAL LIE)
 	boss_state.clear()
-	var bcfg: Variant = level_def.get("bossConfig", null)
-	if typeof(bcfg) == TYPE_DICTIONARY:
-		var phases: Array = bcfg.get("phases", [])
-		var init_phase: int = int(active_checkpoint.get("bossPhase", 1)) if (keep_checkpoint and not active_checkpoint.is_empty()) else 1
-		var phase_info: Dictionary = {}
-		for ph_raw in phases:
-			if typeof(ph_raw) == TYPE_DICTIONARY and int(ph_raw.get("phase", 0)) == init_phase:
-				phase_info = ph_raw
-				break
-		if phase_info.is_empty() and phases.size() > 0 and typeof(phases[0]) == TYPE_DICTIONARY:
-			phase_info = phases[0]
-		var b_start_x: float = float(bcfg.get("startX", 0))
-		var b_end_x: float = float(bcfg.get("endX", room_w))
-		boss_state = {
-			"active": px >= b_start_x and px < b_end_x,
-			"defeated": px >= b_end_x,
-			"name": str(bcfg.get("name", "THE CORE WARDEN")),
-			"phase": init_phase,
-			"max_phases": phases.size(),
-			"x": px + 180.0,
-			"y": 92.0,
-			"pulse_timer": 0.0,
-			"label": str(phase_info.get("label", bcfg.get("name", "THE CORE WARDEN"))),
-			"core_color": str(phase_info.get("coreColor", "#E63946"))
-		}
 
 	# Platforms
 	platforms.clear()
@@ -554,6 +563,7 @@ func _load_room(level_id: String, keep_checkpoint: bool = false) -> void:
 			"follow_pattern": follow_pattern,
 			"follow_phase": "DORMANT",
 			"emerge_progress": 0.0 if initially_dormant else 1.0,
+			"active_age": 0.0 if initially_dormant else 0.1,
 			"sweep_completed": false,
 			"is_fake_decoy": is_fake_decoy
 		}
@@ -563,12 +573,6 @@ func _load_room(level_id: String, keep_checkpoint: bool = false) -> void:
 
 	# Sequential Door Appearance System (strictly at most 1 visible door at any moment)
 	door_seq.setup(level_def)
-
-	var frag: Variant = level_def.get("fragment", null)
-	if typeof(frag) == TYPE_DICTIONARY:
-		fragment_pos = Vector2(float(frag.get("x", -999)), float(frag.get("y", -999)))
-	else:
-		fragment_pos = Vector2(-999, -999)
 
 	queue_redraw()
 
@@ -616,7 +620,7 @@ func _recompute_touch_flags() -> void:
 func _hit_touch_action(vp_pos: Vector2, pad_slop: float = 0.0) -> String:
 	if rect_pause.grow(pad_slop * 0.5).has_point(vp_pos):
 		return "pause"
-	if rect_restart.grow(pad_slop * 0.5).has_point(vp_pos):
+	if rect_restart.size.x > 0.0 and rect_restart.grow(pad_slop * 0.5).has_point(vp_pos):
 		return "restart"
 	if SettingsManager.touch_controls_visible:
 		if SettingsManager.hit_test_touch_pad(vp_pos, rect_left, str(touch_shapes.get("left", "circle")), pad_slop):
@@ -685,7 +689,21 @@ func _input(event: InputEvent) -> void:
 		if act == "left" or act == "right" or act == "jump":
 			touch_fingers[evd.index] = act
 		else:
-			touch_fingers.erase(evd.index)
+			# Continuous Left <-> Right thumb slide across small gap without losing grip
+			var prev_act: String = str(touch_fingers.get(evd.index, ""))
+			if SettingsManager.touch_controls_visible and (prev_act == "left" or prev_act == "right"):
+				var min_dpad_y: float = minf(rect_left.position.y, rect_right.position.y) - 44.0
+				var max_dpad_y: float = maxf(rect_left.end.y, rect_right.end.y) + 44.0
+				var min_dpad_x: float = minf(rect_left.position.x, rect_right.position.x) - 36.0
+				var max_dpad_x: float = maxf(rect_left.end.x, rect_right.end.x) + 36.0
+				if evd.position.y >= min_dpad_y and evd.position.y <= max_dpad_y and evd.position.x >= min_dpad_x and evd.position.x <= max_dpad_x:
+					var dl: float = absf(evd.position.x - rect_left.get_center().x)
+					var dr: float = absf(evd.position.x - rect_right.get_center().x)
+					touch_fingers[evd.index] = "left" if dl <= dr else "right"
+				else:
+					touch_fingers.erase(evd.index)
+			else:
+				touch_fingers.erase(evd.index)
 		_recompute_touch_flags()
 	elif event.is_action_pressed("restart"):
 		_trigger_manual_reset()
@@ -694,16 +712,36 @@ func _input(event: InputEvent) -> void:
 		_set_paused(true)
 
 func _physics_process(delta: float) -> void:
+	if _auto_advance_pending:
+		_auto_advance_timer = maxf(0.0, _auto_advance_timer - delta)
+		if not SettingsManager.reduced_motion:
+			transition_alpha = clampf(1.0 - (_auto_advance_timer / 0.28), 0.0, 1.0)
+		if _auto_advance_timer <= 0.0:
+			var next_lvl: String = _auto_advance_next_id
+			_auto_advance_pending = false
+			_auto_advance_next_id = ""
+			_load_room(next_lvl)
+			return
+		queue_redraw()
+		return
+
 	if transition_alpha > 0.0 and not is_entering_door:
 		transition_alpha = maxf(0.0, transition_alpha - delta * 4.8)
 	if restart_flash_timer > 0.0:
 		restart_flash_timer = maxf(0.0, restart_flash_timer - delta)
+	if shake_timer > 0.0:
+		shake_timer = maxf(0.0, shake_timer - delta)
 
 	if is_paused_room or is_level_cleared:
 		queue_redraw()
 		return
 
 	var dt: float = minf(delta, 0.05)
+	if hitstop_timer > 0.0:
+		hitstop_timer = maxf(0.0, hitstop_timer - dt)
+		queue_redraw()
+		return
+
 	_step_simulation(dt)
 	queue_redraw()
 
@@ -713,19 +751,24 @@ func _aabb(ax: float, ay: float, aw: float, ah: float, bx: float, by: float, bw:
 func _kill_player(reason: String) -> void:
 	if is_dead or is_entering_door or is_level_cleared:
 		return
+	_clear_touches()
 	is_dead = true
 	death_count += 1
 	death_timer = 0.28 # Quick crisp retry cadence
 	death_reason = reason
+	if not SettingsManager.reduced_motion:
+		hitstop_timer = 0.042
+		shake_timer = 0.14
+		shake_mag = 3.5
 	AudioManager.play_sfx("player_death")
 	var spark_colors: Array[Color] = [UITheme.DANGER, UITheme.TEXT_MAIN, UITheme.ACCENT_YELLOW]
-	for i in range(12):
-		var ang: float = (TAU / 12.0) * float(i)
+	for i in range(14):
+		var ang: float = (TAU / 14.0) * float(i)
 		particles.append({
 			"x": px + pw * 0.5,
 			"y": py + ph * 0.5,
-			"vx": cos(ang) * 145.0,
-			"vy": sin(ang) * 145.0 - 42.0,
+			"vx": cos(ang) * 155.0,
+			"vy": sin(ang) * 155.0 - 44.0,
 			"life": 0.28,
 			"color": spark_colors[i % spark_colors.size()]
 		})
@@ -734,6 +777,7 @@ func show_game_over_overlay(reason: String = "") -> void:
 	if gameover_panel == null:
 		return
 	_clear_touches()
+	AudioManager.set_screen_context("game_over", true)
 	if reason != "":
 		gameover_subtitle.text = reason
 	elif death_reason != "":
@@ -853,6 +897,9 @@ func _step_simulation(dt: float) -> void:
 		if status_banner_timer <= 0.0:
 			status_banner = ""
 
+	vis_squash_x = lerpf(vis_squash_x, 1.0, clampf(14.0 * dt, 0.0, 1.0))
+	vis_squash_y = lerpf(vis_squash_y, 1.0, clampf(14.0 * dt, 0.0, 1.0))
+
 	# Update particles
 	for i in range(particles.size() - 1, -1, -1):
 		var pt: Dictionary = particles[i]
@@ -877,6 +924,7 @@ func _step_simulation(dt: float) -> void:
 	spawn_grace = maxf(0.0, spawn_grace - dt)
 	bounce_air_lock = maxf(0.0, bounce_air_lock - dt)
 	teleport_cooldown = maxf(0.0, teleport_cooldown - dt)
+	spike_spark_timer = maxf(0.0, spike_spark_timer - dt)
 
 	# 0. Evaluate Positional Chaos Events (zero key dependencies)
 	var active_door_r: Rect2 = door_seq.get_active_door_rect()
@@ -1028,6 +1076,9 @@ func _step_simulation(dt: float) -> void:
 					plat["y"] = ty
 					plat["crush_phase"] = "HOLDING"
 					plat["crush_timer"] = 0.72
+					if not SettingsManager.reduced_motion:
+						shake_timer = 0.10
+						shake_mag = 2.0
 			elif phs == "HOLDING":
 				plat["crush_timer"] = float(plat["crush_timer"]) - dt
 				if float(plat["crush_timer"]) <= 0.0:
@@ -1145,7 +1196,8 @@ func _step_simulation(dt: float) -> void:
 
 	var target_svx: float = raw_dir * MOVE_SPEED * spd_mult
 	var decel_rate: float = ICE_DECEL if active_surface == "ICE_SLIPPERY" else GROUND_DECEL
-	var accel: float = (decel_rate if raw_dir == 0.0 else GROUND_ACCEL) if on_ground else AIR_ACCEL
+	var is_reversing: bool = raw_dir != 0.0 and absf(svx) > 1.0 and signf(raw_dir) != signf(svx)
+	var accel: float = (decel_rate if (raw_dir == 0.0 or is_reversing) else GROUND_ACCEL) if on_ground else AIR_ACCEL
 	svx = move_toward(svx, target_svx, accel * dt)
 
 	# 3. Coyote Time, Jump Buffer & Variable Jump (in screen-vertical space)
@@ -1169,6 +1221,18 @@ func _step_simulation(dt: float) -> void:
 		coyote_timer = 0.0
 		jump_air_timer = 0.0
 		jumped_now = true
+		vis_squash_x = 0.84
+		vis_squash_y = 1.18
+		if not SettingsManager.reduced_motion:
+			for di in range(2):
+				particles.append({
+					"x": px + pw * 0.5 + (-3.0 if di == 0 else 3.0),
+					"y": py + ph - 1.0,
+					"vx": -28.0 if di == 0 else 28.0,
+					"vy": -32.0,
+					"life": 0.16,
+					"color": Color("#211710")
+				})
 		AudioManager.play_sfx("jump")
 
 	if not on_ground and jump_held and jump_air_timer < 0.15:
@@ -1178,7 +1242,8 @@ func _step_simulation(dt: float) -> void:
 		if svy < 0.0:
 			svy *= VARIABLE_JUMP_CUT
 
-	svy = minf(svy + GRAVITY_ACCEL * dt, MAX_FALL_SPEED)
+	var grav_eff: float = GRAVITY_ACCEL * (FALL_GRAVITY_MULT if (not on_ground and (svy > 0.0 or not jump_held)) else 1.0)
+	svy = minf(svy + grav_eff * dt, MAX_FALL_SPEED)
 
 	# 4. Carry player on moving floor + horizontal collision + 6px ledge step-up
 	var was_on_ground: bool = on_ground
@@ -1232,6 +1297,7 @@ func _step_simulation(dt: float) -> void:
 	px = clampf(px, 0.0, maxf(0.0, room_w - pw))
 
 	# 5. Vertical movement + 6px head-bonk corner correction + bounce pads
+	pre_land_svy = svy
 	var v_delta: float = svy * dt
 	var v_steps: int = 2 if absf(v_delta) > 7.0 else 1
 	var step_dv: float = v_delta / float(v_steps)
@@ -1274,6 +1340,21 @@ func _step_simulation(dt: float) -> void:
 						px = (float(plat["x"]) + float(plat["w"])) if world_vx < 0.0 else (float(plat["x"]) - pw)
 
 				if on_ground:
+					if not was_on_ground and pre_land_svy > 120.0:
+						vis_squash_x = 1.20
+						vis_squash_y = 0.80
+						if not SettingsManager.reduced_motion:
+							for lj in range(3):
+								particles.append({
+									"x": px + pw * 0.5 + float(lj - 1) * 4.0,
+									"y": py + ph - 1.0,
+									"vx": float(lj - 1) * 34.0,
+									"vy": -26.0 - float(lj % 2) * 14.0,
+									"life": 0.16,
+									"color": Color("#211710")
+								})
+						if pre_land_svy > 180.0:
+							AudioManager.play_sfx("land")
 					var pd: Dictionary = plat["def"]
 					var pid_land: String = str(pd.get("id", ""))
 					if pid_land != "":
@@ -1326,7 +1407,7 @@ func _step_simulation(dt: float) -> void:
 		_kill_player("FELL INTO SUDDEN PIT!")
 		return
 
-	# 5b. Checkpoints, Level 20 Boss State, Teleport Pads & Optional World Fragment
+	# 5b. Checkpoints & Teleport Pads
 	for cp_raw in level_def.get("checkpoints", []):
 		var cp: Dictionary = cp_raw
 		var cpid: String = str(cp.get("id", ""))
@@ -1342,46 +1423,11 @@ func _step_simulation(dt: float) -> void:
 				"y": float(cp.get("y", 0)),
 				"spawnX": float(cp.get("spawnX", px)),
 				"spawnY": float(cp.get("spawnY", py)),
-				"bossPhase": int(cp.get("bossPhase", 1)),
 				"fragmentCollected": fragment_collected
 			}
 			status_banner = str(cp.get("label", "CHECKPOINT SAVED"))
 			status_banner_timer = 1.15
 			AudioManager.play_sfx("switch")
-
-	if not boss_state.is_empty():
-		var bcfg_s: Variant = level_def.get("bossConfig", null)
-		if typeof(bcfg_s) == TYPE_DICTIONARY:
-			boss_state["pulse_timer"] = float(boss_state.get("pulse_timer", 0.0)) + dt
-			var b_end_x: float = float(bcfg_s.get("endX", room_w))
-			var b_start_x: float = float(bcfg_s.get("startX", 0.0))
-			if not bool(boss_state.get("defeated", false)) and px >= b_end_x:
-				boss_state["defeated"] = true
-				boss_state["active"] = false
-				status_banner = "CORE WARDEN SHATTERED!"
-				status_banner_timer = 1.5
-				AudioManager.play_sfx("trap_activate")
-			elif not bool(boss_state.get("defeated", false)) and px >= b_start_x:
-				boss_state["active"] = true
-				for ph_raw in bcfg_s.get("phases", []):
-					var ph_d: Dictionary = ph_raw
-					if px >= float(ph_d.get("minX", 0.0)) and px < float(ph_d.get("maxX", 99999.0)):
-						var new_p: int = int(ph_d.get("phase", 1))
-						if int(boss_state.get("phase", 1)) != new_p:
-							boss_state["phase"] = new_p
-							boss_state["label"] = str(ph_d.get("label", ""))
-							boss_state["core_color"] = str(ph_d.get("coreColor", "#E63946"))
-							status_banner = str(ph_d.get("label", ""))
-							status_banner_timer = 1.3
-							AudioManager.play_sfx("trap_activate")
-						else:
-							boss_state["label"] = str(ph_d.get("label", ""))
-							boss_state["core_color"] = str(ph_d.get("coreColor", boss_state.get("core_color", "#E63946")))
-						break
-				var target_bx: float = clampf(px + 150.0, b_start_x + 120.0, b_end_x - 40.0)
-				var target_by: float = 84.0 + sin(elapsed_time * 2.4) * 14.0
-				boss_state["x"] = lerpf(float(boss_state.get("x", target_bx)), target_bx, clampf(dt * 4.5, 0.0, 1.0))
-				boss_state["y"] = lerpf(float(boss_state.get("y", target_by)), target_by, clampf(dt * 4.5, 0.0, 1.0))
 
 	if teleport_cooldown <= 0.0:
 		for tp in teleport_pads:
@@ -1395,15 +1441,6 @@ func _step_simulation(dt: float) -> void:
 				teleport_cooldown = 0.65
 				AudioManager.play_sfx("switch")
 				break
-
-	if not fragment_collected and fragment_pos.x > 0.0:
-		if Vector2(px + pw * 0.5 - fragment_pos.x, py + ph * 0.5 - fragment_pos.y).length() <= 18.0:
-			fragment_collected = true
-			if not active_checkpoint.is_empty():
-				active_checkpoint["fragmentCollected"] = true
-			status_banner = "FRAGMENT COLLECTED!"
-			status_banner_timer = 1.1
-			AudioManager.play_sfx("switch")
 
 	# 6. Hazards (Zero-Hint Pop-Up/Following/Moving Spikes, Ceiling Spikes, Wall Blades, Tridents, Chasing Blades)
 	pcx = px + pw * 0.5
@@ -1540,6 +1577,16 @@ func _step_simulation(dt: float) -> void:
 						hz["follow_dir"] = 0
 						if bool(hd.get("retractAfterSweep", true)):
 							hz["follow_phase"] = "RETRACTING"
+				if int(hz.get("follow_dir", 0)) != 0 and spike_spark_timer <= 0.0 and not SettingsManager.reduced_motion:
+					spike_spark_timer = 0.055
+					particles.append({
+						"x": float(hz["x"]) + hw_f * 0.5,
+						"y": floor_y + float(hz["h"]) - 1.0,
+						"vx": -float(hz.get("follow_dir", 1)) * 42.0,
+						"vy": -36.0,
+						"life": 0.14,
+						"color": UITheme.DANGER if int(elapsed_time * 20.0) % 2 == 0 else UITheme.ACCENT_YELLOW
+					})
 		elif ht == "POPUP_SPIKES":
 			if str(hz["state"]) == "DORMANT":
 				hz["lethal"] = false
@@ -1558,7 +1605,7 @@ func _step_simulation(dt: float) -> void:
 					triggered_pop = _aabb(px, py, pw, ph, float(tr_p.get("x", 0)), float(tr_p.get("y", 0)), float(tr_p.get("w", 0)), float(tr_p.get("h", 0)))
 				elif bool(hd.get("triggerBehind", false)) and hd.has("triggerX"):
 					triggered_pop = on_same_haz_deck and px >= float(hd["triggerX"])
-				elif Vector2(pcx - hcx, pcy - hcy).length() <= float(hd.get("triggerDistance", 46.0)):
+				elif on_same_haz_deck and Vector2(pcx - hcx, pcy - hcy).length() <= float(hd.get("triggerDistance", 46.0)):
 					triggered_pop = true
 				if triggered_pop and spawn_grace <= 0.0:
 					if bool(hd.get("spawnAheadOfPlayer", false)):
@@ -1631,7 +1678,26 @@ func _step_simulation(dt: float) -> void:
 					AudioManager.play_sfx("spike_emerge")
 			elif str(hz["state"]) == "ACTIVE":
 				hz["emerge_progress"] = 1.0
-				hz["y"] = float(hz["y"]) + float(hd.get("fallSpeed", 360.0)) * dt
+				if not bool(hz.get("landed_floor", false)):
+					var next_fy: float = float(hz["y"]) + float(hd.get("fallSpeed", 360.0)) * dt
+					var h_w_fc: float = float(hz["w"])
+					var h_h_fc: float = float(hz["h"])
+					var h_x_fc: float = float(hz["x"])
+					for plat in platforms:
+						if not bool(plat["solid"]) or str(plat["def"].get("surfaceType", "")) == "BOUNCE_PAD":
+							continue
+						var pl_x: float = float(plat["x"])
+						var pl_y: float = float(plat["y"])
+						var pl_w: float = float(plat["w"])
+						if h_x_fc + h_w_fc > pl_x + 2.0 and h_x_fc < pl_x + pl_w - 2.0:
+							if float(hz["y"]) + h_h_fc <= pl_y + 4.0 and next_fy + h_h_fc >= pl_y:
+								next_fy = pl_y - h_h_fc
+								hz["landed_floor"] = true
+								break
+					if next_fy + h_h_fc >= room_h:
+						next_fy = room_h - h_h_fc
+						hz["landed_floor"] = true
+					hz["y"] = next_fy
 		elif (ht == "STATIC_SPIKES" or ht == "CEILING_SPIKES" or ht == "MOVING_SPIKES") and bool(hd.get("hiddenUntilTrigger", false)) and str(hz["state"]) == "DORMANT":
 			hz["lethal"] = false
 			hz["emerge_progress"] = 0.0
@@ -1790,6 +1856,12 @@ func _step_simulation(dt: float) -> void:
 		if hid != "" and bool(hz.get("completed_once", false)):
 			completed_trap_ids[hid] = true
 
+		# Synchronize visible active age so collision NEVER triggers while spike is visually absent (PDF Sec 7 & 22D)
+		if str(hz["state"]) == "ACTIVE" and float(hz.get("emerge_progress", 0.0)) > 0.01:
+			hz["active_age"] = float(hz.get("active_age", 0.0)) + dt
+		else:
+			hz["active_age"] = 0.0
+
 		# Collision test (strict visible-only hitboxes; spike visibility & collision stay 100% locked)
 		if bool(hz["lethal"]) and spawn_grace <= 0.0:
 			if ht == "SAW_GEAR" or ht == "CHASING_SAW_BLADE" or ht == "WALL_BLADE_EMERGE":
@@ -1809,9 +1881,10 @@ func _step_simulation(dt: float) -> void:
 					return
 			else:
 				var emerge_sc: float = clampf(float(hz.get("emerge_progress", 1.0)), 0.0, 1.0)
+				var vis_age: float = float(hz.get("active_age", 0.0))
 				if str(hz["state"]) != "ACTIVE" or emerge_sc <= 0.01:
 					hz["lethal"] = false
-				else:
+				elif emerge_sc >= 0.25 and vis_age >= 0.045:
 					var raw_hh: float = float(hz["h"])
 					var eff_hh: float = raw_hh * emerge_sc
 					if eff_hh >= 2.0:
@@ -1821,13 +1894,16 @@ func _step_simulation(dt: float) -> void:
 							_kill_player("HIT BY TRAP SPIKES!")
 							return
 
-	# 7. Sequential Door Appearance System (at most 1 visible door; fake doors advance, genuine door triggers entry animation)
+	# 7. Door Deception & Sequential Exit System (identical lethal fake doors, timed & approach moves, committed entry lock)
 	var door_evt: Dictionary = door_seq.step(px, py, pw, ph, dt, elapsed_time, completed_trap_ids, landed_platform_ids)
 	var dev_type: String = str(door_evt.get("event", ""))
 	if dev_type == "DOOR_APPEARED":
 		var dr_a: Rect2 = door_seq.get_active_door_rect()
 		_spawn_door_burst(dr_a.get_center().x, dr_a.get_center().y, UITheme.ACCENT_YELLOW, UITheme.ACCENT_CYAN)
 		AudioManager.play_sfx("door_appear")
+	elif dev_type == "FAKE_KILL":
+		_kill_player("FAKE DOOR — IT WAS A LIE!")
+		return
 	elif dev_type == "FAKE_VANISH":
 		var dr_v: Rect2 = door_seq.get_active_door_rect()
 		_spawn_door_burst(dr_v.get_center().x, dr_v.get_center().y, UITheme.ACCENT_CYAN, UITheme.TEXT_MAIN)
@@ -1837,16 +1913,29 @@ func _step_simulation(dt: float) -> void:
 		_spawn_door_burst(dr_t.get_center().x, dr_t.get_center().y, UITheme.ACCENT_CORAL, UITheme.ACCENT_YELLOW)
 		AudioManager.play_sfx("door_vanish")
 		_wake_linked_trap(str(door_evt.get("linkedTrapId", "")))
-	elif dev_type == "DOOR_DODGED":
+	elif dev_type == "DOOR_DODGED" or dev_type == "DOOR_MOVED":
 		AudioManager.play_sfx("trap_activate")
 	elif dev_type == "GENUINE_TOUCH":
 		_start_door_entry_sequence()
 
+	# 7b. Level 13 Trap Shadow deterministic echo trail inside Chamber 3 (zero-hint outside Chamber 3)
+	if str(level_def.get("id", "")) == "level_013" and px >= 760.0 and px <= 1152.0:
+		shadow_trail.append({
+			"t": elapsed_time,
+			"x": px,
+			"y": py,
+			"facing": facing
+		})
+		while shadow_trail.size() > 64 or (shadow_trail.size() > 0 and elapsed_time - float(shadow_trail[0]["t"]) > 0.6):
+			shadow_trail.remove_at(0)
+	else:
+		shadow_trail.clear()
+
 	# 8. Smooth horizontal & vertical camera tracking across multi-section / vertical chambers
 	var max_cam_x: float = maxf(0.0, room_w - ROOM_W)
 	if max_cam_x > 0.5:
-		var look_ahead: float = float(rx) * float(facing) * 52.0
-		var target_cam_x: float = clampf(px + pw * 0.5 + look_ahead - ROOM_W * 0.44, 0.0, max_cam_x)
+		var look_ahead: float = float(rx) * float(facing) * 72.0
+		var target_cam_x: float = clampf(px + pw * 0.5 + look_ahead - ROOM_W * 0.42, 0.0, max_cam_x)
 		var cam_rate: float = 14.0 if SettingsManager.reduced_motion else 7.8
 		cam_x = lerpf(cam_x, target_cam_x, clampf(cam_rate * dt, 0.0, 1.0))
 	else:
@@ -1854,7 +1943,8 @@ func _step_simulation(dt: float) -> void:
 
 	var max_cam_y: float = maxf(0.0, room_h - ROOM_H)
 	if max_cam_y > 0.5:
-		var target_cam_y: float = clampf(py + ph * 0.5 - ROOM_H * 0.45, 0.0, max_cam_y)
+		var v_bias: float = 32.0 if svy > 80.0 else 0.0
+		var target_cam_y: float = clampf(py + ph * 0.5 + v_bias - ROOM_H * 0.45, 0.0, max_cam_y)
 		var cam_rate_y: float = 14.0 if SettingsManager.reduced_motion else 7.8
 		cam_y = lerpf(cam_y, target_cam_y, clampf(cam_rate_y * dt, 0.0, 1.0))
 	else:
@@ -1922,18 +2012,27 @@ func _complete_level() -> void:
 		return
 	is_level_cleared = true
 	_clear_touches()
+	AudioManager.set_screen_context("level_complete", true)
 	AudioManager.play_sfx("level_complete")
 	var clear_ms: int = maxi(1, int(roundf(elapsed_time * 1000.0)))
 	var next_id: String = ProgressManager.record_level_completed(ProgressManager.current_level_id, fragment_collected, clear_ms)
-	clear_title.text = "STAGE CLEARED!"
 	var done_n: int = ProgressManager.get_total_completed_count()
 	if next_id == "":
-		clear_subtitle.text = "★ ★ ★   CORE WARDEN DEFEATED  ·  %02d / 20" % done_n
+		clear_title.text = "ALL 20 ROOMS CLEARED"
+		clear_subtitle.text = "FINAL TIME  %.1fs  ·  %02d / 20" % [elapsed_time, done_n]
 	else:
-		clear_subtitle.text = "★ ★ ★   %.1fs   ·   SAVED: %02d / 20" % [elapsed_time, done_n]
+		clear_title.text = "LEVEL %02d CLEARED" % int(level_def.get("number", 1))
+		clear_subtitle.text = "%.1fs  ·  CLEARED: %02d / 20" % [elapsed_time, done_n]
 	next_btn.visible = next_id != ""
-	modal_dimmer.visible = true
-	clear_panel.visible = true
+	if next_id == "" or DisplayServer.get_name() == "headless":
+		modal_dimmer.visible = true
+		clear_panel.visible = true
+	else:
+		modal_dimmer.visible = false
+		clear_panel.visible = false
+		_auto_advance_pending = true
+		_auto_advance_timer = 0.28
+		_auto_advance_next_id = next_id
 
 func _set_paused(p: bool) -> void:
 	if is_level_cleared or is_entering_door:
@@ -1943,10 +2042,11 @@ func _set_paused(p: bool) -> void:
 	settings_panel.visible = false
 	pause_panel.visible = p
 	modal_dimmer.visible = p
+	AudioManager.set_screen_context("pause" if p else "gameplay", true)
 	if p:
 		_clear_touches()
-		var wl: Vector2i = _get_world_and_level_nums()
-		pause_subtitle.text = "WORLD %d  -  LEVEL %d" % [wl.x, wl.y]
+		var lvl_n: int = int(level_def.get("number", 1))
+		pause_subtitle.text = "LEVEL %02d · %s" % [lvl_n, str(level_def.get("title", "")).to_upper()]
 
 func _rebuild_pause_settings() -> void:
 	for child in settings_content.get_children():
@@ -1960,10 +2060,27 @@ func _rebuild_pause_settings() -> void:
 		func(): pass,
 		func():
 			if _control_editor != null:
+				_clear_touches()
+				_control_editor_return_to = "settings"
+				settings_panel.visible = false
+				modal_dimmer.visible = false
+				AudioManager.set_screen_context("touch_studio", true)
 				_control_editor.open_with_current_settings(),
 		func():
 			_on_close_pause_settings_pressed()
 	)
+
+func _on_pause_edit_controls_pressed() -> void:
+	AudioManager.play_sfx("ui_click")
+	_clear_touches()
+	if _control_editor != null:
+		_control_editor_return_to = "pause"
+		is_settings_open = false
+		pause_panel.visible = false
+		settings_panel.visible = false
+		modal_dimmer.visible = false
+		AudioManager.set_screen_context("touch_studio", true)
+		_control_editor.open_with_current_settings()
 
 func _on_pause_settings_pressed() -> void:
 	AudioManager.play_sfx("ui_click")
@@ -1972,6 +2089,7 @@ func _on_pause_settings_pressed() -> void:
 	_rebuild_pause_settings()
 	settings_panel.visible = true
 	modal_dimmer.visible = true
+	AudioManager.set_screen_context("settings", true)
 
 func _on_close_pause_settings_pressed() -> void:
 	AudioManager.play_sfx("ui_back")
@@ -1979,6 +2097,7 @@ func _on_close_pause_settings_pressed() -> void:
 	settings_panel.visible = false
 	pause_panel.visible = true
 	modal_dimmer.visible = true
+	AudioManager.set_screen_context("pause", true)
 
 func _go_main_menu() -> void:
 	AudioManager.play_sfx("ui_back")
@@ -1995,6 +2114,13 @@ func _on_restart_pressed() -> void:
 func _on_menu_pressed() -> void:
 	_go_main_menu()
 
+func _on_pause_exit_pressed() -> void:
+	AudioManager.play_sfx("ui_back")
+	_clear_touches()
+	ProgressManager._commit_to_save()
+	if DisplayServer.get_name() != "headless":
+		get_tree().quit()
+
 func _on_next_level_pressed() -> void:
 	AudioManager.play_sfx("ui_click")
 	var nxt: String = LevelDatabase.get_next_level_id(ProgressManager.current_level_id)
@@ -2005,19 +2131,13 @@ func _on_next_level_pressed() -> void:
 
 func _draw() -> void:
 	var vp: Vector2 = _get_viewport_size()
-	var bg_top: Color = Color(str(world_palette.get("bgTop", "#DFAA5E")))
-	var bg_bot: Color = Color(str(world_palette.get("bgBottom", "#CF8D40")))
-	var tile_fill: Color = Color(str(world_palette.get("tilePrimary", "#23150C")))
-	var tile_border: Color = Color(str(world_palette.get("tileBorder", "#180D07")))
+	var tile_fill := Color("#1A1E26")
+	var tile_border := Color("#0B0D11")
+	var cap_top_col := Color("#364052")
 
-	# 1. Full-screen Sun-Baked Vault Warm Ochre/Sandstone Chamber Backdrop (ZERO purple)
+	# 1. Refined Sun-Baked Sandstone Chamber Backdrop (subtle grid, crisp contrast, ZERO purple)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	var band_count: int = 8
-	for b in range(band_count):
-		var t: float = float(b) / float(band_count - 1)
-		var y0: float = (float(b) / float(band_count)) * vp.y
-		var bh: float = vp.y / float(band_count) + 2.0
-		draw_rect(Rect2(0.0, y0, vp.x, bh), bg_top.lerp(bg_bot, t))
+	UITheme.draw_chamber_amber_backdrop(self, Rect2(Vector2.ZERO, vp))
 
 	var room_scale: float = minf(vp.x / ROOM_W, vp.y / ROOM_H)
 	var drawn_w: float = ROOM_W * room_scale
@@ -2027,29 +2147,16 @@ func _draw() -> void:
 	var cam_py: float = roundf(cam_y)
 	var is_rotated: bool = absf(visual_rotation_deg) > 0.05
 	var rot_rad: float = deg_to_rad(visual_rotation_deg)
-	var room_center_screen := room_origin + Vector2(drawn_w * 0.5, drawn_h * 0.5)
+	var shake_off := Vector2.ZERO
+	if shake_timer > 0.0 and not SettingsManager.reduced_motion:
+		var s_amp: float = shake_mag * room_scale * clampf(shake_timer / 0.14, 0.0, 1.0)
+		shake_off = Vector2(sin(elapsed_time * 130.0) * s_amp, cos(elapsed_time * 170.0) * s_amp * 0.7)
+	var room_center_screen := room_origin + Vector2(drawn_w * 0.5, drawn_h * 0.5) + shake_off
 	var room_transform_origin: Vector2 = room_center_screen + (Vector2(-cam_px - ROOM_W * 0.5, -cam_py - ROOM_H * 0.5) * room_scale).rotated(rot_rad)
 	var cull_m: float = 220.0 if is_rotated else 64.0
 
 	# 2. Render Logical Gameplay Room Scaled Crisp & Centered with Smooth Scrolling & Rotation
 	draw_set_transform(room_transform_origin, rot_rad, Vector2(room_scale, room_scale))
-
-	var cap_top_col: Color = Color(str(world_palette.get("capTop", "#352013")))
-	var cap_sub_col: Color = tile_fill.darkened(0.22)
-
-	# Crisp subtle sandstone grid inside visible chamber slice
-	var grid_col := Color(0.137, 0.082, 0.047, 0.075)
-	var gx_c: float = maxf(32.0, floorf((cam_px - cull_m) / 32.0) * 32.0)
-	var gx_end: float = minf(room_w - 16.0, cam_px + ROOM_W + cull_m)
-	var gy_start_grid: float = maxf(16.0, cam_py - cull_m)
-	var gy_end_grid: float = minf(room_h - 16.0, cam_py + ROOM_H + cull_m)
-	while gx_c < gx_end:
-		draw_line(Vector2(gx_c, gy_start_grid), Vector2(gx_c, gy_end_grid), grid_col, 1.0)
-		gx_c += 32.0
-	var gy_c: float = maxf(32.0, floorf((cam_py - cull_m) / 32.0) * 32.0)
-	while gy_c < gy_end_grid:
-		draw_line(Vector2(maxf(16.0, cam_px - cull_m), gy_c), Vector2(minf(room_w - 16.0, cam_px + ROOM_W + cull_m), gy_c), grid_col, 1.0)
-		gy_c += 32.0
 
 	# Teleport Pads
 	for tp in teleport_pads:
@@ -2085,16 +2192,7 @@ func _draw() -> void:
 		if cp_active:
 			draw_rect(Rect2(flag_cx - 2.0, flag_by - 30.0, 5.0, 3.0), UITheme.TEXT_MAIN)
 
-	# Level 20 Boss Construct: THE CORE WARDEN
-	if not boss_state.is_empty() and bool(boss_state.get("active", false)) and not bool(boss_state.get("defeated", false)):
-		_draw_core_warden_boss()
-
-	# Platforms — Neighbor-aware seamless terrain (FAKE_WALL & DISAPPEARING_CEILING look 100% normal until triggered!)
-	var shade_bot: Color = tile_fill.darkened(0.28)
-	var edge_hi: Color = tile_fill.lightened(0.08)
-	var edge_lo: Color = tile_fill.darkened(0.18)
-	var mortar_col: Color = tile_fill.darkened(0.16)
-
+	# Flush Obsidian #1C130C Terrain (ZERO brick/mortar clutter; FAKE_WALL & DISAPPEARING_CEILING look 100% identical)
 	for plat in platforms:
 		if not bool(plat["solid"]):
 			continue
@@ -2136,46 +2234,17 @@ func _draw() -> void:
 			var has_left: bool = is_joinable and _has_normal_neighbor(plat, "left")
 			var has_right: bool = is_joinable and _has_normal_neighbor(plat, "right")
 
-			if rw >= 20.0 and rh >= 14.0:
-				var gx_start: float = ceilf((maxf(rx + 4.0, cam_px - cull_m)) / 32.0) * 32.0
-				var gy_start: float = ceilf((ry + 6.0) / 20.0) * 20.0
-				var gx: float = gx_start
-				var gx_lim: float = minf(rx + rw - 10.0, cam_px + ROOM_W + cull_m)
-				while gx <= gx_lim:
-					var gy: float = gy_start
-					while gy <= ry + rh - 6.0:
-						var stagger: float = 12.0 if (int(gy / 20.0) % 2 == 1) else 0.0
-						var bx_p: float = gx + stagger
-						if bx_p >= rx + 3.0 and bx_p + 6.0 <= rx + rw - 3.0:
-							draw_rect(Rect2(bx_p, gy, 6.0, 2.0), mortar_col)
-						gy += 20.0
-					gx += 32.0
-
 			if not has_top and ry > 18.0:
-				draw_rect(Rect2(rx, ry, rw, 2.5), cap_top_col)
-				if rh >= 9.0:
-					draw_rect(Rect2(rx, ry + 2.5, rw, 1.5), cap_sub_col)
-					var tx_g: float = ceilf((maxf(rx + 2.0, cam_px - 16.0)) / 16.0) * 16.0
-					var tx_lim: float = minf(rx + rw - 6.0, cam_px + ROOM_W + 16.0)
-					while tx_g <= tx_lim:
-						if int(tx_g / 16.0) % 2 == 0:
-							draw_rect(Rect2(tx_g, ry + 4.0, 4.0, 2.0), cap_sub_col)
-						tx_g += 16.0
+				draw_rect(Rect2(rx, ry, rw, 2.0), cap_top_col)
 			if not has_bot and ry + rh < room_h - 10.0:
-				draw_rect(Rect2(rx, ry + rh - 2.0, rw, 2.0), shade_bot)
+				draw_rect(Rect2(rx, ry + rh - 2.0, rw, 2.0), tile_border)
 			if not has_left and rx > 2.0:
-				draw_rect(Rect2(rx, ry, 1.0, rh), edge_hi)
+				draw_rect(Rect2(rx, ry, 2.0, rh), tile_border)
 			if not has_right and rx + rw < room_w - 2.0:
-				draw_rect(Rect2(rx + rw - 1.0, ry, 1.0, rh), edge_lo)
+				draw_rect(Rect2(rx + rw - 2.0, ry, 2.0, rh), tile_border)
 
 		if bool(plat["is_dangerous"]):
 			_draw_danger_floor_spikes(rx + 4.0, ry - 10.0, rw - 8.0, 10.0)
-
-	# Optional World Fragment (golden diamond)
-	if not fragment_collected and fragment_pos.x > 0.0:
-		var fy: float = fragment_pos.y + (sin(elapsed_time * 3.8) * 2.0 if not SettingsManager.reduced_motion else 0.0)
-		draw_rect(Rect2(fragment_pos.x - 6.0, fy - 6.0, 12.0, 12.0), UITheme.ACCENT_YELLOW, false, 1.5)
-		draw_rect(Rect2(fragment_pos.x - 3.0, fy - 3.0, 6.0, 6.0), UITheme.TEXT_MAIN)
 
 	# Active Sequential Door (AT MOST ONE visible door at any moment — fake & genuine 100% identical!)
 	door_seq.draw_active_door(self, elapsed_time)
@@ -2204,6 +2273,10 @@ func _draw() -> void:
 		):
 			continue
 
+		if (h_st == "ACTIVE") and (str(hz.get("id", "")).find("shadow") >= 0 or bool(hd_d.get("trapShadow", false))):
+			var shadow_pulse: float = 0.30 + 0.14 * sin(elapsed_time * 8.0)
+			draw_rect(Rect2(hx - 2.0, hy + hh - 3.0, hw + 4.0, 4.0), Color(0.05, 0.03, 0.02, shadow_pulse))
+
 		if ht == "POPUP_SPIKES" or ht == "FOLLOWING_SPIKES" or ht == "MOVING_SPIKES" or ht == "RETRACTING_SPIKES":
 			if h_st == "ACTIVE":
 				_draw_danger_floor_spikes(hx, hy, hw, hh, float(hz.get("emerge_progress", 1.0)))
@@ -2228,6 +2301,26 @@ func _draw() -> void:
 			draw_rect(Rect2(hx + hw - 2.0, hy, 2.0, hh), UITheme.DANGER)
 		else:
 			_draw_danger_floor_spikes(hx, hy, hw, hh, float(hz.get("emerge_progress", 1.0)))
+
+	# Level 13 Trap Shadow trailing echo silhouette (0.34s behind player step inside Trap Shadow Hall)
+	if str(level_def.get("id", "")) == "level_013" and not shadow_trail.is_empty() and not is_dead and not is_entering_door:
+		var target_st: float = elapsed_time - 0.34
+		var best_sample: Dictionary = {}
+		for sample in shadow_trail:
+			if float(sample["t"]) <= target_st:
+				best_sample = sample
+		if not best_sample.is_empty():
+			var sx_e: float = roundf(float(best_sample["x"]))
+			var sy_e: float = roundf(float(best_sample["y"]))
+			if absf(sx_e - px) > 3.0 or absf(sy_e - py) > 3.0:
+				var sf_e: int = int(best_sample.get("facing", 1))
+				draw_rect(Rect2(sx_e + 2.0, sy_e, pw - 4.0, 9.0), Color(0.05, 0.03, 0.02, 0.56))
+				draw_rect(Rect2(sx_e + 3.0, sy_e + 9.0, pw - 6.0, 9.0), Color(0.05, 0.03, 0.02, 0.48))
+				draw_rect(Rect2(sx_e + 3.0, sy_e + 18.0, 3.0, 4.0), Color(0.05, 0.03, 0.02, 0.42))
+				draw_rect(Rect2(sx_e + pw - 6.0, sy_e + 18.0, 3.0, 4.0), Color(0.05, 0.03, 0.02, 0.42))
+				var eye_ex: float = (sx_e + pw - 6.0) if sf_e > 0 else (sx_e + 4.0)
+				draw_rect(Rect2(eye_ex, sy_e + 3.0, 2.0, 2.0), Color(UITheme.DANGER.r, UITheme.DANGER.g, UITheme.DANGER.b, 0.85))
+				draw_rect(Rect2(sx_e + 1.0, sy_e, pw - 2.0, ph), Color(UITheme.DANGER.r, UITheme.DANGER.g, UITheme.DANGER.b, 0.22), false, 1.0)
 
 	# Player Character (with smooth inward scale & fade during final door entry, brief spawn drop-in visual, upright even when room rotates)
 	var spawn_drop_vis: float = 0.0
@@ -2276,13 +2369,19 @@ func _draw() -> void:
 				)
 				draw_set_transform(room_transform_origin, rot_rad, Vector2(room_scale, room_scale))
 			else:
+				var sq_x: float = vis_squash_x
+				var sq_y: float = vis_squash_y
+				var draw_w: float = pw * sq_x
+				var draw_h: float = ph * sq_y
+				var draw_px: float = roundf(px + (pw - draw_w) * 0.5)
+				var draw_py: float = roundf(py + spawn_drop_vis + (ph - draw_h))
 				CharacterSpriteDrawer.draw_character(
 					self,
 					ProgressManager.selected_character_id,
-					roundf(px),
-					roundf(py + spawn_drop_vis),
-					pw,
-					ph,
+					draw_px,
+					draw_py,
+					draw_w,
+					draw_h,
 					facing,
 					elapsed_time,
 					absf(pvx) > 15.0,
@@ -2291,146 +2390,74 @@ func _draw() -> void:
 
 	# Particles
 	for pt in particles:
-		draw_rect(Rect2(float(pt["x"]) - 2.0, float(pt["y"]) - 2.0, 4.0, 4.0), pt["color"])
+		draw_rect(Rect2(float(pt["x"]) - 1.5, float(pt["y"]) - 1.5, 3.0, 3.0), pt["color"])
 
-	# 3. Viewport Screen Space (1920x1080+) — Side Wing Masks, Gameplay HUD & Per-Button Customizable Touch Controls
+	# 3. Viewport Screen Space — Framed Neo-Retro Slate Aspect Bezels BEFORE HUD & Touch Controls
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-	if not is_rotated and room_origin.x > 1.0:
-		draw_rect(Rect2(0.0, 0.0, room_origin.x, vp.y), tile_fill)
-		draw_rect(Rect2(room_origin.x - 2.0, 0.0, 2.0, vp.y), tile_border)
-		var rx_wing: float = room_origin.x + drawn_w
-		draw_rect(Rect2(rx_wing, 0.0, vp.x - rx_wing, vp.y), tile_fill)
-		draw_rect(Rect2(rx_wing, 0.0, 2.0, vp.y), tile_border)
+	var bezel_col := Color("#0E1117")
+	if room_origin.x > 0.5:
+		draw_rect(Rect2(0.0, 0.0, room_origin.x, vp.y), bezel_col)
+		draw_rect(Rect2(room_origin.x + drawn_w, 0.0, vp.x - (room_origin.x + drawn_w), vp.y), bezel_col)
+	if room_origin.y > 0.5:
+		draw_rect(Rect2(0.0, 0.0, vp.x, room_origin.y), bezel_col)
+		draw_rect(Rect2(0.0, room_origin.y + drawn_h, vp.x, vp.y - (room_origin.y + drawn_h)), bezel_col)
+	if room_origin.x > 0.5 or room_origin.y > 0.5:
+		draw_rect(Rect2(room_origin, Vector2(drawn_w, drawn_h)), Color("#364052"), false, 2.0)
 
 	if SettingsManager.touch_controls_visible and not is_entering_door:
 		SettingsManager.draw_touch_pad(self, rect_left, "LEFT", str(touch_shapes.get("left", "circle")), touch_left, float(touch_opacities.get("left", SettingsManager.button_opacity)))
 		SettingsManager.draw_touch_pad(self, rect_right, "RIGHT", str(touch_shapes.get("right", "circle")), touch_right, float(touch_opacities.get("right", SettingsManager.button_opacity)))
 		SettingsManager.draw_touch_pad(self, rect_jump, "JUMP", str(touch_shapes.get("jump", "circle")), touch_jump, float(touch_opacities.get("jump", SettingsManager.button_opacity)))
-	_draw_restart_hud_button(rect_restart, restart_pressed_visual or restart_flash_timer > 0.0)
 	_draw_pause_hud_button(rect_pause, pause_pressed_visual)
 
-	# Top-Left Pill Badge matching Web 1:1: [ W1 - LVL 1  |  CP?  |  <crimson skull> 0 ]
+	# Minimal Golden Vault Gameplay HUD: crisp Espresso/Gold LEVEL XX badge + compact Pause button (||)
 	var v_ratio: float = vp.y / 1080.0
-	var fsize: int = maxi(14, int(round(20.0 * v_ratio)))
+	var fsize: int = maxi(15, int(round(21.0 * v_ratio)))
 	var hud_font: Font = UITheme.get_font(900, 1)
-	var wl: Vector2i = _get_world_and_level_nums()
-	var lvl_txt: String = "W%d - LVL %d" % [wl.x, wl.y]
-	var has_cp: bool = not active_checkpoint.is_empty()
-	var badge_rect := Rect2(stage_badge_pos, Vector2(minf(stage_badge_size.x + (36.0 * v_ratio if has_cp else 0.0), maxf(170.0, rect_restart.position.x - stage_badge_pos.x - 10.0)), stage_badge_size.y))
+	var lvl_num: int = int(level_def.get("number", 1))
+	var lvl_txt: String = "LEVEL %02d" % lvl_num
+	var badge_r := Rect2(stage_badge_pos, stage_badge_size)
 	if _sb_stage_badge != null:
-		draw_style_box(_sb_stage_badge, badge_rect)
+		draw_style_box(_sb_stage_badge, badge_r)
+	var text_y: float = stage_badge_pos.y + (stage_badge_size.y + float(fsize) * 0.72) * 0.5
+	draw_string(hud_font, Vector2(stage_badge_pos.x, text_y), lvl_txt, HORIZONTAL_ALIGNMENT_CENTER, stage_badge_size.x, fsize, UITheme.ACCENT_YELLOW)
 
-	var text_y: float = badge_rect.position.y + badge_rect.size.y * 0.67
-	var cur_x: float = badge_rect.position.x + 16.0 * v_ratio
-	draw_string(hud_font, Vector2(cur_x, text_y), lvl_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, UITheme.ACCENT_YELLOW)
-	cur_x += hud_font.get_string_size(lvl_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x + 12.0 * v_ratio
-
-	# Hairline divider
-	draw_rect(Rect2(cur_x, badge_rect.position.y + badge_rect.size.y * 0.24, maxf(1.5, 2.0 * v_ratio), badge_rect.size.y * 0.52), UITheme.HAIRLINE_LIGHT)
-	cur_x += 12.0 * v_ratio
-
-	if has_cp:
-		draw_string(hud_font, Vector2(cur_x, text_y), "CP", HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(12, fsize - 2), UITheme.ACCENT_LIME)
-		cur_x += hud_font.get_string_size("CP", HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(12, fsize - 2)).x + 10.0 * v_ratio
-		draw_rect(Rect2(cur_x, badge_rect.position.y + badge_rect.size.y * 0.24, maxf(1.5, 2.0 * v_ratio), badge_rect.size.y * 0.52), UITheme.HAIRLINE_LIGHT)
-		cur_x += 10.0 * v_ratio
-
-	# Crisp Vector Crimson Skull Icon (matches Web HUD SVG, zero missing Android emoji!)
-	var sk_sz: float = maxf(12.0, 17.0 * v_ratio)
-	var sk_cx: float = cur_x + sk_sz * 0.5
-	var sk_cy: float = badge_rect.position.y + badge_rect.size.y * 0.46
-	draw_circle(Vector2(sk_cx, sk_cy), sk_sz * 0.44, UITheme.DANGER)
-	draw_rect(Rect2(sk_cx - sk_sz * 0.28, sk_cy + sk_sz * 0.22, sk_sz * 0.56, sk_sz * 0.28), UITheme.DANGER)
-	draw_circle(Vector2(sk_cx - sk_sz * 0.16, sk_cy - sk_sz * 0.02), sk_sz * 0.11, UITheme.BG_PRIMARY)
-	draw_circle(Vector2(sk_cx + sk_sz * 0.16, sk_cy - sk_sz * 0.02), sk_sz * 0.11, UITheme.BG_PRIMARY)
-	cur_x += sk_sz + 8.0 * v_ratio
-	draw_string(hud_font, Vector2(cur_x, text_y), str(death_count), HORIZONTAL_ALIGNMENT_LEFT, -1, fsize, UITheme.TEXT_MAIN)
-
-	# Top-Center Boss Phase HUD on Level 20
-	if not boss_state.is_empty() and bool(boss_state.get("active", false)) and not bool(boss_state.get("defeated", false)):
-		var b_w: float = clampf(420.0 * v_ratio, 220.0, maxf(220.0, rect_restart.position.x - badge_rect.end.x - 20.0))
-		var b_h: float = maxf(38.0, 48.0 * v_ratio)
-		var b_rect := Rect2((vp.x - b_w) * 0.5, stage_badge_pos.y, b_w, b_h)
-		if _sb_stage_badge != null:
-			draw_style_box(_sb_stage_badge, b_rect)
-		var b_phase: int = int(boss_state.get("phase", 1))
-		var b_max: int = maxi(1, int(boss_state.get("max_phases", 5)))
-		var b_title: String = "%s · P%d/%d" % [str(boss_state.get("name", "THE CORE WARDEN")), b_phase, b_max]
-		draw_string(hud_font, Vector2(b_rect.position.x + 12.0 * v_ratio, b_rect.position.y + 20.0 * v_ratio), b_title, HORIZONTAL_ALIGNMENT_CENTER, b_rect.size.x - 24.0 * v_ratio, maxi(12, int(round(16.0 * v_ratio))), UITheme.ACCENT_YELLOW)
-		var bar_pad: float = 16.0 * v_ratio
-		var bar_w: float = b_rect.size.x - bar_pad * 2.0
-		var seg_gap: float = 6.0 * v_ratio
-		var seg_w: float = (bar_w - seg_gap * float(b_max - 1)) / float(b_max)
-		var bar_y: float = b_rect.position.y + b_h * 0.62
-		var bar_h: float = maxf(5.0, 8.0 * v_ratio)
-		for seg_i in range(b_max):
-			var filled: bool = (seg_i + 1) >= b_phase
-			draw_rect(Rect2(b_rect.position.x + bar_pad + float(seg_i) * (seg_w + seg_gap), bar_y, seg_w, bar_h), UITheme.DANGER if filled else Color("#3A2B1D"))
-
-	# Brief crisp death or status banner toast
-	var active_toast: String = death_reason if (is_dead and death_reason != "") else status_banner
-	if active_toast != "":
-		var tfsize: int = maxi(14, fsize - 2)
-		var tw_est: float = clampf(float(active_toast.length()) * float(tfsize) * 0.56 + 40.0, 240.0, vp.x * 0.50)
-		var th_est: float = maxf(34.0, 44.0 * v_ratio)
-		var toast_y: float = stage_badge_pos.y + (58.0 * v_ratio if (not boss_state.is_empty() and bool(boss_state.get("active", false))) else 4.0 * v_ratio)
-		var toast_rect := Rect2((vp.x - tw_est) * 0.5, toast_y, tw_est, th_est)
-		if _sb_toast != null:
-			draw_style_box(_sb_toast, toast_rect)
-		draw_string(UITheme.font_semibold(), Vector2(toast_rect.position.x + 14.0, toast_rect.position.y + toast_rect.size.y * 0.67), active_toast, HORIZONTAL_ALIGNMENT_CENTER, toast_rect.size.x - 28.0, tfsize, UITheme.TEXT_MAIN)
-
-	# 4. Snappy 6-Column Shutter Reveal Overlay on Level Start (matching Web 1:1)
+	# 4. Crisp Geometric Shutter Reveal Overlay
 	if transition_alpha > 0.01:
-		UITheme.draw_shutter_wipe(self, vp, 1.0 - transition_alpha, false, "%d-%d" % [wl.x, wl.y])
-
-func _draw_core_warden_boss() -> void:
-	var bx: float = roundf(float(boss_state.get("x", 0.0)))
-	var by: float = roundf(float(boss_state.get("y", 92.0)))
-	var b_phase: int = int(boss_state.get("phase", 1))
-	var phase_scale: float = 1.0 + float(b_phase - 1) * 0.08
-	var r: float = roundf(22.0 * phase_scale)
-	var shard_count: int = 4 + b_phase
-	for i in range(shard_count):
-		var ang: float = elapsed_time * (1.8 + float(b_phase) * 0.45) + (float(i) * TAU) / float(shard_count)
-		var ox: float = roundf(bx + cos(ang) * (r + 12.0))
-		var oy: float = roundf(by + sin(ang) * (r + 12.0))
-		draw_rect(Rect2(ox - 5.0, oy - 5.0, 10.0, 10.0), UITheme.BG_PRIMARY)
-		draw_rect(Rect2(ox - 3.0, oy - 3.0, 6.0, 6.0), UITheme.ACCENT_YELLOW)
-	draw_rect(Rect2(bx - r, by - r + 4.0, r * 2.0, r * 2.0 - 8.0), UITheme.BG_PRIMARY)
-	draw_rect(Rect2(bx - r + 4.0, by - r, r * 2.0 - 8.0, r * 2.0), UITheme.BG_PRIMARY)
-	draw_rect(Rect2(bx - r + 4.0, by - r + 4.0, r * 2.0 - 8.0, 2.0), UITheme.ACCENT_YELLOW)
-	draw_rect(Rect2(bx - r + 4.0, by + r - 6.0, r * 2.0 - 8.0, 2.0), UITheme.ACCENT_YELLOW)
-	var pulse: float = 0.5 + 0.5 * sin(elapsed_time * (5.0 + float(b_phase) * 1.4))
-	var eye_r: float = roundf(r * (0.45 + pulse * 0.14))
-	draw_rect(Rect2(bx - eye_r, by - eye_r, eye_r * 2.0, eye_r * 2.0), Color(str(boss_state.get("core_color", "#E63946"))))
-	draw_rect(Rect2(bx - 3.0, by - 3.0, 6.0, 6.0), UITheme.TEXT_MAIN)
+		UITheme.draw_shutter_wipe(self, vp, 1.0 - transition_alpha, false, "%02d" % lvl_num)
 
 func _draw_danger_floor_spikes(hx: float, hy: float, hw: float, hh: float, emerge_progress: float = 1.0) -> void:
 	var clamped_emerge: float = clampf(emerge_progress, 0.0, 1.0)
 	if clamped_emerge <= 0.01 or hw < 3.0 or hh < 3.0:
 		return
 	var floor_y: float = hy + hh
-	var eff_h: float = maxf(2.0, hh * clamped_emerge)
+	var eff_h: float = maxf(3.0, hh * clamped_emerge)
 	var vis_top: float = floor_y - eff_h
+	# High-contrast espresso base plinth so spikes pop on every Android GLES3 GPU
+	draw_rect(Rect2(hx, floor_y - minf(3.0, eff_h * 0.35), hw, minf(3.0, eff_h * 0.35)), UITheme.BG_PRIMARY)
 	var single_narrow: bool = hw < 11.0
 	var sx: float = hx if single_narrow else (hx + 1.0)
 	var end_x: float = (hx + 0.5) if single_narrow else (hx + hw - 9.0)
 	while sx <= end_x:
 		var tw: float = minf(10.0, hw) if single_narrow else 10.0
 		var apex_x: float = sx + tw * 0.5
+		# Dark espresso silhouette frame for maximum visibility against gold Sun-Baked Vault backdrop
+		draw_colored_polygon(
+			PackedVector2Array([Vector2(sx - 0.5, floor_y), Vector2(apex_x, vis_top - 1.0), Vector2(sx + tw + 0.5, floor_y)]),
+			UITheme.BG_PRIMARY
+		)
 		# Outer crimson triangle clipped cleanly to [vis_top, floor_y]
 		draw_colored_polygon(
-			PackedVector2Array([Vector2(sx, floor_y), Vector2(apex_x, vis_top), Vector2(sx + tw, floor_y)]),
+			PackedVector2Array([Vector2(sx + 0.5, floor_y), Vector2(apex_x, vis_top), Vector2(sx + tw - 0.5, floor_y)]),
 			UITheme.DANGER
 		)
 		# Dark crimson base band
 		var base_h: float = minf(3.0, eff_h * 0.35)
-		draw_rect(Rect2(sx + 0.5, floor_y - base_h, maxf(2.0, tw - 1.0), base_h), Color("#9E1C1A"))
-		# Bright cream tip highlight strictly inside [vis_top, floor_y]
+		draw_rect(Rect2(sx + 1.0, floor_y - base_h, maxf(2.0, tw - 2.0), base_h), Color("#9E1C1A"))
+		# Bright ivory tip highlight strictly inside [vis_top, floor_y]
 		var tip_h: float = minf(4.0, eff_h * 0.45)
 		draw_colored_polygon(
-			PackedVector2Array([Vector2(apex_x - maxf(1.0, tw * 0.18), vis_top + tip_h), Vector2(apex_x, vis_top), Vector2(apex_x + maxf(1.0, tw * 0.18), vis_top + tip_h)]),
+			PackedVector2Array([Vector2(apex_x - maxf(1.0, tw * 0.16), vis_top + tip_h), Vector2(apex_x, vis_top + 0.5), Vector2(apex_x + maxf(1.0, tw * 0.16), vis_top + tip_h)]),
 			UITheme.TEXT_MAIN
 		)
 		if single_narrow:
@@ -2440,6 +2467,7 @@ func _draw_danger_floor_spikes(hx: float, hy: float, hw: float, hh: float, emerg
 func _draw_danger_ceiling_spikes(hx: float, hy: float, hw: float, hh: float) -> void:
 	if hw < 3.0 or hh < 3.0:
 		return
+	draw_rect(Rect2(hx, hy, hw, minf(3.0, hh * 0.35)), UITheme.BG_PRIMARY)
 	var single_narrow: bool = hw < 11.0
 	var sx: float = hx if single_narrow else (hx + 1.0)
 	var end_x: float = (hx + 0.5) if single_narrow else (hx + hw - 9.0)
@@ -2448,13 +2476,17 @@ func _draw_danger_ceiling_spikes(hx: float, hy: float, hw: float, hh: float) -> 
 		var apex_x: float = sx + tw * 0.5
 		var tip_y: float = hy + hh
 		draw_colored_polygon(
-			PackedVector2Array([Vector2(sx, hy), Vector2(sx + tw, hy), Vector2(apex_x, tip_y)]),
+			PackedVector2Array([Vector2(sx - 0.5, hy), Vector2(sx + tw + 0.5, hy), Vector2(apex_x, tip_y + 1.0)]),
+			UITheme.BG_PRIMARY
+		)
+		draw_colored_polygon(
+			PackedVector2Array([Vector2(sx + 0.5, hy), Vector2(sx + tw - 0.5, hy), Vector2(apex_x, tip_y)]),
 			UITheme.DANGER
 		)
-		draw_rect(Rect2(sx + 0.5, hy, maxf(2.0, tw - 1.0), minf(3.0, hh * 0.35)), Color("#9E1C1A"))
+		draw_rect(Rect2(sx + 1.0, hy, maxf(2.0, tw - 2.0), minf(3.0, hh * 0.35)), Color("#9E1C1A"))
 		var tip_h: float = minf(4.0, hh * 0.45)
 		draw_colored_polygon(
-			PackedVector2Array([Vector2(apex_x - maxf(1.0, tw * 0.18), tip_y - tip_h), Vector2(apex_x, tip_y), Vector2(apex_x + maxf(1.0, tw * 0.18), tip_y - tip_h)]),
+			PackedVector2Array([Vector2(apex_x - maxf(1.0, tw * 0.16), tip_y - tip_h), Vector2(apex_x, tip_y - 0.5), Vector2(apex_x + maxf(1.0, tw * 0.16), tip_y - tip_h)]),
 			UITheme.TEXT_MAIN
 		)
 		if single_narrow:

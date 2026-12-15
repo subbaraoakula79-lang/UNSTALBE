@@ -1,6 +1,6 @@
 extends Node
 
-## Loads all 4 worlds, 5 characters, and 20 verified levels from res://data/levels_20.json.
+## Loads all 20 verified levels and 5 immediately unlocked characters from res://data/levels_20.json.
 const DATA_PATH := "res://data/levels_20.json"
 
 var worlds: Array = []
@@ -27,7 +27,15 @@ func _load_database() -> void:
 	worlds = parsed.get("worlds", [])
 	characters = parsed.get("characters", [])
 	if characters.is_empty():
-		characters = CharacterManager.CHARACTERS.values()
+		var normalized_chars: Array = []
+		for cid_key in ["char_niko", "char_pip", "char_mira", "char_bolt", "char_echo"]:
+			if CharacterManager.CHARACTERS.has(cid_key):
+				var raw_c: Dictionary = CharacterManager.CHARACTERS[cid_key].duplicate(true)
+				raw_c["abilityName"] = raw_c.get("ability_name", "Vault Runner")
+				raw_c["abilityDesc"] = raw_c.get("ability_desc", "Agile vault runner.")
+				raw_c["unlockCondition"] = raw_c.get("unlock_text", "Unlocked from the start")
+				normalized_chars.append(raw_c)
+		characters = normalized_chars
 	levels = parsed.get("levels", [])
 	_levels_by_id.clear()
 	for lvl in levels:

@@ -1,8 +1,8 @@
 extends Node
 class_name ProgressManagerSingleton
 
-## Manages mandatory sequential unlocking across all 20 levels (4 worlds x 5 rooms)
-## and milestone unlocks for all 5 playable characters.
+## Manages sequential unlocking across all 20 levels (world-free)
+## and local persistence for all 5 immediately unlocked playable characters.
 
 signal progress_updated()
 signal level_unlocked(level_id: String)
@@ -14,7 +14,7 @@ const LEVELS_PER_WORLD: int = 5
 
 var completed_level_ids: Array[String] = []
 var unlocked_level_ids: Array[String] = ["level_001"]
-var unlocked_character_ids: Array[String] = ["char_niko"]
+var unlocked_character_ids: Array[String] = ["char_niko", "char_pip", "char_mira", "char_bolt", "char_echo"]
 var selected_character_id: String = "char_niko"
 var world_fragments: int = 0
 var best_times_ms: Dictionary = {}
@@ -28,8 +28,9 @@ func _ready() -> void:
 func _sync_from_save(data: Dictionary) -> void:
 	completed_level_ids.assign(data.get("completed_level_ids", []))
 	unlocked_level_ids.assign(data.get("unlocked_level_ids", ["level_001"]))
-	unlocked_character_ids.assign(data.get("unlocked_character_ids", ["char_niko"]))
-	selected_character_id = str(data.get("selected_character_id", "char_niko"))
+	unlocked_character_ids.assign(SaveManager.VALID_CHARACTER_IDS.duplicate())
+	var saved_char: String = str(data.get("selected_character_id", "char_niko"))
+	selected_character_id = saved_char if saved_char in SaveManager.VALID_CHARACTER_IDS else "char_niko"
 	world_fragments = int(data.get("world_fragments", 0))
 	best_times_ms = (data.get("best_times_ms", {}) as Dictionary).duplicate()
 	_evaluate_character_unlocks()
@@ -58,9 +59,6 @@ func record_level_completed(level_id: String, collected_fragment: bool = false, 
 		if not (next_level_id in unlocked_level_ids):
 			unlocked_level_ids.append(next_level_id)
 			level_unlocked.emit(next_level_id)
-		if (idx + 1) % LEVELS_PER_WORLD == 0:
-			var next_world_num: int = int((idx + 1) / LEVELS_PER_WORLD) + 1
-			world_unlocked.emit("world_%02d" % next_world_num)
 
 	_evaluate_character_unlocks()
 	_commit_to_save()
@@ -68,19 +66,10 @@ func record_level_completed(level_id: String, collected_fragment: bool = false, 
 	return next_level_id
 
 func _evaluate_character_unlocks() -> void:
-	var total_done: int = completed_level_ids.size()
-	if (total_done >= 5 or ("level_005" in completed_level_ids)) and not ("char_pip" in unlocked_character_ids):
-		unlocked_character_ids.append("char_pip")
-		character_unlocked.emit("char_pip")
-	if (total_done >= 10 or ("level_010" in completed_level_ids)) and not ("char_mira" in unlocked_character_ids):
-		unlocked_character_ids.append("char_mira")
-		character_unlocked.emit("char_mira")
-	if (world_fragments >= 6 or total_done >= 15 or ("level_015" in completed_level_ids)) and not ("char_bolt" in unlocked_character_ids):
-		unlocked_character_ids.append("char_bolt")
-		character_unlocked.emit("char_bolt")
-	if (total_done >= 20 or ("level_020" in completed_level_ids)) and not ("char_echo" in unlocked_character_ids):
-		unlocked_character_ids.append("char_echo")
-		character_unlocked.emit("char_echo")
+	# All 5 original characters are always unlocked from the beginning.
+	for cid in SaveManager.VALID_CHARACTER_IDS:
+		if not (cid in unlocked_character_ids):
+			unlocked_character_ids.append(cid)
 
 func reset_all_progress() -> void:
 	var fresh: Dictionary = SaveManager.reset_all_progress()
@@ -112,7 +101,7 @@ func is_level_completed(level_id: String) -> bool:
 	return level_id in completed_level_ids
 
 func select_character(character_id: String) -> bool:
-	if character_id in unlocked_character_ids:
+	if character_id in SaveManager.VALID_CHARACTER_IDS:
 		selected_character_id = character_id
 		_commit_to_save()
 		progress_updated.emit()

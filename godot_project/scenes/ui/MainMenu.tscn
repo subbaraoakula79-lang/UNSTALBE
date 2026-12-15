@@ -19,9 +19,9 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/margin_left = 40
-theme_override_constants/margin_top = 44
+theme_override_constants/margin_top = 32
 theme_override_constants/margin_right = 40
-theme_override_constants/margin_bottom = 52
+theme_override_constants/margin_bottom = 64
 
 [node name="RootVBox" type="VBoxContainer" parent="SafeAreaMargin"]
 layout_mode = 2
@@ -31,53 +31,53 @@ alignment = 1
 [node name="CenterHBox" type="HBoxContainer" parent="SafeAreaMargin/RootVBox"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/separation = 40
+theme_override_constants/separation = 44
 alignment = 1
 
 [node name="LeftColumn" type="VBoxContainer" parent="SafeAreaMargin/RootVBox/CenterHBox"]
-custom_minimum_size = Vector2(310, 0)
+custom_minimum_size = Vector2(360, 0)
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 size_flags_stretch_ratio = 0.92
-theme_override_constants/separation = 18
+theme_override_constants/separation = 16
 alignment = 1
 
 [node name="LogoCanvas" type="Control" parent="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn"]
-custom_minimum_size = Vector2(300, 124)
+custom_minimum_size = Vector2(340, 134)
 layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="MenuButtons" type="VBoxContainer" parent="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 10
 
 [node name="PlayButton" type="Button" parent="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons"]
-custom_minimum_size = Vector2(0, 56)
+custom_minimum_size = Vector2(0, 54)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 21
 text = "PLAY"
 
 [node name="RoadMapButton" type="Button" parent="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons"]
-custom_minimum_size = Vector2(0, 54)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 20
-text = "LEVEL MAP"
+theme_override_font_sizes/font_size = 17
+text = "LEVELS"
 
 [node name="CharactersButton" type="Button" parent="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons"]
-custom_minimum_size = Vector2(0, 54)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 17
 text = "CHARACTERS"
 
 [node name="SettingsButton" type="Button" parent="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons"]
-custom_minimum_size = Vector2(0, 54)
+custom_minimum_size = Vector2(0, 48)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 17
 text = "SETTINGS"
 
 [node name="ShowcaseColumn" type="VBoxContainer" parent="SafeAreaMargin/RootVBox/CenterHBox"]
@@ -85,7 +85,7 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
 size_flags_stretch_ratio = 1.08
-theme_override_constants/separation = 10
+theme_override_constants/separation = 6
 alignment = 1
 
 [node name="RunnerPreview" type="Control" parent="SafeAreaMargin/RootVBox/CenterHBox/ShowcaseColumn"]
@@ -97,15 +97,15 @@ mouse_default_cursor_shape = 2
 
 [node name="WorldStatusLabel" type="Label" parent="SafeAreaMargin/RootVBox/CenterHBox/ShowcaseColumn"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.0941176, 0.0705882, 0.0470588, 1)
-theme_override_font_sizes/font_size = 16
-text = "WORLD 1 - STAGE 1 · SUN-BAKED VAULT"
+theme_override_colors/font_color = Color(0.0941176, 0.0627451, 0.0392157, 1)
+theme_override_font_sizes/font_size = 17
+text = "LEVEL 01 · FIRST MISTAKE"
 horizontal_alignment = 1
 
 [node name="CharacterChip" type="Label" parent="SafeAreaMargin/RootVBox/CenterHBox/ShowcaseColumn"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.0941176, 0.0705882, 0.0470588, 1)
-theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.18, 0.11, 0.06, 1)
+theme_override_font_sizes/font_size = 13
 text = "RUNNER: NIKO"
 horizontal_alignment = 1
 
@@ -126,21 +126,21 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/margin_left = 28
-theme_override_constants/margin_top = 18
+theme_override_constants/margin_top = 36
 theme_override_constants/margin_right = 28
-theme_override_constants/margin_bottom = 18
+theme_override_constants/margin_bottom = 44
 
 [node name="ModalPanel" type="VBoxContainer" parent="ModalBackdrop/ModalMargin"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 
 [node name="ModalContent" type="VBoxContainer" parent="ModalBackdrop/ModalMargin/ModalPanel"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/separation = 12
+theme_override_constants/separation = 10
 
 [node name="ShutterOverlay" type="Control" parent="."]
 visible = false

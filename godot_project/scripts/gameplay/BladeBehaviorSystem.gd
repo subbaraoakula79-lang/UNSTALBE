@@ -452,6 +452,22 @@ static func is_visible_in_room(hz: Dictionary, room_w: float = 640.0, room_h: fl
 	return true
 
 
+static func _draw_poly_clipped(canvas: CanvasItem, poly: PackedVector2Array, clip_poly: PackedVector2Array, col: Color) -> void:
+	var clipped: Array[PackedVector2Array] = Geometry2D.intersect_polygons(poly, clip_poly)
+	for cp in clipped:
+		if cp.size() >= 3:
+			canvas.draw_colored_polygon(cp, col)
+
+
+static func _make_circle_poly(center: Vector2, rad: float, segs: int = 16) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	pts.resize(segs)
+	for i in range(segs):
+		var a: float = (TAU / float(segs)) * float(i)
+		pts[i] = Vector2(center.x + cos(a) * rad, center.y + sin(a) * rad)
+	return pts
+
+
 static func draw_blade(canvas: CanvasItem, hz: Dictionary, room_w: float = 640.0, room_h: float = 360.0) -> void:
 	if not is_visible_in_room(hz, room_w, room_h):
 		return
@@ -464,16 +480,44 @@ static func draw_blade(canvas: CanvasItem, hz: Dictionary, room_w: float = 640.0
 	var rad: float = minf(hw, hh) * 0.5
 	var spin: float = float(hz.get("spin", 0.0))
 
-	# Clean Sun-Baked Vault serrated crimson teeth
+	var min_x: float = 16.0
+	var max_x: float = maxf(17.0, room_w - 16.0)
+	var min_y: float = 20.0
+	var max_y: float = maxf(21.0, room_h - 8.0)
+	var outer_r: float = rad * 1.15
+	var fully_inside: bool = (cx - outer_r >= min_x and cx + outer_r <= max_x and cy - outer_r >= min_y and cy + outer_r <= max_y)
+
+	if fully_inside:
+		# Fast unclipped path when blade is completely inside room boundaries
+		for t in range(10):
+			var a: float = spin + (TAU / 10.0) * float(t)
+			var p1 := Vector2(cx + cos(a - 0.22) * (rad * 0.70), cy + sin(a - 0.22) * (rad * 0.70))
+			var p2 := Vector2(cx + cos(a) * (rad * 1.14), cy + sin(a) * (rad * 1.14))
+			var p3 := Vector2(cx + cos(a + 0.22) * (rad * 0.70), cy + sin(a + 0.22) * (rad * 0.70))
+			canvas.draw_colored_polygon(PackedVector2Array([p1, p2, p3]), COL_TOOTH if (t % 2 == 0) else COL_TOOTH_HIGHLIGHT)
+
+		canvas.draw_circle(Vector2(cx, cy), rad * 0.76, COL_DISC)
+		canvas.draw_circle(Vector2(cx, cy), rad * 0.52, COL_DISC_SHADE)
+		canvas.draw_circle(Vector2(cx, cy), rad * 0.32, COL_HUB)
+		canvas.draw_circle(Vector2(cx, cy), rad * 0.14, COL_HUB_CORE)
+		return
+
+	var clip_poly := PackedVector2Array([
+		Vector2(min_x, min_y),
+		Vector2(max_x, min_y),
+		Vector2(max_x, max_y),
+		Vector2(min_x, max_y)
+	])
 	for t in range(10):
 		var a: float = spin + (TAU / 10.0) * float(t)
 		var p1 := Vector2(cx + cos(a - 0.22) * (rad * 0.70), cy + sin(a - 0.22) * (rad * 0.70))
 		var p2 := Vector2(cx + cos(a) * (rad * 1.14), cy + sin(a) * (rad * 1.14))
 		var p3 := Vector2(cx + cos(a + 0.22) * (rad * 0.70), cy + sin(a + 0.22) * (rad * 0.70))
-		canvas.draw_colored_polygon(PackedVector2Array([p1, p2, p3]), COL_TOOTH if (t % 2 == 0) else COL_TOOTH_HIGHLIGHT)
+		_draw_poly_clipped(canvas, PackedVector2Array([p1, p2, p3]), clip_poly, COL_TOOTH if (t % 2 == 0) else COL_TOOTH_HIGHLIGHT)
 
-	# Warm cream disc + espresso mechanical hub + golden axle pin
-	canvas.draw_circle(Vector2(cx, cy), rad * 0.76, COL_DISC)
-	canvas.draw_circle(Vector2(cx, cy), rad * 0.52, COL_DISC_SHADE)
-	canvas.draw_circle(Vector2(cx, cy), rad * 0.32, COL_HUB)
-	canvas.draw_circle(Vector2(cx, cy), rad * 0.14, COL_HUB_CORE)
+	var c := Vector2(cx, cy)
+	_draw_poly_clipped(canvas, _make_circle_poly(c, rad * 0.76, 16), clip_poly, COL_DISC)
+	_draw_poly_clipped(canvas, _make_circle_poly(c, rad * 0.52, 14), clip_poly, COL_DISC_SHADE)
+	_draw_poly_clipped(canvas, _make_circle_poly(c, rad * 0.32, 12), clip_poly, COL_HUB)
+	_draw_poly_clipped(canvas, _make_circle_poly(c, rad * 0.14, 8), clip_poly, COL_HUB_CORE)
+

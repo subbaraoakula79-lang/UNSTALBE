@@ -251,16 +251,48 @@ static func get_wall_trident_hitbox(hz: Dictionary, room_w: float = 640.0, room_
 	var hw: float = float(hz["w"])
 	var hh: float = float(hz["h"])
 	if is_vertical_trident(hd):
-		var vis_top: float = maxf(24.0, hy + 2.0)
-		var vis_bot: float = minf(room_h - 12.0, hy + hh - 2.0)
+		var target_yv: float = float(hd.get("dashTargetY", hy + 100.0))
+		var oyv: float = float(hd.get("y", hy))
+		var down_v: bool = target_yv > oyv
+		var min_y: float = float(hd.get("slotCoord", 24.0)) if down_v else 24.0
+		var max_y: float = (room_h - 12.0) if down_v else float(hd.get("slotCoord", room_h - 12.0))
+		var vis_top: float = maxf(min_y, hy + 2.0)
+		var vis_bot: float = minf(max_y, hy + hh - 2.0)
 		if vis_bot <= vis_top + 3.0:
 			return Rect2()
 		return Rect2(hx + 2.0, vis_top, maxf(4.0, hw - 4.0), vis_bot - vis_top)
-	var vis_left: float = maxf(16.0, hx + 2.0)
-	var vis_right: float = minf(room_w - 16.0, hx + hw - 2.0)
+	var target_xh: float = float(hd.get("dashTargetX", hx))
+	var oxh: float = float(hd.get("x", hx))
+	var left_h: bool = target_xh < oxh
+	var min_x: float = 16.0 if left_h else float(hd.get("slotCoord", 16.0))
+	var max_x: float = float(hd.get("slotCoord", room_w - 16.0)) if left_h else (room_w - 16.0)
+	var vis_left: float = maxf(min_x, hx + 2.0)
+	var vis_right: float = minf(max_x, hx + hw - 2.0)
 	if vis_right <= vis_left + 3.0:
 		return Rect2()
 	return Rect2(vis_left, hy + 2.0, vis_right - vis_left, maxf(4.0, hh - 4.0))
+
+
+static func _draw_tapered_prong(
+	canvas: CanvasItem,
+	base_a: Vector2,
+	base_b: Vector2,
+	tip: Vector2,
+	col_outer: Color,
+	col_inner: Color,
+	clip_poly: PackedVector2Array
+) -> void:
+	var outer := PackedVector2Array([base_a, tip, base_b])
+	for cp in Geometry2D.intersect_polygons(outer, clip_poly):
+		if cp.size() >= 3:
+			canvas.draw_colored_polygon(cp, col_outer)
+	var mid_a: Vector2 = base_a.lerp(base_b, 0.28).lerp(tip, 0.30)
+	var mid_b: Vector2 = base_a.lerp(base_b, 0.72).lerp(tip, 0.30)
+	var tip_in: Vector2 = tip.lerp((base_a + base_b) * 0.5, 0.12)
+	var inner := PackedVector2Array([mid_a, tip_in, mid_b])
+	for cp2 in Geometry2D.intersect_polygons(inner, clip_poly):
+		if cp2.size() >= 3:
+			canvas.draw_colored_polygon(cp2, col_inner)
 
 
 static func draw_wall_trident(canvas: CanvasItem, hz: Dictionary, room_w: float = 640.0, room_h: float = 360.0) -> void:
@@ -277,10 +309,18 @@ static func draw_wall_trident(canvas: CanvasItem, hz: Dictionary, room_w: float 
 		var target_y: float = float(hd.get("dashTargetY", hy + 100.0))
 		var oy: float = float(hd.get("y", hy))
 		var pointing_down: bool = target_y > oy
-		var vis_top: float = maxf(24.0, hy)
-		var vis_bot: float = minf(room_h - 12.0, hy + hh)
+		var min_yv: float = float(hd.get("slotCoord", 24.0)) if pointing_down else 24.0
+		var max_yv: float = (room_h - 12.0) if pointing_down else float(hd.get("slotCoord", room_h - 12.0))
+		var vis_top: float = maxf(min_yv, hy)
+		var vis_bot: float = minf(max_yv, hy + hh)
 		if vis_bot <= vis_top + 2.0:
 			return
+		var clip_v := PackedVector2Array([
+			Vector2(hx - 2.0, vis_top),
+			Vector2(hx + hw + 2.0, vis_top),
+			Vector2(hx + hw + 2.0, vis_bot),
+			Vector2(hx - 2.0, vis_bot)
+		])
 		var shaft_w: float = 4.0
 		var shaft_x: float = hx + (hw - shaft_w) * 0.5
 		if pointing_down:
@@ -289,40 +329,54 @@ static func draw_wall_trident(canvas: CanvasItem, hz: Dictionary, room_w: float 
 			if shaft_end > vis_top:
 				canvas.draw_rect(Rect2(shaft_x, vis_top, shaft_w, shaft_end - vis_top), COL_STEEL)
 				canvas.draw_rect(Rect2(shaft_x + 1.0, vis_top, 2.0, shaft_end - vis_top), COL_STEEL_BRIGHT)
-			var crown_y: float = minf(vis_bot - 4.0, hy + hh - head_len)
-			canvas.draw_rect(Rect2(hx + 1.0, crown_y, hw - 2.0, 4.0), COL_HUB_TRIM)
-			canvas.draw_rect(Rect2(hx + 2.0, crown_y + 1.0, hw - 4.0, 2.0), COL_DANGER_DARK)
+			var crown_y: float = hy + hh - head_len
+			if crown_y + 4.0 > vis_top and crown_y < vis_bot:
+				var c_top: float = maxf(vis_top, crown_y)
+				var c_bot: float = minf(vis_bot, crown_y + 4.0)
+				canvas.draw_rect(Rect2(hx + 1.0, c_top, hw - 2.0, c_bot - c_top), COL_HUB_TRIM)
+				if c_bot - c_top >= 3.0:
+					canvas.draw_rect(Rect2(hx + 2.0, c_top + 1.0, hw - 4.0, c_bot - c_top - 2.0), COL_DANGER_DARK)
 			var prong_y: float = crown_y + 4.0
-			var prong_h: float = maxf(0.0, minf(12.0, vis_bot - prong_y))
-			if prong_h > 0.0:
-				canvas.draw_rect(Rect2(hx, prong_y, 4.0, prong_h), COL_DANGER)
-				canvas.draw_rect(Rect2(shaft_x, prong_y, shaft_w, minf(15.0, maxf(0.0, vis_bot - prong_y))), COL_DANGER_TIP)
-				canvas.draw_rect(Rect2(hx + hw - 4.0, prong_y, 4.0, prong_h), COL_DANGER)
+			if vis_bot > prong_y:
+				_draw_tapered_prong(canvas, Vector2(hx, prong_y), Vector2(hx + 4.5, prong_y), Vector2(hx + 1.5, prong_y + 11.5), COL_DANGER, COL_DANGER_TIP, clip_v)
+				_draw_tapered_prong(canvas, Vector2(hx + hw - 4.5, prong_y), Vector2(hx + hw, prong_y), Vector2(hx + hw - 1.5, prong_y + 11.5), COL_DANGER, COL_DANGER_TIP, clip_v)
+				_draw_tapered_prong(canvas, Vector2(shaft_x - 1.0, prong_y), Vector2(shaft_x + shaft_w + 1.0, prong_y), Vector2(hx + hw * 0.5, hy + hh), COL_DANGER_DARK, COL_DANGER_TIP, clip_v)
 		else:
 			var head_len_u: float = 16.0
 			var shaft_start: float = maxf(vis_top, hy + head_len_u)
 			if vis_bot > shaft_start:
 				canvas.draw_rect(Rect2(shaft_x, shaft_start, shaft_w, vis_bot - shaft_start), COL_STEEL)
 				canvas.draw_rect(Rect2(shaft_x + 1.0, shaft_start, 2.0, vis_bot - shaft_start), COL_STEEL_BRIGHT)
-			var crown_yu: float = maxf(vis_top, hy + head_len_u - 4.0)
-			canvas.draw_rect(Rect2(hx + 1.0, crown_yu, hw - 2.0, 4.0), COL_HUB_TRIM)
-			canvas.draw_rect(Rect2(hx + 2.0, crown_yu + 1.0, hw - 4.0, 2.0), COL_DANGER_DARK)
-			var prong_hu: float = maxf(0.0, minf(12.0, crown_yu - vis_top))
-			if prong_hu > 0.0:
-				canvas.draw_rect(Rect2(hx, maxf(vis_top, hy + 2.0), 4.0, prong_hu), COL_DANGER)
-				canvas.draw_rect(Rect2(shaft_x, maxf(vis_top, hy), shaft_w, minf(15.0, crown_yu - vis_top)), COL_DANGER_TIP)
-				canvas.draw_rect(Rect2(hx + hw - 4.0, maxf(vis_top, hy + 2.0), 4.0, prong_hu), COL_DANGER)
+			var crown_yu: float = hy + head_len_u - 4.0
+			if crown_yu + 4.0 > vis_top and crown_yu < vis_bot:
+				var cu_top: float = maxf(vis_top, crown_yu)
+				var cu_bot: float = minf(vis_bot, crown_yu + 4.0)
+				canvas.draw_rect(Rect2(hx + 1.0, cu_top, hw - 2.0, cu_bot - cu_top), COL_HUB_TRIM)
+				if cu_bot - cu_top >= 3.0:
+					canvas.draw_rect(Rect2(hx + 2.0, cu_top + 1.0, hw - 4.0, cu_bot - cu_top - 2.0), COL_DANGER_DARK)
+			if vis_top < crown_yu:
+				_draw_tapered_prong(canvas, Vector2(hx, crown_yu), Vector2(hx + 4.5, crown_yu), Vector2(hx + 1.5, crown_yu - 11.5), COL_DANGER, COL_DANGER_TIP, clip_v)
+				_draw_tapered_prong(canvas, Vector2(hx + hw - 4.5, crown_yu), Vector2(hx + hw, crown_yu), Vector2(hx + hw - 1.5, crown_yu - 11.5), COL_DANGER, COL_DANGER_TIP, clip_v)
+				_draw_tapered_prong(canvas, Vector2(shaft_x - 1.0, crown_yu), Vector2(shaft_x + shaft_w + 1.0, crown_yu), Vector2(hx + hw * 0.5, hy), COL_DANGER_DARK, COL_DANGER_TIP, clip_v)
 		return
 
 	var target_x: float = float(hd.get("dashTargetX", hx))
 	var ox: float = float(hd.get("x", hx))
 	var pointing_left: bool = target_x < ox
 
-	# Clamp draw strictly within visible inner walls [16 .. room_w - 16]
-	var vis_left: float = maxf(16.0, hx)
-	var vis_right: float = minf(room_w - 16.0, hx + hw)
+	# Clamp draw strictly within visible inner boundary [min_xh .. max_xh]
+	var min_xh: float = 16.0 if pointing_left else float(hd.get("slotCoord", 16.0))
+	var max_xh: float = float(hd.get("slotCoord", room_w - 16.0)) if pointing_left else (room_w - 16.0)
+	var vis_left: float = maxf(min_xh, hx)
+	var vis_right: float = minf(max_xh, hx + hw)
 	if vis_right <= vis_left + 2.0:
 		return
+	var clip_h := PackedVector2Array([
+		Vector2(vis_left, hy - 2.0),
+		Vector2(vis_right, hy - 2.0),
+		Vector2(vis_right, hy + hh + 2.0),
+		Vector2(vis_left, hy + hh + 2.0)
+	])
 
 	var shaft_h: float = 4.0
 	var shaft_y: float = hy + (hh - shaft_h) * 0.5
@@ -332,27 +386,35 @@ static func draw_wall_trident(canvas: CanvasItem, hz: Dictionary, room_w: float 
 		if vis_right > shaft_start:
 			canvas.draw_rect(Rect2(shaft_start, shaft_y, vis_right - shaft_start, shaft_h), COL_STEEL)
 			canvas.draw_rect(Rect2(shaft_start, shaft_y + 1.0, vis_right - shaft_start, 2.0), COL_STEEL_BRIGHT)
-		var crown_x: float = maxf(vis_left, hx + head_len - 4.0)
-		canvas.draw_rect(Rect2(crown_x, hy + 1.0, 4.0, hh - 2.0), COL_HUB_TRIM)
-		canvas.draw_rect(Rect2(crown_x + 1.0, hy + 2.0, 2.0, hh - 4.0), COL_DANGER_DARK)
-		canvas.draw_rect(Rect2(maxf(vis_left, hx + 2.0), hy, minf(12.0, maxf(0.0, crown_x - vis_left)), 4.0), COL_DANGER)
-		canvas.draw_rect(Rect2(maxf(vis_left, hx), shaft_y, minf(15.0, maxf(0.0, crown_x - vis_left)), shaft_h), COL_DANGER_TIP)
-		canvas.draw_rect(Rect2(maxf(vis_left, hx + 2.0), hy + hh - 4.0, minf(12.0, maxf(0.0, crown_x - vis_left)), 4.0), COL_DANGER)
+		var crown_x: float = hx + head_len - 4.0
+		if crown_x + 4.0 > vis_left and crown_x < vis_right:
+			var cl_l: float = maxf(vis_left, crown_x)
+			var cl_r: float = minf(vis_right, crown_x + 4.0)
+			canvas.draw_rect(Rect2(cl_l, hy + 1.0, cl_r - cl_l, hh - 2.0), COL_HUB_TRIM)
+			if cl_r - cl_l >= 3.0:
+				canvas.draw_rect(Rect2(cl_l + 1.0, hy + 2.0, cl_r - cl_l - 2.0, hh - 4.0), COL_DANGER_DARK)
+		if vis_left < crown_x:
+			_draw_tapered_prong(canvas, Vector2(crown_x, hy), Vector2(crown_x, hy + 4.5), Vector2(crown_x - 11.5, hy + 1.5), COL_DANGER, COL_DANGER_TIP, clip_h)
+			_draw_tapered_prong(canvas, Vector2(crown_x, hy + hh - 4.5), Vector2(crown_x, hy + hh), Vector2(crown_x - 11.5, hy + hh - 1.5), COL_DANGER, COL_DANGER_TIP, clip_h)
+			_draw_tapered_prong(canvas, Vector2(crown_x, shaft_y - 1.0), Vector2(crown_x, shaft_y + shaft_h + 1.0), Vector2(hx, hy + hh * 0.5), COL_DANGER_DARK, COL_DANGER_TIP, clip_h)
 	else:
 		var head_len_r: float = 16.0
 		var shaft_end: float = minf(vis_right, hx + hw - head_len_r)
 		if shaft_end > vis_left:
 			canvas.draw_rect(Rect2(vis_left, shaft_y, shaft_end - vis_left, shaft_h), COL_STEEL)
 			canvas.draw_rect(Rect2(vis_left, shaft_y + 1.0, shaft_end - vis_left, 2.0), COL_STEEL_BRIGHT)
-		var crown_xr: float = minf(vis_right - 4.0, hx + hw - head_len_r)
-		canvas.draw_rect(Rect2(crown_xr, hy + 1.0, 4.0, hh - 2.0), COL_HUB_TRIM)
-		canvas.draw_rect(Rect2(crown_xr + 1.0, hy + 2.0, 2.0, hh - 4.0), COL_DANGER_DARK)
+		var crown_xr: float = hx + hw - head_len_r
+		if crown_xr + 4.0 > vis_left and crown_xr < vis_right:
+			var cr_l: float = maxf(vis_left, crown_xr)
+			var cr_r: float = minf(vis_right, crown_xr + 4.0)
+			canvas.draw_rect(Rect2(cr_l, hy + 1.0, cr_r - cr_l, hh - 2.0), COL_HUB_TRIM)
+			if cr_r - cr_l >= 3.0:
+				canvas.draw_rect(Rect2(cr_l + 1.0, hy + 2.0, cr_r - cr_l - 2.0, hh - 4.0), COL_DANGER_DARK)
 		var prong_start: float = crown_xr + 4.0
-		var prong_w: float = maxf(0.0, minf(12.0, vis_right - prong_start))
-		if prong_w > 0.0:
-			canvas.draw_rect(Rect2(prong_start, hy, prong_w, 4.0), COL_DANGER)
-			canvas.draw_rect(Rect2(prong_start, shaft_y, minf(15.0, maxf(0.0, vis_right - prong_start)), shaft_h), COL_DANGER_TIP)
-			canvas.draw_rect(Rect2(prong_start, hy + hh - 4.0, prong_w, 4.0), COL_DANGER)
+		if vis_right > prong_start:
+			_draw_tapered_prong(canvas, Vector2(prong_start, hy), Vector2(prong_start, hy + 4.5), Vector2(prong_start + 11.5, hy + 1.5), COL_DANGER, COL_DANGER_TIP, clip_h)
+			_draw_tapered_prong(canvas, Vector2(prong_start, hy + hh - 4.5), Vector2(prong_start, hy + hh), Vector2(prong_start + 11.5, hy + hh - 1.5), COL_DANGER, COL_DANGER_TIP, clip_h)
+			_draw_tapered_prong(canvas, Vector2(prong_start, shaft_y - 1.0), Vector2(prong_start, shaft_y + shaft_h + 1.0), Vector2(hx + hw, hy + hh * 0.5), COL_DANGER_DARK, COL_DANGER_TIP, clip_h)
 
 
 static func draw_wall_blade(canvas: CanvasItem, hz: Dictionary, room_w: float = 640.0, room_h: float = 360.0) -> void:

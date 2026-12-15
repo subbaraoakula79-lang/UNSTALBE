@@ -1,7 +1,7 @@
 extends Node
 class_name SaveManagerSingleton
 
-## Offline atomic local save manager for UNSTABLE (20 levels across 4 worlds).
+## Offline atomic local save manager for UNSTABLE (20 levels, world-free).
 ## Uses Godot user:// storage with temporary-file flush + backup recovery.
 ## Save v3 persists level completion, sequential unlocking, 5 characters, audio/haptics,
 ## and independent per-button customizable touch controls (position, size/scale, 3 shapes,
@@ -48,21 +48,21 @@ func get_valid_level_ids() -> Array[String]:
 func get_default_controls_map() -> Dictionary:
 	return {
 		"left": {
-			"pos": [0.085, 0.855],
+			"pos": [0.072, 0.862],
 			"size_preset": "medium",
 			"scale": 1.0,
 			"shape": "circle",
 			"opacity": 0.80
 		},
 		"right": {
-			"pos": [0.192, 0.855],
+			"pos": [0.172, 0.862],
 			"size_preset": "medium",
 			"scale": 1.0,
 			"shape": "circle",
 			"opacity": 0.80
 		},
 		"jump": {
-			"pos": [0.905, 0.850],
+			"pos": [0.916, 0.855],
 			"size_preset": "medium",
 			"scale": 1.0,
 			"shape": "circle",
@@ -84,9 +84,9 @@ func get_default_settings() -> Dictionary:
 		"control_scale": 1.0,
 		"button_opacity": 0.80,
 		"swap_controls": false,
-		"custom_left_pos": [0.085, 0.855],
-		"custom_right_pos": [0.192, 0.855],
-		"custom_jump_pos": [0.905, 0.850],
+		"custom_left_pos": [0.072, 0.862],
+		"custom_right_pos": [0.172, 0.862],
+		"custom_jump_pos": [0.916, 0.855],
 		"controls": get_default_controls_map()
 	}
 
@@ -96,7 +96,7 @@ func get_default_save() -> Dictionary:
 		"completed_level_ids": [],
 		"unlocked_level_ids": ["level_001"],
 		"selected_character_id": "char_niko",
-		"unlocked_character_ids": ["char_niko"],
+		"unlocked_character_ids": VALID_CHARACTER_IDS.duplicate(),
 		"world_fragments": 0,
 		"collected_fragment_levels": [],
 		"best_times_ms": {},
@@ -165,8 +165,13 @@ func validate_and_sanitize(raw: Variant) -> Dictionary:
 				completed.append(id_str)
 	clean["completed_level_ids"] = completed
 
-	# Strict mandatory sequential unlocking: level_001 + completed levels + immediate next level
+	# Preserve existing valid unlocked levels + sequential unlocks from completed levels (no duplicates)
 	var unlocked: Array[String] = ["level_001"]
+	if typeof(dict.get("unlocked_level_ids")) == TYPE_ARRAY:
+		for item in dict["unlocked_level_ids"]:
+			var u_id: String = str(item)
+			if u_id in ids and not (u_id in unlocked):
+				unlocked.append(u_id)
 	for c_id in completed:
 		if not (c_id in unlocked):
 			unlocked.append(c_id)
@@ -177,16 +182,13 @@ func validate_and_sanitize(raw: Variant) -> Dictionary:
 				unlocked.append(next_id)
 	clean["unlocked_level_ids"] = unlocked
 
-	var unlocked_chars: Array[String] = ["char_niko"]
-	if typeof(dict.get("unlocked_character_ids")) == TYPE_ARRAY:
-		for item in dict["unlocked_character_ids"]:
-			var c_str: String = str(item)
-			if c_str in VALID_CHARACTER_IDS and not (c_str in unlocked_chars):
-				unlocked_chars.append(c_str)
+	# All 5 original characters are always unlocked from the beginning (no unlock progression or currency).
+	# Obsolete legacy key-system fields (e.g. keys, collected_keys, has_key) are omitted during sanitization.
+	var unlocked_chars: Array[String] = VALID_CHARACTER_IDS.duplicate()
 	clean["unlocked_character_ids"] = unlocked_chars
 
 	var sel_char: String = str(dict.get("selected_character_id", "char_niko"))
-	clean["selected_character_id"] = sel_char if sel_char in unlocked_chars else "char_niko"
+	clean["selected_character_id"] = sel_char if sel_char in VALID_CHARACTER_IDS else "char_niko"
 	clean["world_fragments"] = clampi(int(dict.get("world_fragments", 0)), 0, TOTAL_LEVELS)
 
 	if typeof(dict.get("best_times_ms")) == TYPE_DICTIONARY:

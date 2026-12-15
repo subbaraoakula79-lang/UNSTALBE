@@ -19,11 +19,11 @@ export const CHARACTERS: readonly CharacterDefinition[] = [
     personality: 'Quick, fearless, and always ready for a sudden floor trap',
     abilityName: 'Trap Sense',
     abilityDesc: 'Standard balanced surprise runner with crisp jump response.',
-    unlockRequirementText: 'Default Character (Unlocked)',
-    primaryColor: '#181826',
-    secondaryColor: '#38BDF8',
-    accentColor: '#FFFFFF',
-    outlineColor: '#38BDF8',
+    unlockRequirementText: 'Unlocked from the start',
+    primaryColor: '#18100A',
+    secondaryColor: '#E63946',
+    accentColor: '#38BDF8',
+    outlineColor: '#E63946',
   },
   {
     id: 'char_pip',
@@ -32,7 +32,7 @@ export const CHARACTERS: readonly CharacterDefinition[] = [
     personality: 'Compact, analytical, and built to survive falling ceilings',
     abilityName: 'Hazard Scanner',
     abilityDesc: 'Robotic frame built for sudden wall blades and false paths.',
-    unlockRequirementText: 'Complete World 1 (Level 5)',
+    unlockRequirementText: 'Unlocked from the start',
     primaryColor: '#F8FAFC',
     secondaryColor: '#94A3B8',
     accentColor: '#38BDF8',
@@ -45,7 +45,7 @@ export const CHARACTERS: readonly CharacterDefinition[] = [
     personality: 'Calm and observant inside rotating machine vaults',
     abilityName: 'Road Mapper',
     abilityDesc: 'Cloaked explorer who reads moving platforms and inverted rooms.',
-    unlockRequirementText: 'Complete World 2 (Level 10)',
+    unlockRequirementText: 'Unlocked from the start',
     primaryColor: '#E53935',
     secondaryColor: '#7A2018',
     accentColor: '#FFF4D9',
@@ -58,7 +58,7 @@ export const CHARACTERS: readonly CharacterDefinition[] = [
     personality: 'Energetic mechanic who sprints past advancing spike walls',
     abilityName: 'Gear Runner',
     abilityDesc: 'Built for high-speed escapes from following spikes and tridents.',
-    unlockRequirementText: 'Complete World 3 (Level 15) or 6 Fragments',
+    unlockRequirementText: 'Unlocked from the start',
     primaryColor: '#22C55E',
     secondaryColor: '#EA580C',
     accentColor: '#F59E0B',
@@ -67,11 +67,11 @@ export const CHARACTERS: readonly CharacterDefinition[] = [
   {
     id: 'char_echo',
     name: 'Phantom',
-    role: 'Core Conqueror',
-    personality: 'Legend who defeated The Core Warden in Level 20',
-    abilityName: 'Crown of the Core',
-    abilityDesc: 'Radiant spectral runner unlocked after beating Level 20.',
-    unlockRequirementText: 'Defeat Level 20 Boss (All 4 Worlds)',
+    role: 'Vault Conqueror',
+    personality: 'Legend who survived the eight-chamber Final Lie in Level 20',
+    abilityName: 'Vault Sovereign',
+    abilityDesc: 'Radiant spectral runner built for precision escapes.',
+    unlockRequirementText: 'Unlocked from the start',
     primaryColor: '#E0F2FE',
     secondaryColor: '#38BDF8',
     accentColor: '#FACC15',
@@ -184,7 +184,11 @@ function buildNormalizedDoorSequence(rawLevel: Record<string, unknown>): DoorSeq
         typeof step.appearAfterTrapId === 'string' ? step.appearAfterTrapId : undefined,
       appearAtTime: typeof step.appearAtTime === 'number' ? step.appearAtTime : undefined,
       fakeBehavior:
-        step.fakeBehavior === 'TRAP_ADVANCE' ? 'TRAP_ADVANCE' : 'VANISH_ADVANCE',
+        step.fakeBehavior === 'TRAP_ADVANCE'
+          ? 'TRAP_ADVANCE'
+          : step.fakeBehavior === 'VANISH_ADVANCE'
+          ? 'VANISH_ADVANCE'
+          : ('LETHAL' as DoorSequenceStepDef['fakeBehavior']),
       triggerRadius: typeof step.triggerRadius === 'number' ? step.triggerRadius : 26,
       linkedTrapId: typeof step.linkedTrapId === 'string' ? step.linkedTrapId : undefined,
       dodgesOnceTo: step.dodgesOnceTo as { x: number; y: number } | undefined,
@@ -200,11 +204,14 @@ export const LEVELS: readonly LevelDefinition[] = rawData.levels.map((raw) => {
   const doorSequence = buildNormalizedDoorSequence(raw);
   const finalDoor = doorSequence[doorSequence.length - 1];
   const rawDoor = (raw.door as Record<string, unknown>) ?? {};
+  const rawFakeDoors = Array.isArray(raw.fakeDoors)
+    ? (raw.fakeDoors as LevelDefinition['fakeDoors'])
+    : [];
 
   return {
     ...(raw as unknown as Omit<
       LevelDefinition,
-      'door' | 'doorSequence' | 'switches' | 'fakeDoors' | 'roomWidth' | 'roomHeight'
+      'door' | 'doorSequence' | 'switches' | 'fakeDoors' | 'roomWidth' | 'roomHeight' | 'bossConfig'
     >),
     roomWidth: typeof raw.roomWidth === 'number' ? Math.max(LOGICAL_WIDTH, raw.roomWidth) : LOGICAL_WIDTH,
     roomHeight: typeof raw.roomHeight === 'number' ? raw.roomHeight : LOGICAL_HEIGHT,
@@ -223,9 +230,9 @@ export const LEVELS: readonly LevelDefinition[] = rawData.levels.map((raw) => {
       dodgeSpeed: (rawDoor.dodgeSpeed as number | undefined) ?? finalDoor.dodgeSpeed,
     },
     doorSequence,
-    // Zero key switches and zero simultaneous fake doors across all 20 levels
     switches: [],
-    fakeDoors: [],
+    fakeDoors: rawFakeDoors,
+    bossConfig: undefined,
   };
 });
 

@@ -1,20 +1,37 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BUTTON_MAX_OPACITY,
   BUTTON_MAX_SCALE,
   BUTTON_MIN_OPACITY,
   BUTTON_MIN_SCALE,
+  clampTouchButtonCenter,
   createDefaultControlsMap,
   getPresetNormalizedPositions,
+  getTouchButtonPixelSize,
+  getTouchShapeBorderRadius,
   POS_MAX_X,
   POS_MAX_Y,
   POS_MIN_X,
   POS_MIN_Y,
+  resolveFloatingTouchLayout,
   scaleToSize,
   sizeToScale,
   validateAndSanitizeSaveData,
 } from '../game/saveSystem';
 import { getAmberBlueprintStyle } from '../game/theme';
+import {
+  AIR_ACCEL,
+  FALL_GRAVITY_MULT,
+  GRAVITY_ACCEL,
+  GROUND_ACCEL,
+  GROUND_DECEL,
+  JUMP_HOLD_BOOST,
+  JUMP_SPEED,
+  MAX_FALL_SPEED,
+  MIN_JUMP_THRUST_TIME,
+  MOVE_SPEED,
+  VARIABLE_JUMP_CUT,
+} from '../game/physicsEngine';
 import {
   GameSettings,
   TouchButtonConfig,
@@ -38,7 +55,7 @@ const BUTTON_LABELS: Record<TouchButtonId, string> = {
   jump: 'JUMP',
 };
 
-const MAX_UNDO_STEPS = 25;
+const MAX_UNDO_STEPS = 30;
 
 function clamp(v: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, v));
@@ -55,47 +72,36 @@ export function getShapeGeometry(
 ): { width: number; height: number; borderRadius: string } {
   const s = cfg.scale;
   if (cfg.shape === 'pill') {
+    const w = Math.round((id === 'jump' ? baseSize * 1.32 : baseSize * 1.24) * s);
+    const h = Math.round((id === 'jump' ? baseSize * 0.9 : baseSize * 0.84) * s);
     return {
-      width: Math.round((id === 'jump' ? baseSize * 1.5 : baseSize * 1.36) * s),
-      height: Math.round((id === 'jump' ? baseSize * 0.86 : baseSize * 0.78) * s),
-      borderRadius: '9999px',
+      width: w,
+      height: h,
+      borderRadius: getTouchShapeBorderRadius('pill', w, h),
     };
   }
-  if (cfg.shape === 'rounded_square') {
-    const side = Math.round((id === 'jump' ? baseSize * 1.14 : baseSize) * s);
-    return {
-      width: side,
-      height: side,
-      borderRadius: '16px',
-    };
-  }
-  const diam = Math.round((id === 'jump' ? baseSize * 1.15 : baseSize) * s);
+  const side = Math.round((id === 'jump' ? baseSize * 1.07 : baseSize) * s);
   return {
-    width: diam,
-    height: diam,
-    borderRadius: '9999px',
+    width: side,
+    height: side,
+    borderRadius: getTouchShapeBorderRadius(cfg.shape, side, side),
   };
 }
 
 export const TouchButtonGlyph: React.FC<{ id: TouchButtonId; size?: number }> = ({
   id,
-  size = 24,
+  size = 26,
 }) => {
   if (id === 'left') {
     return (
       <svg
         width={size}
         height={size}
-        viewBox="0 0 16 16"
-        shapeRendering="crispEdges"
+        viewBox="0 0 24 24"
         fill="currentColor"
         aria-hidden="true"
       >
-        <rect x="8" y="3" width="2" height="2" />
-        <rect x="6" y="5" width="2" height="2" />
-        <rect x="4" y="7" width="3" height="2" />
-        <rect x="6" y="9" width="2" height="2" />
-        <rect x="8" y="11" width="2" height="2" />
+        <polygon points="3,12 13,4 13,9 21,9 21,15 13,15 13,20" />
       </svg>
     );
   }
@@ -104,16 +110,11 @@ export const TouchButtonGlyph: React.FC<{ id: TouchButtonId; size?: number }> = 
       <svg
         width={size}
         height={size}
-        viewBox="0 0 16 16"
-        shapeRendering="crispEdges"
+        viewBox="0 0 24 24"
         fill="currentColor"
         aria-hidden="true"
       >
-        <rect x="6" y="3" width="2" height="2" />
-        <rect x="8" y="5" width="2" height="2" />
-        <rect x="9" y="7" width="3" height="2" />
-        <rect x="8" y="9" width="2" height="2" />
-        <rect x="6" y="11" width="2" height="2" />
+        <polygon points="21,12 11,4 11,9 3,9 3,15 11,15 11,20" />
       </svg>
     );
   }
@@ -121,15 +122,12 @@ export const TouchButtonGlyph: React.FC<{ id: TouchButtonId; size?: number }> = 
     <svg
       width={size}
       height={size}
-      viewBox="0 0 16 16"
-      shapeRendering="crispEdges"
+      viewBox="0 0 24 24"
       fill="currentColor"
       aria-hidden="true"
     >
-      <rect x="7" y="3" width="2" height="2" />
-      <rect x="5" y="5" width="6" height="2" />
-      <rect x="3" y="7" width="10" height="2" />
-      <rect x="6" y="9" width="4" height="4" />
+      <polygon points="12,3 21,13 15.5,13 15.5,17.5 8.5,17.5 8.5,13 3,13" />
+      <rect x="6" y="19.5" width="12" height="2.6" rx="1" />
     </svg>
   );
 };
@@ -142,14 +140,24 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
   const [draft, setDraft] = useState<GameSettings>(() => cloneSettings(settings));
   const [undoStack, setUndoStack] = useState<GameSettings[]>([]);
   const [selectedId, setSelectedId] = useState<TouchButtonId>('left');
+  const [panelCollapsed, setPanelCollapsed] = useState(false);
+  const preTestCollapsedRef = useRef(false);
   const [testMode, setTestMode] = useState(false);
 
-  // Live Test Mode runner state inside the trap-free preview chamber
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [stageDims, setStageDims] = useState(() => ({
+    width: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    height: typeof window !== 'undefined' ? window.innerHeight : 720,
+  }));
+
+  // Live Test Mode runner state inside 1:1 full-screen gameplay chamber preview
   const [testRunner, setTestRunner] = useState({
     px: 26,
     py: 0,
+    vx: 0,
     vy: 0,
     onGround: true,
+    jumpAirTimer: 0,
     facing: 1 as 1 | -1,
   });
   const [testHeld, setTestHeld] = useState<{ left: boolean; right: boolean; jump: boolean }>({
@@ -160,9 +168,8 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
   const testPointerMapRef = useRef<Map<number, TouchButtonId>>(new Map());
   const testHeldRef = useRef(testHeld);
   testHeldRef.current = testHeld;
+  const prevTestJumpRef = useRef(false);
 
-  const stageRef = useRef<HTMLDivElement | null>(null);
-  const [stageBaseSize, setStageBaseSize] = useState(60);
   const dragStateRef = useRef<{
     mode: 'drag' | 'resize';
     id: TouchButtonId;
@@ -177,20 +184,23 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
   useEffect(() => {
     const el = stageRef.current;
     if (!el) return;
-    const updateSize = () => {
+    const updateDims = () => {
       const rect = el.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
-        const next = Math.round(
-          Math.max(40, Math.min(62, Math.min(rect.width * 0.082, rect.height * 0.145)))
-        );
-        setStageBaseSize(next);
+        setStageDims({ width: rect.width, height: rect.height });
       }
     };
-    updateSize();
-    const ro = new ResizeObserver(updateSize);
+    updateDims();
+    const ro = new ResizeObserver(updateDims);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  // Exact 1:1 layout resolver shared identically with live Gameplay in App.tsx
+  const resolvedLayout = useMemo(
+    () => resolveFloatingTouchLayout(draft.controls, stageDims.width, stageDims.height),
+    [draft.controls, stageDims.width, stageDims.height]
+  );
 
   const selectedCfg = draft.controls[selectedId];
 
@@ -210,12 +220,26 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
     });
   }, []);
 
-  // Live Test Mode physics loop
+  const toggleTestMode = useCallback(() => {
+    setTestMode((wasTest) => {
+      const nextTest = !wasTest;
+      if (nextTest) {
+        preTestCollapsedRef.current = panelCollapsed;
+        setPanelCollapsed(true);
+      } else {
+        setPanelCollapsed(preTestCollapsedRef.current);
+      }
+      return nextTest;
+    });
+  }, [panelCollapsed]);
+
+  // Live Test Mode physics loop (exact physicsEngine constants + elevated ledge)
   useEffect(() => {
     if (!testMode) {
       testPointerMapRef.current.clear();
+      prevTestJumpRef.current = false;
       setTestHeld({ left: false, right: false, jump: false });
-      setTestRunner({ px: 26, py: 0, vy: 0, onGround: true, facing: 1 });
+      setTestRunner({ px: 26, py: 0, vx: 0, vy: 0, onGround: true, jumpAirTimer: 0, facing: 1 });
       return;
     }
 
@@ -225,31 +249,74 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
       const held = testHeldRef.current;
+      const jumpJustPressed = held.jump && !prevTestJumpRef.current;
+      const jumpJustReleased = !held.jump && prevTestJumpRef.current;
+      prevTestJumpRef.current = held.jump;
 
       setTestRunner((prev) => {
         const dir = (held.right ? 1 : 0) - (held.left ? 1 : 0);
-        let px = prev.px + dir * 42 * dt;
-        px = clamp(px, 10, 88);
         const facing: 1 | -1 = dir !== 0 ? (dir > 0 ? 1 : -1) : prev.facing;
+        const targetVx = dir * MOVE_SPEED;
+        const isReversing =
+          dir !== 0 && Math.abs(prev.vx) > 1 && Math.sign(dir) !== Math.sign(prev.vx);
+        const accel = prev.onGround
+          ? dir === 0 || isReversing
+            ? GROUND_DECEL
+            : GROUND_ACCEL
+          : AIR_ACCEL;
+        let vx = prev.vx;
+        const maxDv = accel * dt;
+        if (Math.abs(targetVx - vx) <= maxDv) vx = targetVx;
+        else vx += Math.sign(targetVx - vx) * maxDv;
+
+        const px = clamp(prev.px + (vx / 640) * 100 * dt, 6, 94);
 
         let vy = prev.vy;
         let py = prev.py;
         let onGround = prev.onGround;
+        let jumpAirTimer = prev.jumpAirTimer;
+        let jumpedNow = false;
 
-        if (held.jump && onGround) {
-          vy = -215;
+        if (jumpJustPressed && onGround) {
+          vy = -JUMP_SPEED;
           onGround = false;
+          jumpAirTimer = 0;
+          jumpedNow = true;
         }
         if (!onGround) {
-          vy += 640 * dt;
-          py += vy * dt;
-          if (py >= 0) {
-            py = 0;
-            vy = 0;
-            onGround = true;
+          jumpAirTimer += dt;
+          if (held.jump && jumpAirTimer < 0.15) {
+            vy -= JUMP_HOLD_BOOST * dt;
           }
+          if (jumpJustReleased && !jumpedNow && jumpAirTimer >= MIN_JUMP_THRUST_TIME && vy < 0) {
+            vy *= VARIABLE_JUMP_CUT;
+          }
+          const grav = GRAVITY_ACCEL * (vy > 0 || !held.jump ? FALL_GRAVITY_MULT : 1);
+          vy = Math.min(vy + grav * dt, MAX_FALL_SPEED);
         }
-        return { px, py, vy, onGround, facing };
+
+        const prevPy = py;
+        py += vy * dt;
+
+        const stageH = stageRef.current?.getBoundingClientRect().height ?? 360;
+        const ledgeOffsetPx = -Math.round(stageH * 0.1) - 18;
+        const onLedgeSpan = px >= 40 && px <= 62;
+
+        if (vy >= 0 && onLedgeSpan && prevPy <= ledgeOffsetPx + 2 && py >= ledgeOffsetPx) {
+          py = ledgeOffsetPx;
+          vy = 0;
+          onGround = true;
+          jumpAirTimer = 0;
+        } else if (py >= 0) {
+          py = 0;
+          vy = 0;
+          onGround = true;
+          jumpAirTimer = 0;
+        } else if (onGround && py < -1 && (!onLedgeSpan || Math.abs(py - ledgeOffsetPx) > 2)) {
+          onGround = false;
+        }
+
+        return { px, py, vx, vy, onGround, jumpAirTimer, facing };
       });
 
       raf = requestAnimationFrame(tick);
@@ -339,7 +406,32 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
   }, []);
 
   const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (testMode) return;
+    if (testMode) {
+      const tracked = testPointerMapRef.current.get(e.pointerId);
+      if (tracked === 'left' || tracked === 'right') {
+        const lr = resolvedLayout.left;
+        const rr = resolvedLayout.right;
+        const stage = stageRef.current;
+        if (!stage) return;
+        const rect = stage.getBoundingClientRect();
+        const lx = rect.left + lr.centerX;
+        const ly = rect.top + lr.centerY;
+        const rx = rect.left + rr.centerX;
+        const ry = rect.top + rr.centerY;
+        const distL = Math.hypot(e.clientX - lx, e.clientY - ly);
+        const distR = Math.hypot(e.clientX - rx, e.clientY - ry);
+        const maxReach = Math.max(lr.width, rr.width) * 1.25;
+        if (Math.min(distL, distR) <= maxReach) {
+          const nextAction: TouchButtonId = distL <= distR ? 'left' : 'right';
+          if (nextAction !== tracked) {
+            testPointerMapRef.current.set(e.pointerId, nextAction);
+            syncTestHeldFromMap();
+          }
+        }
+      }
+      return;
+    }
+
     const ds = dragStateRef.current;
     const stage = stageRef.current;
     if (!ds || !stage || ds.pointerId !== e.pointerId) return;
@@ -348,19 +440,23 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
     if (rect.width <= 0 || rect.height <= 0) return;
 
     if (ds.mode === 'drag') {
-      const nx = clamp(
-        (e.clientX - ds.offsetX - rect.left) / rect.width,
-        POS_MIN_X,
-        POS_MAX_X
+      const cfg = draft.controls[ds.id];
+      const sz = getTouchButtonPixelSize(ds.id, cfg.scale, cfg.shape, rect.height / 1080);
+      const clamped = clampTouchButtonCenter(
+        e.clientX - ds.offsetX - rect.left,
+        e.clientY - ds.offsetY - rect.top,
+        sz.width,
+        sz.height,
+        rect.width,
+        rect.height,
+        resolvedLayout.pads
       );
-      const ny = clamp(
-        (e.clientY - ds.offsetY - rect.top) / rect.height,
-        POS_MIN_Y,
-        POS_MAX_Y
-      );
+      const nx = clamp(clamped.x / rect.width, POS_MIN_X, POS_MAX_X);
+      const ny = clamp(clamped.y / rect.height, POS_MIN_Y, POS_MAX_Y);
       setDraft((prev) => ({
         ...prev,
         control_layout: 'custom',
+        swap_controls: false,
         controls: {
           ...prev.controls,
           [ds.id]: {
@@ -370,10 +466,10 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
         },
       }));
     } else {
-      const btn = draft.controls[ds.id];
-      const cx = rect.left + btn.pos[0] * rect.width;
-      const cy = rect.top + btn.pos[1] * rect.height;
-      const curDist = Math.max(12, Math.hypot(e.clientX - cx, e.clientY - cy));
+      const resolvedBtn = resolvedLayout[ds.id];
+      const cx = rect.left + resolvedBtn.centerX;
+      const cy = rect.top + resolvedBtn.centerY;
+      const curDist = Math.max(14, Math.hypot(e.clientX - cx, e.clientY - cy));
       const newScale = clamp(
         Number((ds.startScale * (curDist / ds.startDist)).toFixed(2)),
         BUTTON_MIN_SCALE,
@@ -396,497 +492,561 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
     }
   };
 
-  const handleStagePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (dragStateRef.current?.pointerId === e.pointerId) {
+  const handleStagePointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (testMode && testPointerMapRef.current.has(e.pointerId)) {
+      testPointerMapRef.current.delete(e.pointerId);
+      syncTestHeldFromMap();
+      return;
+    }
+    const ds = dragStateRef.current;
+    if (ds?.pointerId === e.pointerId) {
+      if (ds.mode === 'drag' && stageDims.width > 0 && stageDims.height > 0) {
+        // Persist collision-free resolved centers cleanly into draft
+        setDraft((prev) => {
+          const solved = resolveFloatingTouchLayout(
+            prev.controls,
+            stageDims.width,
+            stageDims.height
+          );
+          return {
+            ...prev,
+            controls: {
+              left: {
+                ...prev.controls.left,
+                pos: [
+                  Number(clamp(solved.left.centerX / stageDims.width, POS_MIN_X, POS_MAX_X).toFixed(4)),
+                  Number(clamp(solved.left.centerY / stageDims.height, POS_MIN_Y, POS_MAX_Y).toFixed(4)),
+                ],
+              },
+              right: {
+                ...prev.controls.right,
+                pos: [
+                  Number(clamp(solved.right.centerX / stageDims.width, POS_MIN_X, POS_MAX_X).toFixed(4)),
+                  Number(clamp(solved.right.centerY / stageDims.height, POS_MIN_Y, POS_MAX_Y).toFixed(4)),
+                ],
+              },
+              jump: {
+                ...prev.controls.jump,
+                pos: [
+                  Number(clamp(solved.jump.centerX / stageDims.width, POS_MIN_X, POS_MAX_X).toFixed(4)),
+                  Number(clamp(solved.jump.centerY / stageDims.height, POS_MIN_Y, POS_MAX_Y).toFixed(4)),
+                ],
+              },
+            },
+          };
+        });
+      }
       dragStateRef.current = null;
     }
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex bg-[#18120C] select-none overflow-hidden"
+      ref={stageRef}
+      onPointerMove={handleStagePointerMove}
+      onPointerUp={handleStagePointerEnd}
+      onPointerCancel={handleStagePointerEnd}
+      onLostPointerCapture={handleStagePointerEnd}
+      className="fixed inset-0 z-50 overflow-hidden select-none touch-none"
+      style={getAmberBlueprintStyle(1)}
       role="dialog"
       aria-modal="true"
       aria-label="Touch Control Studio"
+      data-testid="touch-control-studio"
     >
       {/* ====================================================================
-          1. LEFT SETTINGS PANEL (Presets, Button, Shape, Size, Opacity, Actions)
+          1. FULL-SCREEN 1:1 GAMEPLAY CHAMBER PREVIEW (Zero Sidebar Clipping)
           ==================================================================== */}
-      <aside className="flex w-[224px] sm:w-[272px] [@media(max-height:480px)]:w-[216px] shrink-0 flex-col border-r-[3px] border-[#0D0906] bg-[#18120C] text-[#F7F3E8] overflow-hidden">
-        <div className="border-b-2 border-[#352619] px-3.5 py-2.5 sm:py-3 [@media(max-height:480px)]:py-1.5 [@media(max-height:480px)]:px-2.5">
-          <h2 className="font-display text-sm sm:text-base [@media(max-height:480px)]:text-xs font-black tracking-wider text-[#F5C724]">
-            TOUCH STUDIO
-          </h2>
+      <div className="pointer-events-none absolute inset-0">
+        {/* Solid Flush Obsidian-Slate Masonry Floor */}
+        <div
+          className="absolute inset-x-0 bottom-0 border-t-2 border-[#0B0D11] bg-[#1A1E26]"
+          style={{ height: '24%' }}
+        >
+          <div className="h-[3px] w-full bg-[#364052]" />
         </div>
 
-        <div className="flex-1 overflow-y-auto px-3.5 py-2.5 space-y-3 [@media(max-height:480px)]:px-2.5 [@media(max-height:480px)]:py-1.5 [@media(max-height:480px)]:space-y-1.5">
-          {/* PRESETS */}
-          <div className="space-y-1.5 [@media(max-height:480px)]:space-y-0.5">
-            <div className="font-mono text-[10px] [@media(max-height:480px)]:text-[9px] font-black tracking-widest text-[#D6C8B0]">
-              PRESETS
+        {/* Clean Elevated Ledge */}
+        <div
+          className="absolute border-2 border-[#0B0D11] bg-[#1A1E26]"
+          style={{
+            left: '40%',
+            bottom: '34%',
+            width: '22%',
+            height: '18px',
+          }}
+        >
+          <div className="h-[3px] w-full bg-[#364052]" />
+        </div>
+
+        {/* Glowing Golden Exit Door */}
+        <div
+          className="absolute"
+          style={{ right: '11%', bottom: '24%' }}
+          aria-hidden="true"
+        >
+          <svg width="42" height="58" viewBox="0 0 28 38" shapeRendering="crispEdges">
+            <rect x="0" y="0" width="28" height="38" fill="#0B0D11" />
+            <rect x="2" y="2" width="24" height="36" fill="#F5C724" />
+            <rect x="5" y="5" width="18" height="33" fill="#0B0D11" />
+            <rect x="7" y="7" width="14" height="31" fill="#1A1E26" />
+            <rect x="17" y="20" width="3" height="3" fill="#F5C724" />
+          </svg>
+        </div>
+
+        {/* Live Preview Runner (responds to multitouch during LIVE TEST) */}
+        <div
+          className="absolute"
+          style={{
+            left: `${testRunner.px}%`,
+            bottom: '24%',
+            transform: `translate(-50%, ${testRunner.py}px) scaleX(${testRunner.facing})`,
+          }}
+          aria-hidden="true"
+        >
+          <svg width="34" height="44" viewBox="0 0 16 22" shapeRendering="crispEdges">
+            <rect x="0" y="9" width="5" height="2" fill="#E63946" />
+            <rect x="4" y="2" width="9" height="8" fill="#141821" />
+            <rect x="4" y="10" width="9" height="7" fill="#141821" />
+            <rect x="3" y="9" width="10" height="2" fill="#E63946" />
+            <rect x="8" y="4" width="2" height="2" fill="#38BDF8" />
+            <rect x="11" y="4" width="2" height="2" fill="#38BDF8" />
+            <rect x="4" y="17" width="3" height="5" fill="#141821" />
+            <rect x="10" y="17" width="3" height="5" fill="#141821" />
+          </svg>
+        </div>
+
+        {/* Exact Live Minimal HUD Reference (Top-Left LEVEL 01 & Top-Right PAUSE) */}
+        <div
+          className="absolute rounded-lg border-2 border-[#F5C724] bg-[#141821]/92 px-3 py-1 font-display text-xs sm:text-sm font-black tracking-[0.14em] text-[#F5C724] shadow-[0_3px_0_rgba(11,13,17,0.8)]"
+          style={{
+            left: `${Math.round(resolvedLayout.pads.left)}px`,
+            top: `${Math.round(resolvedLayout.pads.top)}px`,
+          }}
+        >
+          LEVEL 01
+        </div>
+        <div
+          className="absolute flex h-10 w-10 items-center justify-center rounded-lg border-2 border-[#465168] bg-[#141821]/92 text-[#F7F5EE] shadow-[0_3px_0_rgba(11,13,17,0.8)]"
+          style={{
+            right: `${Math.round(resolvedLayout.pads.right)}px`,
+            top: `${Math.round(resolvedLayout.pads.top)}px`,
+          }}
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="4" width="4" height="16" rx="1" />
+            <rect x="14" y="4" width="4" height="16" rx="1" />
+          </svg>
+        </div>
+
+        {/* Safe-Area Usable Touch Boundary Guide */}
+        <div
+          className={`absolute rounded-xl border-2 border-dashed ${
+            testMode ? 'border-[#22C55E]/55' : 'border-[#0B0D11]/35'
+          }`}
+          style={{
+            left: `${resolvedLayout.safeRect.x}px`,
+            top: `${resolvedLayout.safeRect.y}px`,
+            width: `${resolvedLayout.safeRect.width}px`,
+            height: `${resolvedLayout.safeRect.height}px`,
+          }}
+        />
+      </div>
+
+      {/* ====================================================================
+          2. COLLAPSIBLE FLOATING INSPECTOR PANEL (Snug, Thumb-Friendly Console Dock)
+          ==================================================================== */}
+      <div
+        className="pointer-events-auto absolute left-1/2 z-30 -translate-x-1/2 w-[min(94vw,660px)] max-h-[62vh] flex flex-col rounded-xl border-2 border-[#F5C724] bg-[#141821]/96 text-[#F7F5EE] shadow-[0_8px_24px_rgba(11,13,17,0.75)]"
+        style={{ top: `${Math.max(8, Math.round(resolvedLayout.pads.top))}px` }}
+        onPointerDown={(e) => e.stopPropagation()}
+        data-testid="studio-floating-panel"
+        data-collapsed={panelCollapsed ? 'true' : 'false'}
+      >
+        {/* Always-Visible Compact Floating Action Strip */}
+        <div className="flex items-center justify-between gap-2 px-3 py-2 [@media(max-height:460px)]:py-1.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              data-testid="studio-collapse-toggle"
+              onClick={() => setPanelCollapsed((c) => !c)}
+              className="h-8 [@media(max-height:460px)]:h-7 shrink-0 rounded-md border border-[#465168] bg-[#1C222E] px-2.5 font-mono text-[10px] sm:text-[11px] font-black text-[#F7F5EE] hover:border-[#F5C724] hover:text-[#F5C724]"
+            >
+              {panelCollapsed ? '▾ EDIT' : '▴ HIDE'}
+            </button>
+            <span
+              className={`truncate font-mono text-[10px] sm:text-[11px] font-black tracking-wider ${
+                testMode ? 'text-[#22C55E]' : 'text-[#F5C724]'
+              }`}
+            >
+              {testMode ? '● LIVE TEST' : `EDIT: ${BUTTON_LABELS[selectedId]}`}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={toggleTestMode}
+              aria-pressed={testMode}
+              className={`h-8 [@media(max-height:460px)]:h-7 rounded-md border px-2.5 font-mono text-[10px] sm:text-[11px] font-black transition-colors ${
+                testMode
+                  ? 'border-[#22C55E] bg-[#22C55E] text-[#0B0D11]'
+                  : 'border-[#465168] bg-[#1C222E] text-[#F5C724] hover:border-[#F5C724]'
+              }`}
+            >
+              {testMode ? '● TEST' : 'TEST'}
+            </button>
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={undoStack.length === 0}
+              className="h-8 [@media(max-height:460px)]:h-7 rounded-md border border-[#465168] bg-[#1C222E] px-2.5 font-mono text-[10px] sm:text-[11px] font-black text-[#F7F5EE] hover:border-[#F5C724] disabled:opacity-35 disabled:cursor-not-allowed"
+            >
+              UNDO
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-8 [@media(max-height:460px)]:h-7 rounded-md border border-[#465168] bg-[#1C222E] px-2.5 font-mono text-[10px] sm:text-[11px] font-black text-[#A8B3C5] hover:border-[#E63946] hover:text-[#FCA5A5]"
+            >
+              CANCEL
+            </button>
+            <button
+              type="button"
+              onClick={() => onSave(cloneSettings(draft))}
+              className="h-8 [@media(max-height:460px)]:h-7 rounded-md border border-[#0B0D11] bg-[#F5C724] px-3 font-display text-[10px] sm:text-[11px] font-black tracking-wider text-[#0B0D11] hover:bg-[#FDE047]"
+            >
+              SAVE
+            </button>
+          </div>
+        </div>
+
+        {/* Collapsible Inspector Controls (Zero Position Sliders — Drag Directly on Screen) */}
+        {!panelCollapsed && (
+          <div className="overflow-y-auto border-t border-[#2D3546] px-3 py-2 space-y-2 [@media(max-height:460px)]:py-1.5 [@media(max-height:460px)]:space-y-1.5">
+            {/* Row 1: Button Target & Shape */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="space-y-1">
+                <div className="font-mono text-[10px] font-black tracking-widest text-[#A8B3C5]">
+                  BUTTON
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {BUTTON_IDS.map((id) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => setSelectedId(id)}
+                      className={`h-8 [@media(max-height:460px)]:h-7 rounded-md border font-mono text-[10px] font-black transition-colors ${
+                        selectedId === id
+                          ? 'border-[#F5C724] bg-[#F5C724] text-[#0B0D11]'
+                          : 'border-[#465168] bg-[#1C222E] text-[#F7F5EE] hover:border-[#F5C724]'
+                      }`}
+                    >
+                      {BUTTON_LABELS[id]}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="font-mono text-[10px] font-black tracking-widest text-[#A8B3C5]">
+                  SHAPE
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      { id: 'circle', label: 'CIRCLE' },
+                      { id: 'rounded_square', label: 'SQUARE' },
+                      { id: 'pill', label: 'PILL' },
+                    ] as const
+                  ).map((sh) => (
+                    <button
+                      key={sh.id}
+                      type="button"
+                      onClick={() =>
+                        updateSelectedButton({ shape: sh.id as TouchButtonShape }, true)
+                      }
+                      className={`h-8 [@media(max-height:460px)]:h-7 rounded-md border font-mono text-[10px] font-black transition-colors ${
+                        selectedCfg.shape === sh.id
+                          ? 'border-[#F5C724] bg-[#F5C724] text-[#0B0D11]'
+                          : 'border-[#465168] bg-[#1C222E] text-[#F7F5EE] hover:border-[#F5C724]'
+                      }`}
+                    >
+                      {sh.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
-            <div className="grid grid-cols-3 gap-1.5 [@media(max-height:480px)]:gap-1">
+
+            {/* Row 2: Independent Size & Opacity */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between font-mono text-[10px] font-black tracking-widest">
+                  <span className="text-[#A8B3C5]">SIZE</span>
+                  <span className="text-[#F5C724] tabular-nums">
+                    {Math.round(selectedCfg.scale * 100)}%
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {(['small', 'medium', 'large'] as const).map((sz) => (
+                    <button
+                      key={sz}
+                      type="button"
+                      onClick={() => handleSizePresetClick(sz)}
+                      className={`h-7 w-7 [@media(max-height:460px)]:h-6 [@media(max-height:460px)]:w-6 shrink-0 rounded border font-mono text-[10px] font-black uppercase ${
+                        selectedCfg.size_preset === sz
+                          ? 'border-[#F5C724] bg-[#F5C724] text-[#0B0D11]'
+                          : 'border-[#465168] bg-[#1C222E] text-[#F7F5EE] hover:border-[#F5C724]'
+                      }`}
+                    >
+                      {sz[0]}
+                    </button>
+                  ))}
+                  <input
+                    type="range"
+                    aria-label="Button Scale"
+                    min={BUTTON_MIN_SCALE}
+                    max={BUTTON_MAX_SCALE}
+                    step={0.02}
+                    value={selectedCfg.scale}
+                    onPointerDown={() => {
+                      if (!sliderSnapshotPushedRef.current) {
+                        pushUndoSnapshot(draft);
+                        sliderSnapshotPushedRef.current = true;
+                      }
+                    }}
+                    onPointerUp={() => {
+                      sliderSnapshotPushedRef.current = false;
+                    }}
+                    onChange={(e) => {
+                      const scale = Number(e.target.value);
+                      updateSelectedButton(
+                        { scale, size_preset: scaleToSize(scale) },
+                        false
+                      );
+                    }}
+                    className="w-full h-5 accent-[#F5C724]"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="flex items-center justify-between font-mono text-[10px] font-black tracking-widest">
+                  <span className="text-[#A8B3C5]">OPACITY</span>
+                  <span className="text-[#F5C724] tabular-nums">
+                    {Math.round(selectedCfg.opacity * 100)}%
+                  </span>
+                </div>
+                <div className="flex h-7 [@media(max-height:460px)]:h-6 items-center">
+                  <input
+                    type="range"
+                    aria-label="Button Opacity"
+                    min={BUTTON_MIN_OPACITY}
+                    max={BUTTON_MAX_OPACITY}
+                    step={0.02}
+                    value={selectedCfg.opacity}
+                    onPointerDown={() => {
+                      if (!sliderSnapshotPushedRef.current) {
+                        pushUndoSnapshot(draft);
+                        sliderSnapshotPushedRef.current = true;
+                      }
+                    }}
+                    onPointerUp={() => {
+                      sliderSnapshotPushedRef.current = false;
+                    }}
+                    onChange={(e) =>
+                      updateSelectedButton({ opacity: Number(e.target.value) }, false)
+                    }
+                    className="w-full h-5 accent-[#F5C724]"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Row 3: Handedness Presets + Reset */}
+            <div className="flex items-center gap-1.5 border-t border-[#2D3546] pt-2">
               {(
                 [
-                  { id: 'standard', label: 'STD' },
-                  { id: 'left_handed', label: 'LEFT' },
-                  { id: 'right_handed', label: 'RIGHT' },
+                  { id: 'standard', label: 'STANDARD' },
+                  { id: 'left_handed', label: 'LEFT-HAND' },
+                  { id: 'right_handed', label: 'RIGHT-HAND' },
                 ] as const
               ).map((p) => (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => applyPreset(p.id)}
-                  className={`h-8 [@media(max-height:480px)]:h-6 rounded-lg [@media(max-height:480px)]:rounded-md border-2 font-mono text-[10px] [@media(max-height:480px)]:text-[9px] font-black transition-colors ${
+                  className={`h-8 [@media(max-height:460px)]:h-7 flex-1 rounded-md border font-mono text-[10px] font-black transition-colors ${
                     draft.control_layout === p.id
-                      ? 'border-[#F5C724] bg-[#F5C724] text-[#18120C]'
-                      : 'border-[#4D3B29] bg-[#241A11] text-[#F7F3E8] hover:border-[#F5C724]'
+                      ? 'border-[#F5C724] bg-[#F5C724] text-[#0B0D11]'
+                      : 'border-[#2D3546] bg-[#1C222E] text-[#A8B3C5] hover:border-[#F5C724] hover:text-[#F7F5EE]'
                   }`}
                 >
                   {p.label}
                 </button>
               ))}
+              <button
+                type="button"
+                onClick={resetAllDefaults}
+                className="h-8 [@media(max-height:460px)]:h-7 shrink-0 rounded-md border border-[#465168] bg-[#1C222E] px-3 font-mono text-[10px] font-black text-[#A8B3C5] hover:border-[#F5C724] hover:text-[#F7F5EE]"
+              >
+                RESET
+              </button>
             </div>
           </div>
-
-          {/* BUTTON SELECTION */}
-          <div className="space-y-1.5 border-t border-[#352619] pt-2.5 [@media(max-height:480px)]:space-y-0.5 [@media(max-height:480px)]:pt-1.5">
-            <div className="font-mono text-[10px] [@media(max-height:480px)]:text-[9px] font-black tracking-widest text-[#D6C8B0]">
-              BUTTON
-            </div>
-            <div className="grid grid-cols-3 gap-1.5 [@media(max-height:480px)]:gap-1">
-              {BUTTON_IDS.map((id) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setSelectedId(id)}
-                  className={`h-8 [@media(max-height:480px)]:h-6 rounded-lg [@media(max-height:480px)]:rounded-md border-2 font-mono text-[10px] [@media(max-height:480px)]:text-[9px] font-black transition-colors ${
-                    selectedId === id
-                      ? 'border-[#F5C724] bg-[#F5C724] text-[#18120C]'
-                      : 'border-[#4D3B29] bg-[#241A11] text-[#D6C8B0] hover:border-[#F5C724]'
-                  }`}
-                >
-                  {BUTTON_LABELS[id]}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* SHAPE SELECTION */}
-          <div className="space-y-1.5 border-t border-[#352619] pt-2.5 [@media(max-height:480px)]:space-y-0.5 [@media(max-height:480px)]:pt-1.5">
-            <div className="font-mono text-[10px] [@media(max-height:480px)]:text-[9px] font-black tracking-widest text-[#D6C8B0]">
-              SHAPE
-            </div>
-            <div className="grid grid-cols-3 gap-1.5 [@media(max-height:480px)]:gap-1">
-              {(
-                [
-                  { id: 'circle', label: 'CIRCLE' },
-                  { id: 'rounded_square', label: 'SQUARE' },
-                  { id: 'pill', label: 'PILL' },
-                ] as const
-              ).map((sh) => (
-                <button
-                  key={sh.id}
-                  type="button"
-                  onClick={() =>
-                    updateSelectedButton({ shape: sh.id as TouchButtonShape }, true)
-                  }
-                  className={`h-8 [@media(max-height:480px)]:h-6 rounded-lg [@media(max-height:480px)]:rounded-md border-2 font-mono text-[10px] [@media(max-height:480px)]:text-[9px] font-black transition-colors ${
-                    selectedCfg.shape === sh.id
-                      ? 'border-[#F5C724] bg-[#F5C724] text-[#18120C]'
-                      : 'border-[#4D3B29] bg-[#241A11] text-[#D6C8B0] hover:border-[#F5C724]'
-                  }`}
-                >
-                  {sh.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* INDEPENDENT SIZE */}
-          <div className="space-y-1.5 border-t border-[#352619] pt-2.5 [@media(max-height:480px)]:space-y-0.5 [@media(max-height:480px)]:pt-1.5">
-            <div className="flex items-center justify-between font-mono text-[10px] [@media(max-height:480px)]:text-[9px] font-black tracking-widest">
-              <span className="text-[#D6C8B0]">SIZE</span>
-              <span className="text-[#F5C724] tabular-nums">
-                {Math.round(selectedCfg.scale * 100)}%
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-1.5 [@media(max-height:480px)]:gap-1">
-              {(['small', 'medium', 'large'] as const).map((sz) => (
-                <button
-                  key={sz}
-                  type="button"
-                  onClick={() => handleSizePresetClick(sz)}
-                  className={`h-7 [@media(max-height:480px)]:h-5 rounded-md border-2 font-mono text-[10px] [@media(max-height:480px)]:text-[9px] font-black uppercase ${
-                    selectedCfg.size_preset === sz
-                      ? 'border-[#F5C724] bg-[#F5C724] text-[#18120C]'
-                      : 'border-[#4D3B29] bg-[#241A11] text-[#D6C8B0] hover:border-[#F5C724]'
-                  }`}
-                >
-                  {sz[0]}
-                </button>
-              ))}
-            </div>
-            <input
-              type="range"
-              aria-label="Button Scale"
-              min={BUTTON_MIN_SCALE}
-              max={BUTTON_MAX_SCALE}
-              step={0.02}
-              value={selectedCfg.scale}
-              onPointerDown={() => {
-                if (!sliderSnapshotPushedRef.current) {
-                  pushUndoSnapshot(draft);
-                  sliderSnapshotPushedRef.current = true;
-                }
-              }}
-              onPointerUp={() => {
-                sliderSnapshotPushedRef.current = false;
-              }}
-              onChange={(e) => {
-                const scale = Number(e.target.value);
-                updateSelectedButton(
-                  { scale, size_preset: scaleToSize(scale) },
-                  false
-                );
-              }}
-              className="w-full h-4 accent-[#F5C724]"
-            />
-          </div>
-
-          {/* INDEPENDENT OPACITY */}
-          <div className="space-y-1.5 border-t border-[#352619] pt-2.5 [@media(max-height:480px)]:space-y-0.5 [@media(max-height:480px)]:pt-1.5">
-            <div className="flex items-center justify-between font-mono text-[10px] [@media(max-height:480px)]:text-[9px] font-black tracking-widest">
-              <span className="text-[#D6C8B0]">OPACITY</span>
-              <span className="text-[#F5C724] tabular-nums">
-                {Math.round(selectedCfg.opacity * 100)}%
-              </span>
-            </div>
-            <input
-              type="range"
-              aria-label="Button Opacity"
-              min={BUTTON_MIN_OPACITY}
-              max={BUTTON_MAX_OPACITY}
-              step={0.02}
-              value={selectedCfg.opacity}
-              onPointerDown={() => {
-                if (!sliderSnapshotPushedRef.current) {
-                  pushUndoSnapshot(draft);
-                  sliderSnapshotPushedRef.current = true;
-                }
-              }}
-              onPointerUp={() => {
-                sliderSnapshotPushedRef.current = false;
-              }}
-              onChange={(e) =>
-                updateSelectedButton({ opacity: Number(e.target.value) }, false)
-              }
-              className="w-full h-4 accent-[#F5C724]"
-            />
-          </div>
-        </div>
-
-        {/* Left Panel Footer Actions: RESET / CANCEL / SAVE */}
-        <div className="border-t-2 border-[#352619] p-3 space-y-2 [@media(max-height:480px)]:p-2 [@media(max-height:480px)]:space-y-1 bg-[#140E09]">
-          <div className="grid grid-cols-2 gap-1.5 [@media(max-height:480px)]:gap-1">
-            <button
-              type="button"
-              onClick={resetAllDefaults}
-              className="h-9 [@media(max-height:480px)]:h-7 rounded-lg [@media(max-height:480px)]:rounded-md border-2 border-[#4D3B29] bg-[#241A11] font-mono text-[11px] [@media(max-height:480px)]:text-[10px] font-black text-[#D6C8B0] hover:border-[#F5C724] hover:text-[#F7F3E8]"
-            >
-              RESET
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-9 [@media(max-height:480px)]:h-7 rounded-lg [@media(max-height:480px)]:rounded-md border-2 border-[#4D3B29] bg-[#241A11] font-mono text-[11px] [@media(max-height:480px)]:text-[10px] font-black text-[#F7F3E8] hover:border-[#E63946] hover:text-[#FCA5A5]"
-            >
-              CANCEL
-            </button>
-          </div>
-          <button
-            type="button"
-            onClick={() => onSave(cloneSettings(draft))}
-            className="h-10 [@media(max-height:480px)]:h-7 w-full rounded-lg [@media(max-height:480px)]:rounded-md border-2 border-[#0D0906] bg-[#F5C724] font-display text-xs [@media(max-height:480px)]:text-[11px] font-black tracking-wider text-[#18120C] shadow-[0_3px_0_#0D0906] [@media(max-height:480px)]:shadow-[0_2px_0_#0D0906] hover:bg-[#FDE047] active:translate-y-[1px] active:shadow-none"
-          >
-            SAVE
-          </button>
-        </div>
-      </aside>
+        )}
+      </div>
 
       {/* ====================================================================
-          2. RIGHT SIDE: MAIN EDITING AREA + BOTTOM ACTION BAR
+          3. 1:1 FLOATING TOUCH PADS (Direct Drag + Enlarged Corner Resize Grip)
           ==================================================================== */}
-      <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
-        {/* Main Full-Screen Gameplay Chamber Preview (Clean & Trap-Free) */}
-        <div
-          ref={stageRef}
-          onPointerMove={handleStagePointerMove}
-          onPointerUp={handleStagePointerUp}
-          onPointerCancel={handleStagePointerUp}
-          className="relative flex-1 overflow-hidden touch-none"
-          style={getAmberBlueprintStyle(1)}
-        >
-          {/* Trap-Free Gameplay Chamber Architecture (Floor, Floating Step, Golden Exit Door, Live Runner) */}
-          <div className="pointer-events-none absolute inset-0">
-            {/* Solid Espresso Floor Masonry */}
-            <div
-              className="absolute inset-x-0 bottom-0 border-t-[4px] border-[#18120C] bg-[#241A11]"
-              style={{ height: '24%' }}
-            >
-              <div className="h-1.5 w-full bg-[#3D2B1D]" />
-            </div>
+      {BUTTON_IDS.map((id) => {
+        const cfg = draft.controls[id];
+        const rect = resolvedLayout[id];
+        const isSelected = !testMode && selectedId === id;
+        const isActiveTest =
+          testMode &&
+          ((id === 'left' && testHeld.left) ||
+            (id === 'right' && testHeld.right) ||
+            (id === 'jump' && testHeld.jump));
 
-            {/* Clean Elevated Stone Ledge */}
-            <div
-              className="absolute rounded-sm border-[3px] border-[#18120C] bg-[#241A11]"
-              style={{
-                left: '40%',
-                bottom: '34%',
-                width: '22%',
-                height: '18px',
-              }}
-            >
-              <div className="h-1 w-full bg-[#3D2B1D]" />
-            </div>
-
-            {/* Glowing Golden Exit Door */}
-            <div
-              className="absolute"
-              style={{ right: '11%', bottom: '24%' }}
-              aria-hidden="true"
-            >
-              <svg width="42" height="58" viewBox="0 0 28 38" shapeRendering="crispEdges">
-                <rect x="0" y="0" width="28" height="38" fill="#18120C" />
-                <rect x="2" y="2" width="24" height="36" fill="#F5C724" />
-                <rect x="5" y="5" width="18" height="33" fill="#18120C" />
-                <rect x="7" y="7" width="14" height="31" fill="#241A11" />
-                <rect x="17" y="20" width="3" height="3" fill="#F5C724" />
-              </svg>
-            </div>
-
-            {/* Live Preview Runner (responds to multitouch during LIVE TEST) */}
-            <div
-              className="absolute"
-              style={{
-                left: `${testRunner.px}%`,
-                bottom: '24%',
-                transform: `translate(-50%, ${testRunner.py}px) scaleX(${testRunner.facing})`,
-              }}
-              aria-hidden="true"
-            >
-              <svg width="34" height="44" viewBox="0 0 16 22" shapeRendering="crispEdges">
-                <rect x="0" y="9" width="5" height="2" fill="#E63946" />
-                <rect x="4" y="2" width="9" height="8" fill="#18120C" />
-                <rect x="4" y="10" width="9" height="7" fill="#18120C" />
-                <rect x="3" y="9" width="10" height="2" fill="#E63946" />
-                <rect x="8" y="4" width="2" height="2" fill="#38BDF8" />
-                <rect x="11" y="4" width="2" height="2" fill="#38BDF8" />
-                <rect x="4" y="17" width="3" height="5" fill="#18120C" />
-                <rect x="10" y="17" width="3" height="5" fill="#18120C" />
-              </svg>
-            </div>
-          </div>
-
-          {/* Safe-Area Boundary Guide */}
+        return (
           <div
-            className="pointer-events-none absolute rounded-xl border-2 border-dashed border-[#18120C]/35"
-            style={{
-              left: '4%',
-              right: '4%',
-              top: '12%',
-              bottom: '5%',
+            key={id}
+            onPointerDown={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (testMode) {
+                if (id === 'jump') {
+                  e.currentTarget.setPointerCapture?.(e.pointerId);
+                } else {
+                  stageRef.current?.setPointerCapture?.(e.pointerId);
+                }
+                testPointerMapRef.current.set(e.pointerId, id);
+                syncTestHeldFromMap();
+                return;
+              }
+              setSelectedId(id);
+              const stage = stageRef.current;
+              if (!stage) return;
+              pushUndoSnapshot(draft);
+              const sRect = stage.getBoundingClientRect();
+              const cx = sRect.left + rect.centerX;
+              const cy = sRect.top + rect.centerY;
+              stage.setPointerCapture?.(e.pointerId);
+              dragStateRef.current = {
+                mode: 'drag',
+                id,
+                pointerId: e.pointerId,
+                offsetX: e.clientX - cx,
+                offsetY: e.clientY - cy,
+                startDist: 1,
+                startScale: cfg.scale,
+              };
             }}
-          />
+            onPointerUp={(e) => {
+              if (!testMode) return;
+              testPointerMapRef.current.delete(e.pointerId);
+              syncTestHeldFromMap();
+            }}
+            onPointerCancel={(e) => {
+              if (!testMode) return;
+              testPointerMapRef.current.delete(e.pointerId);
+              syncTestHeldFromMap();
+            }}
+            onLostPointerCapture={(e) => {
+              if (!testMode) return;
+              testPointerMapRef.current.delete(e.pointerId);
+              syncTestHeldFromMap();
+            }}
+            data-testid={`studio-pad-${id}`}
+            data-shape={rect.shape}
+            style={{
+              left: `${rect.x}px`,
+              top: `${rect.y}px`,
+              width: `${rect.width}px`,
+              height: `${rect.height}px`,
+              borderRadius: rect.borderRadius,
+              opacity: isActiveTest ? 1 : rect.opacity,
+              transform: isActiveTest ? 'scale(0.94)' : 'scale(1)',
+              boxShadow: isActiveTest ? 'none' : '0 4px 0 rgba(11,13,17,0.72)',
+            }}
+            className={`absolute z-20 flex items-center justify-center border-2 transition-colors ${
+              testMode ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'
+            } ${
+              isActiveTest
+                ? 'border-[#0B0D11] bg-[#F5C724] text-[#0B0D11]'
+                : isSelected
+                ? 'border-[#F5C724] bg-[#141821]/90 text-[#F5C724] ring-2 ring-[#F7F5EE]/90 ring-offset-2 ring-offset-transparent'
+                : id === 'jump'
+                ? 'border-[#F5C724]/92 bg-[#141821]/84 text-[#F5C724]'
+                : 'border-[#A8B3C5]/80 bg-[#141821]/84 text-[#F7F5EE]'
+            }`}
+          >
+            <TouchButtonGlyph
+              id={id}
+              size={Math.round(Math.min(rect.width, rect.height) * (id === 'jump' ? 0.46 : 0.44))}
+            />
 
-          {/* Top Status Pill */}
-          <div className="pointer-events-none relative z-10 mt-2.5 flex justify-center px-3">
-            <div
-              className={`rounded-lg border-2 px-3.5 py-1 font-mono text-[10px] sm:text-xs font-black tracking-wide shadow-[0_3px_0_rgba(13,9,6,0.45)] ${
-                testMode
-                  ? 'border-[#22C55E] bg-[#18120C]/95 text-[#22C55E]'
-                  : 'border-[#18120C] bg-[#18120C]/92 text-[#F7F3E8]'
-              }`}
-            >
-              {testMode ? (
-                <span>
-                  LIVE TEST ACTIVE · Hold LEFT/RIGHT + JUMP simultaneously (buttons locked)
-                </span>
-              ) : (
-                <span>
-                  EDITING{' '}
-                  <span className="text-[#F5C724]">{BUTTON_LABELS[selectedId]}</span>{' '}
-                  · Drag pad to move · Pull corner handle to resize
-                </span>
-              )}
-            </div>
-          </div>
+            {/* Floating Label Badge */}
+            {!testMode && (
+              <span
+                className={`pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[9px] font-black ${
+                  isSelected
+                    ? 'border-[#0B0D11] bg-[#F5C724] text-[#0B0D11]'
+                    : 'border-[#465168] bg-[#141821] text-[#F7F5EE]'
+                }`}
+              >
+                {BUTTON_LABELS[id]}
+              </span>
+            )}
 
-          {/* Positioned Touch Buttons (LEFT, RIGHT, JUMP) */}
-          {BUTTON_IDS.map((id) => {
-            const cfg = draft.controls[id];
-            const geo = getShapeGeometry(id, cfg, stageBaseSize);
-            const isSelected = !testMode && selectedId === id;
-            const isActiveTest =
-              testMode &&
-              ((id === 'left' && testHeld.left) ||
-                (id === 'right' && testHeld.right) ||
-                (id === 'jump' && testHeld.jump));
+            {/* Selection Indicator Dashed Frame */}
+            {isSelected && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-2 rounded-lg border border-dashed border-[#F5C724]/90"
+              />
+            )}
 
-            return (
-              <div
-                key={id}
+            {/* Enlarged Independent Corner Resize Handle (>= 48x48px hit area) */}
+            {isSelected && (
+              <button
+                type="button"
+                aria-label={`Resize ${BUTTON_LABELS[id]} button`}
+                data-testid={`studio-resize-${id}`}
                 onPointerDown={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  if (testMode) {
-                    e.currentTarget.setPointerCapture?.(e.pointerId);
-                    testPointerMapRef.current.set(e.pointerId, id);
-                    syncTestHeldFromMap();
-                    return;
-                  }
-                  setSelectedId(id);
                   const stage = stageRef.current;
                   if (!stage) return;
                   pushUndoSnapshot(draft);
-                  const rect = stage.getBoundingClientRect();
-                  const cx = rect.left + cfg.pos[0] * rect.width;
-                  const cy = rect.top + cfg.pos[1] * rect.height;
+                  const sRect = stage.getBoundingClientRect();
+                  const cx = sRect.left + rect.centerX;
+                  const cy = sRect.top + rect.centerY;
+                  const startDist = Math.max(14, Math.hypot(e.clientX - cx, e.clientY - cy));
                   stage.setPointerCapture?.(e.pointerId);
                   dragStateRef.current = {
-                    mode: 'drag',
+                    mode: 'resize',
                     id,
                     pointerId: e.pointerId,
-                    offsetX: e.clientX - cx,
-                    offsetY: e.clientY - cy,
-                    startDist: 1,
+                    offsetX: 0,
+                    offsetY: 0,
+                    startDist,
                     startScale: cfg.scale,
                   };
                 }}
-                onPointerUp={(e) => {
-                  if (!testMode) return;
-                  testPointerMapRef.current.delete(e.pointerId);
-                  syncTestHeldFromMap();
-                }}
-                onPointerCancel={(e) => {
-                  if (!testMode) return;
-                  testPointerMapRef.current.delete(e.pointerId);
-                  syncTestHeldFromMap();
-                }}
-                data-testid={`studio-pad-${id}`}
-                style={{
-                  left: `${cfg.pos[0] * 100}%`,
-                  top: `${cfg.pos[1] * 100}%`,
-                  width: `${geo.width}px`,
-                  height: `${geo.height}px`,
-                  borderRadius: geo.borderRadius,
-                  opacity: isActiveTest ? 1 : cfg.opacity,
-                  transform: isActiveTest
-                    ? 'translate(-50%, -50%) scale(0.93)'
-                    : 'translate(-50%, -50%)',
-                }}
-                className={`absolute z-10 flex items-center justify-center border-[3px] shadow-[0_4px_0_rgba(24,18,12,0.85)] transition-colors ${
-                  testMode ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'
-                } ${
-                  isActiveTest
-                    ? 'border-[#18120C] bg-[#F5C724] text-[#18120C]'
-                    : isSelected
-                    ? 'border-[#F5C724] bg-[#18120C] text-[#F5C724] ring-2 ring-[#F7F3E8]'
-                    : 'border-[#18120C] bg-[#18120C]/90 text-[#F7F3E8]'
-                }`}
+                className="absolute -bottom-5 -right-5 flex h-12 w-12 cursor-nwse-resize items-center justify-center bg-transparent"
               >
-                <TouchButtonGlyph id={id} size={Math.round(24 * cfg.scale)} />
-
-                {!testMode && (
-                  <span className="pointer-events-none absolute -top-5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded border border-[#18120C] bg-[#18120C] px-1.5 py-0.5 font-mono text-[9px] font-black text-[#F5C724]">
-                    {BUTTON_LABELS[id]}
-                  </span>
-                )}
-
-                {/* Independent Corner Resize Handle */}
-                {isSelected && (
-                  <button
-                    type="button"
-                    aria-label={`Resize ${BUTTON_LABELS[id]} button`}
-                    onPointerDown={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      const stage = stageRef.current;
-                      if (!stage) return;
-                      pushUndoSnapshot(draft);
-                      const rect = stage.getBoundingClientRect();
-                      const cx = rect.left + cfg.pos[0] * rect.width;
-                      const cy = rect.top + cfg.pos[1] * rect.height;
-                      const startDist = Math.max(
-                        12,
-                        Math.hypot(e.clientX - cx, e.clientY - cy)
-                      );
-                      stage.setPointerCapture?.(e.pointerId);
-                      dragStateRef.current = {
-                        mode: 'resize',
-                        id,
-                        pointerId: e.pointerId,
-                        offsetX: 0,
-                        offsetY: 0,
-                        startDist,
-                        startScale: cfg.scale,
-                      };
-                    }}
-                    className="absolute -bottom-2 -right-2 flex h-5 w-5 cursor-nwse-resize items-center justify-center rounded border-2 border-[#18120C] bg-[#F5C724] text-[10px] font-black text-[#18120C]"
-                  >
-                    ◢
-                  </button>
-                )}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* 3. BOTTOM ACTION BAR: LIVE TEST | UNDO | RESET LAYOUT | SAVE LAYOUT */}
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t-[3px] border-[#0D0906] bg-[#18120C] px-3 py-2">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setTestMode((t) => !t)}
-              aria-pressed={testMode}
-              className={`h-9 rounded-lg border-2 px-3 sm:px-4 font-mono text-[11px] font-black transition-colors whitespace-nowrap ${
-                testMode
-                  ? 'border-[#22C55E] bg-[#22C55E] text-[#18120C]'
-                  : 'border-[#4D3B29] bg-[#241A11] text-[#F7F3E8] hover:border-[#F5C724]'
-              }`}
-            >
-              {testMode ? '● TEST ON' : 'LIVE TEST'}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleUndo}
-              disabled={undoStack.length === 0}
-              className="h-9 rounded-lg border-2 border-[#4D3B29] bg-[#241A11] px-3 font-mono text-[11px] font-black text-[#F7F3E8] hover:border-[#F5C724] disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap"
-            >
-              UNDO
-            </button>
+                <span className="flex h-6 w-6 items-center justify-center rounded-md border-2 border-[#0B0D11] bg-[#F5C724] text-[11px] font-black text-[#0B0D11] shadow-[0_2px_0_#0B0D11]">
+                  ◢
+                </span>
+              </button>
+            )}
           </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={resetAllDefaults}
-              className="h-9 rounded-lg border-2 border-[#4D3B29] bg-[#241A11] px-3 font-mono text-[11px] font-black text-[#D6C8B0] hover:border-[#F5C724] hover:text-[#F7F3E8] whitespace-nowrap"
-            >
-              RESET LAYOUT
-            </button>
-
-            <button
-              type="button"
-              onClick={() => onSave(cloneSettings(draft))}
-              className="h-9 rounded-lg border-2 border-[#0D0906] bg-[#F5C724] px-4 font-display text-xs font-black tracking-wider text-[#18120C] hover:bg-[#FDE047] whitespace-nowrap"
-            >
-              SAVE LAYOUT
-            </button>
-          </div>
-        </div>
-      </div>
+        );
+      })}
     </div>
   );
 };

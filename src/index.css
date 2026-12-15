@@ -156,13 +156,44 @@
   animation: dustFloat 3.4s ease-in-out infinite;
 }
 
+@keyframes characterHop {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes spikePeek {
+  0%, 60%, 100% {
+    transform: scaleY(0);
+    opacity: 0;
+  }
+  72%, 82% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
 .runner-breathe {
   animation: runnerBreath 1.8s ease-in-out infinite;
 }
 
+.runner-hop {
+  animation: characterHop 0.72s ease-in-out infinite;
+}
+
+.spike-peek {
+  transform-origin: center bottom;
+  animation: spikePeek 2.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dust-mote,
-  .runner-breathe {
+  .runner-breathe,
+  .runner-hop,
+  .spike-peek {
     animation: none !important;
   }
 }

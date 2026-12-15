@@ -66,14 +66,15 @@ export const LOGICAL_ROOM_W = 640;
 export const LOGICAL_ROOM_H = 360;
 export const MOVE_SPEED = 212;
 export const GROUND_ACCEL = 2300;
-export const GROUND_DECEL = 2900;
+export const GROUND_DECEL = 3600;
 export const ICE_DECEL = 320;
 export const AIR_ACCEL = 1720;
 export const JUMP_SPEED = 376;
 export const JUMP_HOLD_BOOST = 225;
-export const VARIABLE_JUMP_CUT = 0.68;
-export const MIN_JUMP_THRUST_TIME = 0.115;
+export const VARIABLE_JUMP_CUT = 0.52;
+export const MIN_JUMP_THRUST_TIME = 0.075;
 export const GRAVITY_ACCEL = 920;
+export const FALL_GRAVITY_MULT = 1.38;
 export const MAX_FALL_SPEED = 520;
 export const COYOTE_TIME_MAX = 0.135;
 export const JUMP_BUFFER_MAX = 0.15;
@@ -160,8 +161,14 @@ export function getWallTridentHitbox(
   const hw = haz.def.w;
   const hh = haz.def.h;
   if (isVerticalTrident(haz.def)) {
-    const visTop = Math.max(24, hy + 2);
-    const visBot = Math.min(roomHeight - 12, hy + hh - 2);
+    const pointingDown = (haz.def.dashTargetY ?? hy + 100) > haz.def.y;
+    const minY = pointingDown && typeof haz.def.slotCoord === 'number' ? haz.def.slotCoord : 24;
+    const maxY =
+      !pointingDown && typeof haz.def.slotCoord === 'number'
+        ? haz.def.slotCoord
+        : roomHeight - 12;
+    const visTop = Math.max(minY, hy + 2);
+    const visBot = Math.min(maxY, hy + hh - 2);
     if (visBot <= visTop + 3) return null;
     return {
       x: hx + 2,
@@ -170,8 +177,14 @@ export function getWallTridentHitbox(
       h: visBot - visTop,
     };
   }
-  const visLeft = Math.max(16, hx + 2);
-  const visRight = Math.min(roomWidth - 16, hx + hw - 2);
+  const pointingLeft = (haz.def.dashTargetX ?? hx) < haz.def.x;
+  const minX = !pointingLeft && typeof haz.def.slotCoord === 'number' ? haz.def.slotCoord : 16;
+  const maxX =
+    pointingLeft && typeof haz.def.slotCoord === 'number'
+      ? haz.def.slotCoord
+      : roomWidth - 16;
+  const visLeft = Math.max(minX, hx + 2);
+  const visRight = Math.min(maxX, hx + hw - 2);
   if (visRight <= visLeft + 3) return null;
   return {
     x: visLeft,
@@ -360,15 +373,27 @@ export function createRoomRuntimeState(
       followPattern: resolvedFollowPattern,
       followPhase: 'DORMANT',
       emergeProgress: initiallyDormant ? 0 : 1,
+      activeAge: initiallyDormant ? 0 : 1,
       sweepCompleted: false,
       isFakeDecoy: Boolean(def.isFakeDecoy),
+      landedFloor: false,
     };
   });
 
   const doorSequence = buildDoorSequenceState(level);
   const activeStep = doorSequence[0];
+  const initialFakeDoors: RuntimeFakeDoorState[] = (level.fakeDoors ?? []).map((fd) => ({
+    def: fd,
+    currentX: fd.x,
+    currentY: fd.y,
+    targetX: fd.x,
+    targetY: fd.y,
+    visible: fd.startsVisible !== false,
+    triggered: false,
+    moveSpeed: fd.moveSpeed ?? 340,
+  }));
   const initialCameraX = clamp(
-    startX + 8 - LOGICAL_ROOM_W * 0.44,
+    startX + 8 - LOGICAL_ROOM_W * 0.42,
     0,
     Math.max(0, roomWidth - LOGICAL_ROOM_W)
   );
@@ -377,10 +402,6 @@ export function createRoomRuntimeState(
     0,
     Math.max(0, roomHeight - LOGICAL_ROOM_H)
   );
-
-  const bossCfg = level.bossConfig;
-  const initialBossPhase = checkpoint?.bossPhase ?? 1;
-  const initialBossPhaseInfo = bossCfg?.phases.find((p) => p.phase === initialBossPhase) ?? bossCfg?.phases[0];
 
   return {
     level,
@@ -425,20 +446,7 @@ export function createRoomRuntimeState(
     },
     activeCheckpoint: checkpoint ? { ...checkpoint } : undefined,
     activatedCheckpointIds: checkpoint ? [checkpoint.id] : [],
-    bossState: bossCfg
-      ? {
-          active: startX >= bossCfg.startX && startX < bossCfg.endX,
-          defeated: startX >= bossCfg.endX,
-          name: bossCfg.name,
-          phase: initialBossPhase,
-          maxPhases: bossCfg.phases.length,
-          x: startX + 180,
-          y: 92,
-          pulseTimer: 0,
-          label: initialBossPhaseInfo?.label ?? bossCfg.name,
-          coreColor: initialBossPhaseInfo?.coreColor ?? '#E63946',
-        }
-      : undefined,
+    bossState: undefined,
     realityState: 'NORMAL',
     realityCooldown: 0,
     activeRuleVariant: 'A',
@@ -460,7 +468,11 @@ export function createRoomRuntimeState(
     doorEntryTargetPos: { x: startX, y: startY },
     playerVisualScale: 1,
     playerVisualAlpha: 1,
-    fakeDoors: [] as RuntimeFakeDoorState[],
+    fakeDoors: initialFakeDoors,
+    doorDeceptionStarted: false,
+    doorDeceptionTimer: 0,
+    doorTimedMovesDone: [],
+    doorApproachMovesDone: [],
     activatedSymbols: 0,
     requiredSymbols: 0,
     landedPlatformIds: [],
@@ -488,10 +500,14 @@ export function createRoomRuntimeState(
     elapsedTime: 0,
     hitstopTimer: 0,
     cameraTrauma: 0,
+    doorPopTimer: 0,
+    spikeSparkTimer: 0,
+    preLandSvy: 0,
     statusBanner: null,
     statusBannerTimer: 0,
     completedAtMs: null,
     attemptCount,
+    shadowTrail: [],
   };
 }
 
@@ -1263,12 +1279,178 @@ function stepDoorSequence(
     return false;
   }
   const cur = state.doorSequence[idx];
+  // Committed entry lock: NEVER move or alter real door identity once player commits to entering!
+  if (cur.state === 'ENTERING' || cur.state === 'DONE' || state.doorEntryPhase !== '') {
+    return false;
+  }
+
   const px = state.player.x;
   const py = state.player.y;
   const pw = state.player.w;
   const ph = state.player.h;
   const pcx = px + pw * 0.5;
   const pcy = py + ph * 0.5;
+  const dec = state.level.doorDeception;
+
+  // 1. Start deception timer when entering authored deception zone (or immediately if no zone)
+  if (dec) {
+    if (!state.doorDeceptionStarted) {
+      if (!dec.zoneRect) {
+        if ((dec.timedMoves?.length ?? 0) > 0) {
+          state.doorDeceptionStarted = true;
+        }
+      } else {
+        const zr = dec.zoneRect;
+        if (aabbIntersects(px, py, pw, ph, zr.x, zr.y, zr.w, zr.h)) {
+          state.doorDeceptionStarted = true;
+        }
+      }
+    }
+    if (state.doorDeceptionStarted) {
+      state.doorDeceptionTimer = (state.doorDeceptionTimer ?? 0) + dt;
+    }
+  }
+
+  // 2. Update identical lethal fake doors (visibility, smooth swap movement, lethal touch)
+  for (const fd of state.fakeDoors) {
+    if (!fd.visible) {
+      const hitAppearX =
+        typeof fd.def.appearX === 'number' && px >= fd.def.appearX;
+      const hitAppearTime =
+        typeof fd.def.appearAtDeceptionTime === 'number' &&
+        Boolean(state.doorDeceptionStarted) &&
+        (state.doorDeceptionTimer ?? 0) >= fd.def.appearAtDeceptionTime;
+      if (hitAppearX || hitAppearTime) {
+        fd.visible = true;
+      }
+    }
+    if (!fd.visible) continue;
+    const fspd = fd.moveSpeed ?? fd.def.moveSpeed ?? 340;
+    fd.currentX = moveToward(fd.currentX, fd.targetX, fspd * dt);
+    fd.currentY = moveToward(fd.currentY, fd.targetY, fspd * dt);
+    if (
+      aabbIntersects(
+        px,
+        py,
+        pw,
+        ph,
+        fd.currentX + 3,
+        fd.currentY + 3,
+        fd.def.w - 6,
+        fd.def.h - 5
+      )
+    ) {
+      fd.triggered = true;
+      if (fd.def.lethalOnTouch !== false) {
+        killPlayer(state, 'FAKE EXIT DOOR TRAP!', events);
+        return true;
+      }
+    }
+  }
+
+  // 3. Timed & Approach-Triggered Door Deception (only while genuine door is visible & uncommitted)
+  if (dec && cur.def.isGenuine && cur.state === 'VISIBLE') {
+    const doneTimed = state.doorTimedMovesDone ?? (state.doorTimedMovesDone = []);
+    const doneApproach = state.doorApproachMovesDone ?? (state.doorApproachMovesDone = []);
+
+    if (state.doorDeceptionStarted && dec.timedMoves) {
+      dec.timedMoves.forEach((tm, tIdx) => {
+        if (doneTimed.includes(tIdx)) return;
+        if ((state.doorDeceptionTimer ?? 0) >= tm.atTime) {
+          doneTimed.push(tIdx);
+          const mspd = tm.speed ?? 360;
+          cur.moveSpeed = mspd;
+          if (tm.swapWithFakeId) {
+            const targetFake = state.fakeDoors.find((f) => f.def.id === tm.swapWithFakeId);
+            if (targetFake) {
+              const oldRx = cur.currentX;
+              const oldRy = cur.currentY;
+              cur.targetX = targetFake.currentX;
+              cur.targetY = targetFake.currentY;
+              targetFake.targetX = oldRx;
+              targetFake.targetY = oldRy;
+              targetFake.moveSpeed = mspd;
+              targetFake.visible = true;
+            }
+          } else {
+            if (tm.leaveFakeAtOldPos) {
+              state.fakeDoors.push({
+                def: {
+                  id: `spawned_fake_${state.fakeDoors.length}`,
+                  x: cur.currentX,
+                  y: cur.currentY,
+                  w: cur.def.w,
+                  h: cur.def.h,
+                  lethalOnTouch: true,
+                  startsVisible: true,
+                  moveSpeed: mspd,
+                },
+                currentX: cur.currentX,
+                currentY: cur.currentY,
+                targetX: cur.currentX,
+                targetY: cur.currentY,
+                visible: true,
+                triggered: false,
+                moveSpeed: mspd,
+              });
+            }
+            if (typeof tm.targetX === 'number') cur.targetX = tm.targetX;
+            if (typeof tm.targetY === 'number') cur.targetY = tm.targetY;
+          }
+          state.doorPopTimer = 0.08;
+          events.push('trap_activate');
+        }
+      });
+    }
+
+    if (dec.approachMoves) {
+      dec.approachMoves.forEach((am, aIdx) => {
+        if (doneApproach.includes(aIdx)) return;
+        let hitAm = false;
+        if (am.triggerRect) {
+          const r = am.triggerRect;
+          hitAm = aabbIntersects(px, py, pw, ph, r.x, r.y, r.w, r.h);
+        } else if (typeof am.triggerDistance === 'number') {
+          const dcxA = cur.currentX + cur.def.w * 0.5;
+          const dcyA = cur.currentY + cur.def.h * 0.5;
+          hitAm = Math.hypot(pcx - dcxA, pcy - dcyA) <= am.triggerDistance;
+        } else if (typeof am.triggerX === 'number') {
+          hitAm = px >= am.triggerX;
+        }
+        if (hitAm) {
+          doneApproach.push(aIdx);
+          const amSpd = am.speed ?? 340;
+          cur.moveSpeed = amSpd;
+          if (am.leaveFakeAtOldPos) {
+            state.fakeDoors.push({
+              def: {
+                id: `approach_fake_${state.fakeDoors.length}`,
+                x: cur.currentX,
+                y: cur.currentY,
+                w: cur.def.w,
+                h: cur.def.h,
+                lethalOnTouch: true,
+                startsVisible: true,
+                moveSpeed: amSpd,
+              },
+              currentX: cur.currentX,
+              currentY: cur.currentY,
+              targetX: cur.currentX,
+              targetY: cur.currentY,
+              visible: true,
+              triggered: false,
+              moveSpeed: amSpd,
+            });
+          }
+          cur.targetX = am.targetX;
+          cur.targetY = am.targetY;
+          state.doorHasDodged = true;
+          state.doorPopTimer = 0.08;
+          events.push('trap_activate');
+        }
+      });
+    }
+  }
 
   if (cur.state === 'HIDDEN') {
     const trig = cur.def.appearTrigger ?? 'IMMEDIATE';
@@ -1298,6 +1480,7 @@ function stepDoorSequence(
       cur.state = 'APPEARING';
       cur.animAlpha = 0;
       cur.openAmount = 0;
+      state.doorPopTimer = 0.08;
       events.push('door_appear');
     }
   } else if (cur.state === 'APPEARING') {
@@ -1321,20 +1504,25 @@ function stepDoorSequence(
         state.doorHasDodged = true;
         cur.targetX = cur.def.dodgesOnceTo.x;
         cur.targetY = cur.def.dodgesOnceTo.y;
+        cur.moveSpeed = cur.def.dodgeSpeed ?? 320;
+        state.doorPopTimer = 0.08;
         events.push('trap_activate');
       }
     }
 
-    let isDodgingNow = false;
-    if (cur.hasDodged && cur.def.dodgesOnceTo) {
-      const dspd = cur.def.dodgeSpeed ?? 320;
+    let isMovingNow = false;
+    if (
+      Math.abs(cur.currentX - cur.targetX) > 1 ||
+      Math.abs(cur.currentY - cur.targetY) > 1
+    ) {
+      const dspd = cur.moveSpeed ?? cur.def.dodgeSpeed ?? 320;
       cur.currentX = moveToward(cur.currentX, cur.targetX, dspd * dt);
       cur.currentY = moveToward(cur.currentY, cur.targetY, dspd * dt);
       if (
         Math.abs(cur.currentX - cur.targetX) > 1 ||
         Math.abs(cur.currentY - cur.targetY) > 1
       ) {
-        isDodgingNow = true;
+        isMovingNow = true;
       }
     }
 
@@ -1350,7 +1538,7 @@ function stepDoorSequence(
     );
 
     if (cur.def.isGenuine) {
-      if (overlapsDoor && !isDodgingNow) {
+      if (overlapsDoor && !isMovingNow) {
         cur.state = 'ENTERING';
         state.doorEntryPhase = 'OPENING';
         state.doorEntryTimer = 0;
@@ -1373,24 +1561,44 @@ function stepDoorSequence(
         return true;
       }
     } else {
-      const trigDist = Math.hypot(
-        pcx - (cur.currentX + dw * 0.5),
-        pcy - (cur.currentY + dh * 0.5)
-      );
-      const nextStep =
-        idx + 1 < state.doorSequence.length ? state.doorSequence[idx + 1] : undefined;
-      const bypassedFake =
-        Boolean(nextStep) &&
-        (nextStep!.def.appearTrigger ?? 'IMMEDIATE') === 'X_THRESHOLD' &&
-        typeof nextStep!.def.appearX === 'number' &&
-        px >= Math.max(cur.currentX + dw + 48, nextStep!.def.appearX);
-      if (overlapsDoor || trigDist <= (cur.def.triggerRadius ?? 26) || bypassedFake) {
-        cur.state = 'VANISHING';
-        cur.stateTimer = bypassedFake ? 0.14 : 0.24;
-        if (!bypassedFake && cur.def.fakeBehavior === 'TRAP_ADVANCE' && cur.def.linkedTrapId) {
-          wakeLinkedTrap(state, cur.def.linkedTrapId);
+      const fBeh = (cur.def.fakeBehavior as string | undefined) ?? 'LETHAL';
+      if (fBeh === 'LETHAL') {
+        if (overlapsDoor) {
+          killPlayer(state, 'FAKE EXIT DOOR TRAP!', events);
+          return true;
         }
-        events.push('door_vanish');
+        const nextStep =
+          idx + 1 < state.doorSequence.length ? state.doorSequence[idx + 1] : undefined;
+        const bypassedFake =
+          Boolean(nextStep) &&
+          (nextStep!.def.appearTrigger ?? 'IMMEDIATE') === 'X_THRESHOLD' &&
+          typeof nextStep!.def.appearX === 'number' &&
+          px >= Math.max(cur.currentX + dw + 48, nextStep!.def.appearX);
+        if (bypassedFake) {
+          cur.state = 'VANISHING';
+          cur.stateTimer = 0.14;
+          events.push('door_vanish');
+        }
+      } else {
+        const trigDist = Math.hypot(
+          pcx - (cur.currentX + dw * 0.5),
+          pcy - (cur.currentY + dh * 0.5)
+        );
+        const nextStep =
+          idx + 1 < state.doorSequence.length ? state.doorSequence[idx + 1] : undefined;
+        const bypassedFake =
+          Boolean(nextStep) &&
+          (nextStep!.def.appearTrigger ?? 'IMMEDIATE') === 'X_THRESHOLD' &&
+          typeof nextStep!.def.appearX === 'number' &&
+          px >= Math.max(cur.currentX + dw + 48, nextStep!.def.appearX);
+        if (overlapsDoor || trigDist <= (cur.def.triggerRadius ?? 26) || bypassedFake) {
+          cur.state = 'VANISHING';
+          cur.stateTimer = bypassedFake ? 0.14 : 0.24;
+          if (!bypassedFake && cur.def.fakeBehavior === 'TRAP_ADVANCE' && cur.def.linkedTrapId) {
+            wakeLinkedTrap(state, cur.def.linkedTrapId);
+          }
+          events.push('door_vanish');
+        }
       }
     }
   } else if (cur.state === 'VANISHING') {
@@ -1513,7 +1721,8 @@ function killPlayer(state: RoomRuntimeState, reason: string, events: string[]): 
   state.player.vx = 0;
   state.player.vy = -135 * state.player.gravityDir;
   state.player.hitFlashTimer = 0.16;
-  state.cameraTrauma = Math.min(1, state.cameraTrauma + 0.65);
+  state.hitstopTimer = 0.042;
+  state.cameraTrauma = 1;
   state.statusBanner = reason;
   state.statusBannerTimer = 1.25;
   events.push('player_death');
@@ -1531,9 +1740,22 @@ export function stepRoomSimulation(
   if (state.cameraTrauma > 0) {
     state.cameraTrauma = Math.max(0, state.cameraTrauma - dt * 2.2);
   }
+  state.doorPopTimer = Math.max(0, (state.doorPopTimer ?? 0) - dt);
+  state.spikeSparkTimer = Math.max(0, (state.spikeSparkTimer ?? 0) - dt);
+  state.player.scaleX = lerp(state.player.scaleX, 1, clamp(14 * dt, 0, 1));
+  state.player.scaleY = lerp(state.player.scaleY, 1, clamp(14 * dt, 0, 1));
   if (state.statusBannerTimer > 0) {
     state.statusBannerTimer -= dt;
     if (state.statusBannerTimer <= 0) state.statusBanner = null;
+  }
+
+  if (state.hitstopTimer > 0) {
+    state.hitstopTimer = Math.max(0, state.hitstopTimer - dt);
+    return {
+      events,
+      levelCompletedNow: false,
+      levelFailedNow: false,
+    };
   }
 
   if (state.doorEntryPhase !== '') {
@@ -1754,6 +1976,7 @@ export function stepRoomSimulation(
           plat.currentY = ty;
           plat.crushPhase = 'HOLDING';
           plat.crushTimer = 0.72;
+          state.cameraTrauma = Math.max(state.cameraTrauma, 0.55);
         }
       } else if (plat.crushPhase === 'HOLDING') {
         plat.crushTimer = (plat.crushTimer ?? 0) - dt;
@@ -1904,8 +2127,10 @@ export function stepRoomSimulation(
   const targetSvx = rawDir * MOVE_SPEED * spdMult;
   const decelRate =
     state.player.surfaceModifier === 'ICE_SLIPPERY' ? ICE_DECEL : GROUND_DECEL;
+  const isReversing =
+    rawDir !== 0 && Math.abs(svx) > 1 && Math.sign(rawDir) !== Math.sign(svx);
   const accel = state.player.onGround
-    ? rawDir === 0
+    ? rawDir === 0 || isReversing
       ? decelRate
       : GROUND_ACCEL
     : AIR_ACCEL;
@@ -1934,6 +2159,8 @@ export function stepRoomSimulation(
     state.player.coyoteTimer = 0;
     state.player.jumpAirTimer = 0;
     state.player.jumpCount += 1;
+    state.player.scaleX = 0.84;
+    state.player.scaleY = 1.18;
     jumpedNow = true;
     events.push('jump');
   }
@@ -1952,7 +2179,10 @@ export function stepRoomSimulation(
     svy *= VARIABLE_JUMP_CUT;
   }
 
-  svy = Math.min(svy + GRAVITY_ACCEL * dt, MAX_FALL_SPEED);
+  const gravEff =
+    GRAVITY_ACCEL *
+    (!state.player.onGround && (svy > 0 || !input.jumpHeld) ? FALL_GRAVITY_MULT : 1);
+  svy = Math.min(svy + gravEff * dt, MAX_FALL_SPEED);
 
   // 4. Moving Platform Carry + Horizontal Collisions + 6px Step-Up
   const wasOnGround = state.player.onGround;
@@ -2052,6 +2282,8 @@ export function stepRoomSimulation(
   );
 
   // 5. Screen-Vertical Movement + 6px Head-Bonk Nudge + Bounce Pads
+  const preLandSvy = Math.max(0, svy);
+  state.preLandSvy = preLandSvy;
   const vDelta = svy * dt;
   const vSteps = Math.abs(vDelta) > 7 ? 2 : 1;
   const stepDv = vDelta / vSteps;
@@ -2157,7 +2389,13 @@ export function stepRoomSimulation(
             events.push('bounce');
           } else {
             svy = 0;
-            if (!wasOnGround) events.push('land');
+            if (!wasOnGround && preLandSvy > 120) {
+              state.player.scaleX = 1.20;
+              state.player.scaleY = 0.80;
+            }
+            if (!wasOnGround && preLandSvy > 180) {
+              events.push('land');
+            }
           }
         } else {
           svy = 0;
@@ -2245,44 +2483,7 @@ export function stepRoomSimulation(
     }
   }
 
-  if (state.bossState && state.level.bossConfig) {
-    const bCfg = state.level.bossConfig;
-    const bs = state.bossState;
-    bs.pulseTimer += dt;
-    if (!bs.defeated && state.player.x >= bCfg.endX) {
-      bs.defeated = true;
-      bs.active = false;
-      state.statusBanner = 'CORE WARDEN SHATTERED!';
-      state.statusBannerTimer = 1.5;
-      events.push('boss_phase');
-    } else if (!bs.defeated && state.player.x >= bCfg.startX) {
-      bs.active = true;
-      for (const ph of bCfg.phases) {
-        if (state.player.x >= ph.minX && state.player.x < ph.maxX) {
-          if (bs.phase !== ph.phase) {
-            bs.phase = ph.phase;
-            bs.label = ph.label;
-            bs.coreColor = ph.coreColor ?? '#E63946';
-            state.statusBanner = ph.label;
-            state.statusBannerTimer = 1.3;
-            events.push('boss_phase');
-          } else {
-            bs.label = ph.label;
-            bs.coreColor = ph.coreColor ?? bs.coreColor;
-          }
-          break;
-        }
-      }
-      const targetBossX = clamp(
-        state.player.x + 150,
-        bCfg.startX + 120,
-        bCfg.endX - 40
-      );
-      const targetBossY = 84 + Math.sin(state.elapsedTime * 2.4) * 14;
-      bs.x = lerp(bs.x, targetBossX, clamp(dt * 4.5, 0, 1));
-      bs.y = lerp(bs.y, targetBossY, clamp(dt * 4.5, 0, 1));
-    }
-  }
+  // No boss fight in any level (including Level 20 — FINAL LIE)
 
   if (state.player.teleportCooldown <= 0 && state.level.teleportPads) {
     for (const tp of state.level.teleportPads) {
@@ -2312,21 +2513,7 @@ export function stepRoomSimulation(
     }
   }
 
-  if (state.level.fragment && !state.fragmentCollected) {
-    const dist = Math.hypot(
-      state.player.x + state.player.w * 0.5 - state.level.fragment.x,
-      state.player.y + state.player.h * 0.5 - state.level.fragment.y
-    );
-    if (dist <= 18) {
-      state.fragmentCollected = true;
-      if (state.activeCheckpoint) {
-        state.activeCheckpoint.fragmentCollected = true;
-      }
-      state.statusBanner = 'FRAGMENT COLLECTED!';
-      state.statusBannerTimer = 1.1;
-      events.push('fragment');
-    }
-  }
+  // Optional fragments removed per PDF spec (keep state clean)
 
   // 6. Hazards (Zero-Hint Pop-up/Moving/Following Spikes, Wall Blades, Tridents, Ceiling Spikes)
   const pCenterX = state.player.x + state.player.w * 0.5;
@@ -2495,6 +2682,10 @@ export function stepRoomSimulation(
             }
           }
         }
+        if ((haz.followDir ?? 0) !== 0 && (state.spikeSparkTimer ?? 0) <= 0 && !reducedMotion) {
+          state.spikeSparkTimer = 0.055;
+          events.push('spike_spark');
+        }
       }
     } else if (htype === 'POPUP_SPIKES') {
       if (haz.state === 'DORMANT') {
@@ -2523,7 +2714,10 @@ export function stepRoomSimulation(
           if (onSameDeck && state.player.x >= def.triggerX) {
             trigPop = true;
           }
-        } else if (Math.hypot(pCenterX - hcx, pCenterY - hcy) <= (def.triggerDistance ?? 46)) {
+        } else if (
+          onSameDeck &&
+          Math.hypot(pCenterX - hcx, pCenterY - hcy) <= (def.triggerDistance ?? 46)
+        ) {
           trigPop = true;
         }
 
@@ -2627,7 +2821,30 @@ export function stepRoomSimulation(
         }
       } else if (haz.state === 'ACTIVE') {
         haz.emergeProgress = 1;
-        haz.currentY += (def.fallSpeed ?? 360) * dt;
+        if (!haz.landedFloor) {
+          let nextFy = haz.currentY + (def.fallSpeed ?? 360) * dt;
+          for (const plat of state.platforms) {
+            if (!plat.isSolid || plat.def.surfaceType === 'BOUNCE_PAD') continue;
+            if (
+              haz.currentX + def.w > plat.currentX + 2 &&
+              haz.currentX < plat.currentX + plat.def.w - 2
+            ) {
+              if (
+                haz.currentY + def.h <= plat.currentY + 4 &&
+                nextFy + def.h >= plat.currentY
+              ) {
+                nextFy = plat.currentY - def.h;
+                haz.landedFloor = true;
+                break;
+              }
+            }
+          }
+          if (nextFy + def.h >= state.roomHeight) {
+            nextFy = state.roomHeight - def.h;
+            haz.landedFloor = true;
+          }
+          haz.currentY = nextFy;
+        }
       }
     } else if (
       (htype === 'STATIC_SPIKES' || htype === 'CEILING_SPIKES' || htype === 'MOVING_SPIKES') &&
@@ -2855,6 +3072,10 @@ export function stepRoomSimulation(
             haz.currentX = def.dashTargetX;
             haz.followPhase = 'RETRACTING';
           }
+          if (htype === 'MOVING_SPIKES' && (state.spikeSparkTimer ?? 0) <= 0 && !reducedMotion) {
+            state.spikeSparkTimer = 0.055;
+            events.push('spike_spark');
+          }
         }
       }
     }
@@ -2865,6 +3086,13 @@ export function stepRoomSimulation(
       !state.completedTrapIds.includes(def.id)
     ) {
       state.completedTrapIds.push(def.id);
+    }
+
+    // Track visible-active age so newly emerged spikes are rendered before collision engages
+    if (haz.state === 'ACTIVE') {
+      haz.activeAge = (haz.activeAge ?? 0) + dt;
+    } else {
+      haz.activeAge = 0;
     }
 
     // Strict visible-only hazard collision
@@ -2922,8 +3150,9 @@ export function stepRoomSimulation(
         }
       } else {
         const emergeScale = clamp(haz.emergeProgress ?? 1, 0, 1);
-        if (haz.state !== 'ACTIVE' || emergeScale <= 0.01) {
-          haz.isLethalNow = false;
+        const visAge = haz.activeAge ?? 0;
+        if (haz.state !== 'ACTIVE' || emergeScale < 0.25 || visAge < 0.045) {
+          // Never eliminate player while spike is invisible or on frame 0 of emergence
         } else {
           const effH = Math.max(2, def.h * emergeScale);
           const isCeil = htype === 'CEILING_SPIKES' || htype === 'FALLING_CEILING_SPIKE';
@@ -2951,12 +3180,31 @@ export function stepRoomSimulation(
   // 7. Sequential Door Appearance System
   stepDoorSequence(state, dt, events);
 
+  // 7b. Level 13 Trap Shadow deterministic echo trail inside Chamber 3 (zero-hint outside Chamber 3)
+  if (state.level.id === 'level_013' && state.player.x >= 760 && state.player.x <= 1152) {
+    if (!state.shadowTrail) state.shadowTrail = [];
+    state.shadowTrail.push({
+      t: state.elapsedTime,
+      x: state.player.x,
+      y: state.player.y,
+      facing: state.player.facing,
+    });
+    while (
+      state.shadowTrail.length > 64 ||
+      (state.shadowTrail.length > 0 && state.elapsedTime - state.shadowTrail[0].t > 0.6)
+    ) {
+      state.shadowTrail.shift();
+    }
+  } else if (state.shadowTrail && state.shadowTrail.length > 0) {
+    state.shadowTrail = [];
+  }
+
   // 8. Smooth horizontal & vertical camera tracking across multi-section / vertical chambers
   const maxCamX = Math.max(0, state.roomWidth - LOGICAL_ROOM_W);
   if (maxCamX > 0.5) {
-    const lookAhead = rx * state.player.facing * 52;
+    const lookAhead = rx * state.player.facing * 72;
     const targetCamX = clamp(
-      state.player.x + state.player.w * 0.5 + lookAhead - LOGICAL_ROOM_W * 0.44,
+      state.player.x + state.player.w * 0.5 + lookAhead - LOGICAL_ROOM_W * 0.42,
       0,
       maxCamX
     );
@@ -2968,8 +3216,9 @@ export function stepRoomSimulation(
 
   const maxCamY = Math.max(0, state.roomHeight - LOGICAL_ROOM_H);
   if (maxCamY > 0.5) {
+    const vBias = svy > 80 ? 32 : 0;
     const targetCamY = clamp(
-      state.player.y + state.player.h * 0.5 - LOGICAL_ROOM_H * 0.45,
+      state.player.y + state.player.h * 0.5 + vBias - LOGICAL_ROOM_H * 0.45,
       0,
       maxCamY
     );

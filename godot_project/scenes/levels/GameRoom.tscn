@@ -44,9 +44,9 @@ horizontal_alignment = 1
 
 [node name="SubtitleLabel" type="Label" parent="OverlayLayer/PauseOverlay/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.0941176, 0.0705882, 0.0470588, 1)
+theme_override_colors/font_color = Color(0.839216, 0.784314, 0.690196, 1)
 theme_override_font_sizes/font_size = 16
-text = "WORLD 1 - LEVEL 1"
+text = "LEVEL 01 · FIRST MISTAKE"
 horizontal_alignment = 1
 
 [node name="ResumeButton" type="Button" parent="OverlayLayer/PauseOverlay/VBox"]
@@ -63,6 +63,13 @@ size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 18
 text = "RESTART STAGE"
 
+[node name="EditControlsButton" type="Button" parent="OverlayLayer/PauseOverlay/VBox"]
+custom_minimum_size = Vector2(260, 48)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 18
+text = "EDIT CONTROLS"
+
 [node name="SettingsButton" type="Button" parent="OverlayLayer/PauseOverlay/VBox"]
 custom_minimum_size = Vector2(260, 48)
 layout_mode = 2
@@ -71,11 +78,18 @@ theme_override_font_sizes/font_size = 18
 text = "SETTINGS"
 
 [node name="MenuButton" type="Button" parent="OverlayLayer/PauseOverlay/VBox"]
-custom_minimum_size = Vector2(260, 48)
+custom_minimum_size = Vector2(260, 44)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 18
+theme_override_font_sizes/font_size = 17
 text = "MAIN MENU"
+
+[node name="ExitButton" type="Button" parent="OverlayLayer/PauseOverlay/VBox"]
+custom_minimum_size = Vector2(260, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+text = "EXIT"
 
 [node name="SettingsOverlay" type="PanelContainer" parent="OverlayLayer"]
 visible = false
@@ -97,20 +111,21 @@ theme_override_constants/separation = 14
 
 [node name="Header" type="HBoxContainer" parent="OverlayLayer/SettingsOverlay/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 16
+theme_override_constants/separation = 14
 
 [node name="BackButton" type="Button" parent="OverlayLayer/SettingsOverlay/VBox/Header"]
-custom_minimum_size = Vector2(120, 46)
+custom_minimum_size = Vector2(46, 46)
 layout_mode = 2
 theme_override_font_sizes/font_size = 19
-text = "←  BACK"
+text = ""
 
 [node name="TitleLabel" type="Label" parent="OverlayLayer/SettingsOverlay/VBox/Header"]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(1, 0.956863, 0.85098, 1)
-theme_override_font_sizes/font_size = 32
+theme_override_font_sizes/font_size = 28
 text = "SETTINGS"
+horizontal_alignment = 1
 vertical_alignment = 1
 
 [node name="Scroll" type="ScrollContainer" parent="OverlayLayer/SettingsOverlay/VBox"]
@@ -123,7 +138,7 @@ horizontal_scroll_mode = 0
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/separation = 14
+theme_override_constants/separation = 12
 
 [node name="ClearOverlay" type="PanelContainer" parent="OverlayLayer"]
 visible = false
@@ -148,14 +163,14 @@ alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.960784, 0.780392, 0.141176, 1)
 theme_override_font_sizes/font_size = 30
-text = "STAGE CLEARED!"
+text = "LEVEL CLEARED!"
 horizontal_alignment = 1
 
 [node name="SubtitleLabel" type="Label" parent="OverlayLayer/ClearOverlay/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.0941176, 0.0705882, 0.0470588, 1)
+theme_override_colors/font_color = Color(0.839216, 0.784314, 0.690196, 1)
 theme_override_font_sizes/font_size = 16
-text = "★ ★ ★   SAVED: 01 / 20"
+text = "SAVED: 20 / 20"
 horizontal_alignment = 1
 
 [node name="NextButton" type="Button" parent="OverlayLayer/ClearOverlay/VBox"]
@@ -163,7 +178,7 @@ custom_minimum_size = Vector2(260, 56)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 20
-text = "NEXT STAGE  ▶"
+text = "NEXT LEVEL  ▶"
 
 [node name="SecondaryRow" type="HBoxContainer" parent="OverlayLayer/ClearOverlay/VBox"]
 layout_mode = 2
@@ -212,9 +227,9 @@ horizontal_alignment = 1
 
 [node name="SubtitleLabel" type="Label" parent="OverlayLayer/GameOverOverlay/VBox"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.0941176, 0.0705882, 0.0470588, 1)
+theme_override_colors/font_color = Color(0.839216, 0.784314, 0.690196, 1)
 theme_override_font_sizes/font_size = 16
-text = "HIT BY TRAP SPIKES!"
+text = "HIT BY TRAP SPIKES"
 horizontal_alignment = 1
 autowrap_mode = 2
 
@@ -234,8 +249,10 @@ text = "MAIN MENU"
 
 [connection signal="pressed" from="OverlayLayer/PauseOverlay/VBox/ResumeButton" to="." method="_on_resume_pressed"]
 [connection signal="pressed" from="OverlayLayer/PauseOverlay/VBox/RestartButton" to="." method="_on_restart_pressed"]
+[connection signal="pressed" from="OverlayLayer/PauseOverlay/VBox/EditControlsButton" to="." method="_on_pause_edit_controls_pressed"]
 [connection signal="pressed" from="OverlayLayer/PauseOverlay/VBox/SettingsButton" to="." method="_on_pause_settings_pressed"]
 [connection signal="pressed" from="OverlayLayer/PauseOverlay/VBox/MenuButton" to="." method="_on_menu_pressed"]
+[connection signal="pressed" from="OverlayLayer/PauseOverlay/VBox/ExitButton" to="." method="_on_pause_exit_pressed"]
 [connection signal="pressed" from="OverlayLayer/SettingsOverlay/VBox/Header/BackButton" to="." method="_on_close_pause_settings_pressed"]
 [connection signal="pressed" from="OverlayLayer/ClearOverlay/VBox/NextButton" to="." method="_on_next_level_pressed"]
 [connection signal="pressed" from="OverlayLayer/ClearOverlay/VBox/SecondaryRow/ReplayButton" to="." method="_on_restart_pressed"]

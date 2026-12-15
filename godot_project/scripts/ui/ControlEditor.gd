@@ -1,15 +1,21 @@
 extends Control
 class_name ControlEditor
 
-## Professional Full-Screen Android Touch Control Studio for UNSTABLE.
-## Layout Architecture:
-## - Left Settings Panel: Presets, Button Selection, Shape, Independent Size, Opacity, Reset, Cancel, Save
-## - Main Editing Area: Full gameplay chamber preview (zero hidden traps), safe-area boundary,
-##   freely draggable buttons, selected-button outline, independent corner resize handles, live runner preview
-## - Bottom Action Area: Live Test (multitouch sandbox), Undo, Reset Layout, Save Layout
+## 1:1 Full-Screen Collapsible Floating Touch Control Editor for UNSTABLE.
+## - Exact 1:1 gameplay coordinate system: buttons are positioned and rendered
+##   using SettingsManager.get_gameplay_safe_pads() + SettingsManager.compute_touch_rects(),
+##   identical pixel-for-pixel to live Gameplay in GameRoomController.
+## - Collapsible floating editor panel anchored cleanly at top-center (zero position sliders).
+## - Supports direct touch dragging, enlarged corner resize handle (>= 48x48px touch zone),
+##   Circle / Rounded Square / Pill shapes, independent size & opacity,
+##   Save, Cancel, Reset, Undo, Standard / Left-Handed / Right-Handed presets,
+##   and real multitouch Live Test sandbox.
 
 signal editor_saved(settings: Dictionary)
 signal editor_closed()
+
+const ROOM_W: float = 640.0
+const ROOM_H: float = 360.0
 
 var _draft: Dictionary = {}
 var _undo_stack: Array[Dictionary] = []
@@ -21,24 +27,38 @@ var _drag_offset: Vector2 = Vector2.ZERO
 var _resize_start_dist: float = 1.0
 var _resize_start_scale: float = 1.0
 var _slider_snapshot_pushed: bool = false
+var _panel_collapsed: bool = false
+var _pre_test_collapsed: bool = false
 var _anim_time: float = 0.0
 
-# Live Test Mode sandbox (real multitouch movement & jump directly on the gameplay preview)
+# Live Test Mode sandbox (real multitouch movement & jump directly on 1:1 gameplay preview)
 var _test_mode: bool = false
 var _test_fingers: Dictionary = {}
 var _test_left: bool = false
 var _test_right: bool = false
 var _test_jump: bool = false
+var _test_prev_jump: bool = false
 var _test_px: float = 0.28
 var _test_py: float = 0.0
+var _test_vx: float = 0.0
 var _test_vy: float = 0.0
+var _test_jump_air: float = 0.0
 var _test_facing: int = 1
 var _test_on_ground: bool = true
+var _idle_redraw_accum: float = 0.0
 
-# UI Panel references (_top_bar aliases _left_panel for backward compatibility with test suite)
+var _sb_tag: StyleBoxFlat = null
+var _sb_handle: StyleBoxFlat = null
+var _sb_pause_preview: StyleBoxFlat = null
+
+# Floating collapsible UI references (_left_panel & _top_bar alias _floating_panel for compatibility)
+var _floating_panel: PanelContainer = null
 var _left_panel: PanelContainer = null
 var _top_bar: PanelContainer = null
 var _bottom_bar: PanelContainer = null
+var _inspector_scroll: ScrollContainer = null
+var _inspector_divider: ColorRect = null
+var _collapse_btn: Button = null
 var _editing_badge_lbl: Label = null
 var _preset_btns: Dictionary = {}
 var _target_btns: Dictionary = {}
@@ -56,16 +76,16 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_draft = SettingsManager.to_dictionary()
-	_sync_draft_positions_from_preset_if_needed()
+	_ensure_draft_controls()
 	_build_studio_chrome()
-	_layout_studio_panels()
+	_layout_floating_panel()
 	resized.connect(_on_editor_resized)
 	_refresh_toolbar_states()
 	queue_redraw()
 
 
 func _on_editor_resized() -> void:
-	_layout_studio_panels()
+	_layout_floating_panel()
 	queue_redraw()
 
 
@@ -79,85 +99,74 @@ func _get_vp() -> Vector2:
 
 
 func _get_safe_pads(vp: Vector2) -> Dictionary:
-	var s: float = clampf(minf(vp.x / 1280.0, vp.y / 720.0), 0.56, 1.35)
-	var pad_l: float = maxf(12.0, 20.0 * s)
-	var pad_r: float = maxf(12.0, 20.0 * s)
-	var pad_t: float = maxf(10.0, 16.0 * s)
-	var pad_b: float = maxf(10.0, 16.0 * s)
-	var safe_rect: Rect2i = DisplayServer.get_display_safe_area()
-	var scr: Vector2i = DisplayServer.screen_get_size()
-	if scr.x > 0 and scr.y > 0:
-		pad_l = maxf(pad_l, (float(safe_rect.position.x) / float(scr.x)) * vp.x + 8.0)
-		pad_r = maxf(pad_r, (float(scr.x - safe_rect.end.x) / float(scr.x)) * vp.x + 8.0)
-		pad_t = maxf(pad_t, (float(safe_rect.position.y) / float(scr.y)) * vp.y + 6.0)
-		pad_b = maxf(pad_b, (float(scr.y - safe_rect.end.y) / float(scr.y)) * vp.y + 6.0)
-	return {"l": pad_l, "r": pad_r, "t": pad_t, "b": pad_b}
+	return SettingsManager.get_gameplay_safe_pads(vp)
 
 
-func _get_left_panel_width(vp: Vector2) -> float:
-	return clampf(vp.x * 0.245, 208.0, 310.0)
+func is_panel_collapsed() -> bool:
+	return _panel_collapsed
 
 
-func _get_bottom_bar_height(vp: Vector2) -> float:
-	var s: float = clampf(minf(vp.x / 1280.0, vp.y / 720.0), 0.56, 1.35)
-	return clampf(60.0 * s, 48.0, 72.0)
+func set_panel_collapsed(collapsed: bool) -> void:
+	_panel_collapsed = collapsed
+	if _inspector_scroll != null:
+		_inspector_scroll.visible = not collapsed
+	if _inspector_divider != null:
+		_inspector_divider.visible = not collapsed
+	if _collapse_btn != null:
+		_collapse_btn.text = "▾ EDIT" if collapsed else "▴ HIDE"
+	_layout_floating_panel()
+	queue_redraw()
 
 
-func _get_stage_rect() -> Rect2:
+func _layout_floating_panel() -> void:
+	if _floating_panel == null:
+		return
 	var vp: Vector2 = _get_vp()
 	var pads: Dictionary = _get_safe_pads(vp)
-	var gap: float = 12.0
-	var lw: float = _get_left_panel_width(vp)
-	var bh: float = _get_bottom_bar_height(vp)
-	var sx: float = float(pads["l"]) + lw + gap
-	var sy: float = float(pads["t"])
-	var sw: float = maxf(240.0, vp.x - float(pads["r"]) - sx)
-	var sh: float = maxf(180.0, vp.y - float(pads["b"]) - bh - gap - sy)
-	return Rect2(sx, sy, sw, sh)
+	var compact: bool = vp.y < 560.0
+	var pad_l: float = float(pads["l"])
+	var pad_r: float = float(pads["r"])
+	var pad_t: float = float(pads["t"])
+	var pad_b: float = float(pads["b"])
 
+	# Leave clearance on left/right so top-left LEVEL 01 & top-right PAUSE stay fully unobstructed
+	var v_ratio: float = vp.y / 1080.0
+	var side_hud_clear: float = clampf(152.0 * v_ratio, 86.0, 176.0)
+	var max_w_between_hud: float = vp.x - pad_l - pad_r - side_hud_clear * 1.45
+	var desired_w: float = 680.0 if not _panel_collapsed else 540.0
+	var target_w: float = clampf(desired_w, 340.0, maxf(340.0, minf(vp.x - pad_l - pad_r - 16.0, maxf(500.0, max_w_between_hud))))
+	var panel_x: float = (vp.x - target_w) * 0.5
+	var panel_y: float = pad_t + (4.0 if compact else 8.0)
 
-func _layout_studio_panels() -> void:
-	var vp: Vector2 = _get_vp()
-	var pads: Dictionary = _get_safe_pads(vp)
-	var gap: float = 12.0
-	var lw: float = _get_left_panel_width(vp)
-	var bh: float = _get_bottom_bar_height(vp)
+	# Snug, zero-wasted-space height so the inspector fits tightly around its 3 rows
+	var max_panel_h: float = maxf(52.0, (vp.y - panel_y - pad_b) * (0.56 if compact else 0.48))
+	var panel_h: float = (52.0 if compact else 56.0) if _panel_collapsed else minf(226.0 if compact else 244.0, max_panel_h)
 
-	if _left_panel != null:
-		_left_panel.anchor_left = 0.0
-		_left_panel.anchor_top = 0.0
-		_left_panel.anchor_right = 0.0
-		_left_panel.anchor_bottom = 0.0
-		_left_panel.offset_left = float(pads["l"])
-		_left_panel.offset_top = float(pads["t"])
-		_left_panel.offset_right = float(pads["l"]) + lw
-		_left_panel.offset_bottom = vp.y - float(pads["b"])
-
-	if _bottom_bar != null:
-		var bx: float = float(pads["l"]) + lw + gap
-		var bw: float = maxf(240.0, vp.x - float(pads["r"]) - bx)
-		var by: float = vp.y - float(pads["b"]) - bh
-		_bottom_bar.anchor_left = 0.0
-		_bottom_bar.anchor_top = 0.0
-		_bottom_bar.anchor_right = 0.0
-		_bottom_bar.anchor_bottom = 0.0
-		_bottom_bar.offset_left = bx
-		_bottom_bar.offset_top = by
-		_bottom_bar.offset_right = bx + bw
-		_bottom_bar.offset_bottom = by + bh
+	_floating_panel.anchor_left = 0.0
+	_floating_panel.anchor_top = 0.0
+	_floating_panel.anchor_right = 0.0
+	_floating_panel.anchor_bottom = 0.0
+	_floating_panel.offset_left = panel_x
+	_floating_panel.offset_top = panel_y
+	_floating_panel.offset_right = panel_x + target_w
+	_floating_panel.offset_bottom = panel_y + panel_h
+	_floating_panel.position = Vector2(panel_x, panel_y)
+	_floating_panel.size = Vector2(target_w, panel_h)
 
 
 func open_with_current_settings() -> void:
 	_draft = SettingsManager.to_dictionary()
-	_sync_draft_positions_from_preset_if_needed()
+	_ensure_draft_controls()
 	_undo_stack.clear()
 	_selected_kind = "left"
 	_dragging_kind = ""
 	_resizing_kind = ""
 	_drag_pointer_id = -1
 	_slider_snapshot_pushed = false
+	_panel_collapsed = false
 	_set_test_mode(false)
-	_layout_studio_panels()
+	set_panel_collapsed(false)
+	_layout_floating_panel()
 	_refresh_toolbar_states()
 	visible = true
 	queue_redraw()
@@ -192,6 +201,11 @@ func _refresh_undo_button() -> void:
 
 
 func _set_test_mode(enabled: bool) -> void:
+	if enabled and not _test_mode:
+		_pre_test_collapsed = _panel_collapsed
+		set_panel_collapsed(true)
+	elif not enabled and _test_mode:
+		set_panel_collapsed(_pre_test_collapsed)
 	_test_mode = enabled
 	_dragging_kind = ""
 	_resizing_kind = ""
@@ -200,9 +214,12 @@ func _set_test_mode(enabled: bool) -> void:
 	_test_left = false
 	_test_right = false
 	_test_jump = false
+	_test_prev_jump = false
 	_test_px = 0.28
 	_test_py = 0.0
+	_test_vx = 0.0
 	_test_vy = 0.0
+	_test_jump_air = 0.0
 	_test_facing = 1
 	_test_on_ground = true
 	_refresh_toolbar_states()
@@ -220,21 +237,54 @@ func _process(delta: float) -> void:
 		var dir: float = (1.0 if _test_right else 0.0) - (1.0 if _test_left else 0.0)
 		if dir != 0.0:
 			_test_facing = 1 if dir > 0.0 else -1
-			_test_px = clampf(_test_px + dir * 0.32 * dt, 0.12, 0.84)
-		if _test_jump and _test_on_ground:
-			_test_vy = -520.0
+		var target_vx: float = dir * 212.0
+		var is_rev: bool = dir != 0.0 and absf(_test_vx) > 1.0 and signf(dir) != signf(_test_vx)
+		var accel: float = (3600.0 if (dir == 0.0 or is_rev) else 2300.0) if _test_on_ground else 1720.0
+		_test_vx = move_toward(_test_vx, target_vx, accel * dt)
+		_test_px = clampf(_test_px + (_test_vx / ROOM_W) * dt, 0.06, 0.94)
+
+		var j_just_pressed: bool = _test_jump and not _test_prev_jump
+		var j_just_released: bool = _test_prev_jump and not _test_jump
+		_test_prev_jump = _test_jump
+
+		var jumped_now: bool = false
+		if (_test_jump or j_just_pressed) and _test_on_ground:
+			_test_vy = -376.0
 			_test_on_ground = false
+			_test_jump_air = 0.0
+			jumped_now = true
 			AudioManager.play_sfx("jump")
+
 		if not _test_on_ground:
-			_test_vy += 1280.0 * dt
+			_test_jump_air += dt
+			if _test_jump and _test_jump_air < 0.15:
+				_test_vy -= 225.0 * dt
+			if j_just_released and not jumped_now and _test_jump_air >= 0.075 and _test_vy < 0.0:
+				_test_vy *= 0.52
+
+			var grav: float = 920.0 * (1.38 if (_test_vy > 0.0 or not _test_jump) else 1.0)
+			_test_vy = minf(_test_vy + grav * dt, 520.0)
+			var prev_py: float = _test_py
 			_test_py += _test_vy * dt
-			if _test_py >= 0.0:
+
+			# Floating ledge landing/collision inside preview chamber
+			if _test_vy >= 0.0 and prev_py <= -64.0 and _test_py >= -64.0 and _test_px >= 0.415 and _test_px <= 0.645:
+				_test_py = -64.0
+				_test_vy = 0.0
+				_test_on_ground = true
+			elif _test_py >= 0.0:
 				_test_py = 0.0
 				_test_vy = 0.0
 				_test_on_ground = true
+		else:
+			if _test_py < -1.0 and (_test_px < 0.415 or _test_px > 0.645):
+				_test_on_ground = false
 		queue_redraw()
 	elif not SettingsManager.reduced_motion:
-		queue_redraw()
+		_idle_redraw_accum += dt
+		if _idle_redraw_accum >= 0.033:
+			_idle_redraw_accum = 0.0
+			queue_redraw()
 
 
 func _ensure_draft_controls() -> void:
@@ -242,41 +292,22 @@ func _ensure_draft_controls() -> void:
 		_draft["controls"] = SaveManager.get_default_controls_map()
 
 
-func _sync_draft_positions_from_preset_if_needed() -> void:
-	_ensure_draft_controls()
-	var lay: String = str(_draft.get("control_layout", "standard"))
-	if lay != "custom":
-		var preset_pos: Dictionary = SettingsManager.get_preset_normalized_positions(lay)
-		for k in ["left", "right", "jump"]:
-			var pv: Vector2 = preset_pos[k]
-			var np: Array = [pv.x, pv.y]
-			_draft["controls"][k]["pos"] = np
-			_draft["custom_%s_pos" % k] = np.duplicate()
-
-
-## Computes exact screen-space rects inside the Main Editing Area so buttons never collide with the Left Panel or Bottom Bar.
+## Exact 1:1 live gameplay touch control rects (shared coordinate system with GameRoomController).
 func get_live_rects() -> Dictionary:
-	var stage_r: Rect2 = _get_stage_rect()
-	var s_pad_x: float = maxf(14.0, stage_r.size.x * 0.03)
-	var s_pad_t: float = maxf(12.0, stage_r.size.y * 0.04)
-	var s_pad_b: float = maxf(14.0, stage_r.size.y * 0.04)
-	var local_rects: Dictionary = SettingsManager.compute_touch_rects(
-		stage_r.size,
-		s_pad_x,
-		s_pad_x,
-		s_pad_t,
-		s_pad_b,
+	var vp: Vector2 = _get_vp()
+	var pads: Dictionary = _get_safe_pads(vp)
+	return SettingsManager.compute_touch_rects(
+		vp,
+		float(pads["l"]),
+		float(pads["r"]),
+		float(pads["t"]),
+		float(pads["b"]),
 		_draft
 	)
-	var out: Dictionary = local_rects.duplicate(true)
-	for k in ["left", "right", "jump"]:
-		var r: Rect2 = local_rects[k]
-		out[k] = Rect2(r.position + stage_r.position, r.size)
-	return out
 
 
 func _get_resize_handle_rect(btn_rect: Rect2) -> Rect2:
-	var hs: float = 26.0
+	var hs: float = 28.0
 	return Rect2(btn_rect.end.x - hs * 0.5, btn_rect.end.y - hs * 0.5, hs, hs)
 
 
@@ -294,9 +325,15 @@ func apply_preset(preset_name: String) -> void:
 	if not (preset_name in ["standard", "left_handed", "right_handed"]):
 		return
 	_push_undo_snapshot()
+	_ensure_draft_controls()
 	_draft["control_layout"] = preset_name
 	_draft["swap_controls"] = (preset_name == "left_handed")
-	_sync_draft_positions_from_preset_if_needed()
+	var preset_pos: Dictionary = SettingsManager.get_preset_normalized_positions(preset_name)
+	for k in ["left", "right", "jump"]:
+		var pv: Vector2 = preset_pos[k]
+		var np: Array = [pv.x, pv.y]
+		_draft["controls"][k]["pos"] = np
+		_draft["custom_%s_pos" % k] = np.duplicate()
 	_refresh_toolbar_states()
 	queue_redraw()
 
@@ -370,25 +407,28 @@ func set_button_normalized_pos(kind: String, norm_pos: Vector2) -> void:
 		return
 	_push_undo_snapshot()
 	_ensure_draft_controls()
-	var stage_r: Rect2 = _get_stage_rect()
+	var vp: Vector2 = _get_vp()
+	var pads: Dictionary = _get_safe_pads(vp)
 	var cfg: Dictionary = _draft["controls"][kind]
-	var btn_sz: Vector2 = SettingsManager.get_button_pixel_size(kind, float(cfg.get("scale", 1.0)), str(cfg.get("shape", "circle")), stage_r.size.y / 1080.0)
-	var s_pad_x: float = maxf(14.0, stage_r.size.x * 0.03)
-	var s_pad_t: float = maxf(12.0, stage_r.size.y * 0.04)
-	var s_pad_b: float = maxf(14.0, stage_r.size.y * 0.04)
-	var clamped_local: Vector2 = SettingsManager.clamp_button_center_sz(
-		Vector2(norm_pos.x * stage_r.size.x, norm_pos.y * stage_r.size.y),
+	var btn_sz: Vector2 = SettingsManager.get_button_pixel_size(
+		kind,
+		float(cfg.get("scale", 1.0)),
+		str(cfg.get("shape", "circle")),
+		vp.y / 1080.0
+	)
+	var clamped_center: Vector2 = SettingsManager.clamp_button_center_sz(
+		Vector2(norm_pos.x * vp.x, norm_pos.y * vp.y),
 		btn_sz,
-		stage_r.size,
-		s_pad_x,
-		s_pad_x,
-		s_pad_t,
-		s_pad_b
+		vp,
+		float(pads["l"]),
+		float(pads["r"]),
+		float(pads["t"]),
+		float(pads["b"])
 	)
 	_draft["control_layout"] = "custom"
 	_draft["swap_controls"] = false
-	var nx: float = clampf(clamped_local.x / maxf(1.0, stage_r.size.x), 0.05, 0.95)
-	var ny: float = clampf(clamped_local.y / maxf(1.0, stage_r.size.y), 0.16, 0.94)
+	var nx: float = clampf(clamped_center.x / maxf(1.0, vp.x), 0.04, 0.96)
+	var ny: float = clampf(clamped_center.y / maxf(1.0, vp.y), 0.16, 0.95)
 	var np: Array = [nx, ny]
 	_draft["controls"][kind]["pos"] = np
 	_draft["custom_%s_pos" % kind] = np.duplicate()
@@ -397,13 +437,7 @@ func set_button_normalized_pos(kind: String, norm_pos: Vector2) -> void:
 
 
 func reset_positions_only() -> void:
-	_push_undo_snapshot()
-	_ensure_draft_controls()
-	_draft["control_layout"] = "standard"
-	_draft["swap_controls"] = false
-	_sync_draft_positions_from_preset_if_needed()
-	_refresh_toolbar_states()
-	queue_redraw()
+	apply_preset("standard")
 
 
 func reset_to_defaults() -> void:
@@ -418,7 +452,6 @@ func reset_to_defaults() -> void:
 	_draft["custom_right_pos"] = def["custom_right_pos"].duplicate()
 	_draft["custom_jump_pos"] = def["custom_jump_pos"].duplicate()
 	_draft["controls"] = def["controls"].duplicate(true)
-	_sync_draft_positions_from_preset_if_needed()
 	_refresh_toolbar_states()
 	queue_redraw()
 
@@ -442,80 +475,114 @@ func cancel_and_close() -> void:
 func _make_section_header(text: String) -> Label:
 	var lbl := Label.new()
 	lbl.text = text
-	UITheme.apply_label(lbl, 11, UITheme.TEXT_SECONDARY, 900, 2)
+	UITheme.apply_label(lbl, 11, UITheme.TEXT_SECONDARY, 900, 1)
 	return lbl
 
 
 func _build_studio_chrome() -> void:
-	# 1. LEFT SETTINGS PANEL (Presets, Button Selection, Shape, Size, Opacity, Reset, Cancel, Save)
-	_left_panel = PanelContainer.new()
-	_top_bar = _left_panel
-	UITheme.style_panel(_left_panel, Color(0.094, 0.071, 0.047, 0.97), UITheme.HAIRLINE_LIGHT, 2, 12, 12, 12)
-	add_child(_left_panel)
+	# Single Collapsible Floating Neo-Retro Console Inspector anchored at top-center
+	_floating_panel = PanelContainer.new()
+	_left_panel = _floating_panel
+	_top_bar = _floating_panel
+	_bottom_bar = _floating_panel
+	UITheme.style_panel(_floating_panel, Color(0.075, 0.090, 0.125, 0.95), UITheme.ACCENT_YELLOW, 2, 14, 8, 12)
+	add_child(_floating_panel)
 
-	var left_root := VBoxContainer.new()
-	left_root.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_root.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left_root.add_theme_constant_override("separation", 8)
-	_left_panel.add_child(left_root)
+	var root_v := VBoxContainer.new()
+	root_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	root_v.add_theme_constant_override("separation", 6)
+	_floating_panel.add_child(root_v)
 
-	# Panel Header
-	var hdr_box := VBoxContainer.new()
-	hdr_box.add_theme_constant_override("separation", 2)
-	left_root.add_child(hdr_box)
+	# 1. ALWAYS-VISIBLE FLOATING TOP BAR: Collapse | Badge | Live Test | Undo | Cancel | Save
+	var top_row := HBoxContainer.new()
+	top_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_row.add_theme_constant_override("separation", 7)
+	root_v.add_child(top_row)
 
-	var title_lbl := Label.new()
-	title_lbl.text = "TOUCH STUDIO"
-	UITheme.apply_label(title_lbl, 16, UITheme.ACCENT_YELLOW, 900, 2)
-	hdr_box.add_child(title_lbl)
+	_collapse_btn = Button.new()
+	_collapse_btn.text = "▴ HIDE"
+	_collapse_btn.custom_minimum_size = Vector2(78, 36)
+	UITheme.style_ghost_button(_collapse_btn, 12)
+	_collapse_btn.pressed.connect(func():
+		AudioManager.play_sfx("ui_click")
+		set_panel_collapsed(not _panel_collapsed)
+	)
+	top_row.add_child(_collapse_btn)
 
 	_editing_badge_lbl = Label.new()
-	_editing_badge_lbl.text = "EDITING: LEFT"
-	UITheme.apply_label(_editing_badge_lbl, 11, UITheme.TEXT_SECONDARY, 800, 1)
-	hdr_box.add_child(_editing_badge_lbl)
+	_editing_badge_lbl.text = "EDIT: LEFT"
+	_editing_badge_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_editing_badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_editing_badge_lbl.clip_text = true
+	UITheme.apply_label(_editing_badge_lbl, 12, UITheme.ACCENT_YELLOW, 900, 1)
+	top_row.add_child(_editing_badge_lbl)
 
-	var div_top := ColorRect.new()
-	div_top.custom_minimum_size = Vector2(0, 2)
-	div_top.color = UITheme.HAIRLINE
-	left_root.add_child(div_top)
+	_test_btn = Button.new()
+	_test_btn.text = "TEST"
+	_test_btn.custom_minimum_size = Vector2(74, 36)
+	_test_btn.pressed.connect(func():
+		AudioManager.play_sfx("ui_click")
+		_set_test_mode(not _test_mode)
+	)
+	top_row.add_child(_test_btn)
 
-	# Scrollable settings body so 800x480 screens never clip
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	left_root.add_child(scroll)
+	_undo_btn = Button.new()
+	_undo_btn.text = "UNDO"
+	_undo_btn.custom_minimum_size = Vector2(64, 36)
+	UITheme.style_ghost_button(_undo_btn, 12)
+	_undo_btn.pressed.connect(func():
+		if undo_last_change():
+			AudioManager.play_sfx("ui_back")
+	)
+	top_row.add_child(_undo_btn)
+
+	var cancel_btn := Button.new()
+	cancel_btn.text = "CANCEL"
+	cancel_btn.custom_minimum_size = Vector2(74, 36)
+	UITheme.style_ghost_button(cancel_btn, 12)
+	cancel_btn.pressed.connect(cancel_and_close)
+	top_row.add_child(cancel_btn)
+
+	var save_btn := Button.new()
+	save_btn.text = "SAVE"
+	save_btn.custom_minimum_size = Vector2(76, 36)
+	UITheme.style_primary_button(save_btn, 12)
+	save_btn.pressed.connect(save_and_close)
+	top_row.add_child(save_btn)
+
+	_inspector_divider = ColorRect.new()
+	_inspector_divider.custom_minimum_size = Vector2(0, 1)
+	_inspector_divider.color = UITheme.HAIRLINE
+	root_v.add_child(_inspector_divider)
+
+	# 2. COLLAPSIBLE INSPECTOR BODY (No position sliders — drag buttons directly in 1:1 space)
+	_inspector_scroll = ScrollContainer.new()
+	_inspector_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_inspector_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_inspector_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	root_v.add_child(_inspector_scroll)
 
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 10)
-	scroll.add_child(body)
+	body.add_theme_constant_override("separation", 6)
+	_inspector_scroll.add_child(body)
 
-	# Section: PRESETS
-	body.add_child(_make_section_header("PRESETS"))
-	var preset_row := HBoxContainer.new()
-	preset_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	preset_row.add_theme_constant_override("separation", 5)
-	body.add_child(preset_row)
-	for p_item in [["standard", "STD"], ["left_handed", "LEFT"], ["right_handed", "RIGHT"]]:
-		var pbtn := Button.new()
-		pbtn.text = p_item[1]
-		pbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pbtn.custom_minimum_size = Vector2(0, 32)
-		var cap_p: String = p_item[0]
-		pbtn.pressed.connect(func():
-			AudioManager.play_sfx("ui_click")
-			apply_preset(cap_p)
-		)
-		preset_row.add_child(pbtn)
-		_preset_btns[cap_p] = pbtn
+	# Row 1: BUTTON TARGET + SHAPE side-by-side
+	var row1 := HBoxContainer.new()
+	row1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row1.add_theme_constant_override("separation", 12)
+	body.add_child(row1)
 
-	# Section: BUTTON SELECTION
-	body.add_child(_make_section_header("BUTTON"))
+	var target_col := VBoxContainer.new()
+	target_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	target_col.add_theme_constant_override("separation", 3)
+	row1.add_child(target_col)
+	target_col.add_child(_make_section_header("BUTTON"))
 	var target_row := HBoxContainer.new()
 	target_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	target_row.add_theme_constant_override("separation", 5)
-	body.add_child(target_row)
+	target_col.add_child(target_row)
 	for t_item in [["left", "LEFT"], ["right", "RIGHT"], ["jump", "JUMP"]]:
 		var tbtn := Button.new()
 		tbtn.text = t_item[1]
@@ -529,12 +596,15 @@ func _build_studio_chrome() -> void:
 		target_row.add_child(tbtn)
 		_target_btns[cap_t] = tbtn
 
-	# Section: SHAPE SELECTION
-	body.add_child(_make_section_header("SHAPE"))
+	var shape_col := VBoxContainer.new()
+	shape_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shape_col.add_theme_constant_override("separation", 3)
+	row1.add_child(shape_col)
+	shape_col.add_child(_make_section_header("SHAPE"))
 	var shape_row := HBoxContainer.new()
 	shape_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	shape_row.add_theme_constant_override("separation", 5)
-	body.add_child(shape_row)
+	shape_col.add_child(shape_row)
 	for sh_item in [["circle", "CIRCLE"], ["rounded_square", "SQUARE"], ["pill", "PILL"]]:
 		var shbtn := Button.new()
 		shbtn.text = sh_item[1]
@@ -548,10 +618,19 @@ func _build_studio_chrome() -> void:
 		shape_row.add_child(shbtn)
 		_shape_btns[cap_sh] = shbtn
 
-	# Section: INDEPENDENT SIZE
+	# Row 2: SIZE (S/M/L + slider) + OPACITY slider side-by-side
+	var row2 := HBoxContainer.new()
+	row2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row2.add_theme_constant_override("separation", 12)
+	body.add_child(row2)
+
+	var sz_col := VBoxContainer.new()
+	sz_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sz_col.add_theme_constant_override("separation", 3)
+	row2.add_child(sz_col)
 	var sz_hdr := HBoxContainer.new()
 	sz_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(sz_hdr)
+	sz_col.add_child(sz_hdr)
 	var sz_title := _make_section_header("SIZE")
 	sz_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sz_hdr.add_child(sz_title)
@@ -560,29 +639,29 @@ func _build_studio_chrome() -> void:
 	UITheme.apply_label(_scale_lbl, 11, UITheme.ACCENT_YELLOW, 900, 1)
 	sz_hdr.add_child(_scale_lbl)
 
-	var sz_row := HBoxContainer.new()
-	sz_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sz_row.add_theme_constant_override("separation", 5)
-	body.add_child(sz_row)
+	var sz_ctrl_row := HBoxContainer.new()
+	sz_ctrl_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sz_ctrl_row.add_theme_constant_override("separation", 5)
+	sz_col.add_child(sz_ctrl_row)
 	for s_item in [["small", "S"], ["medium", "M"], ["large", "L"]]:
 		var sbtn := Button.new()
 		sbtn.text = s_item[1]
-		sbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sbtn.custom_minimum_size = Vector2(0, 30)
+		sbtn.custom_minimum_size = Vector2(30, 30)
 		var cap_s: String = s_item[0]
 		sbtn.pressed.connect(func():
 			AudioManager.play_sfx("ui_click")
 			set_button_size_preset(cap_s, _selected_kind)
 		)
-		sz_row.add_child(sbtn)
+		sz_ctrl_row.add_child(sbtn)
 		_size_btns[cap_s] = sbtn
 
 	_scale_slider = HSlider.new()
 	_scale_slider.min_value = 72.0
 	_scale_slider.max_value = 145.0
 	_scale_slider.step = 2.0
-	_scale_slider.custom_minimum_size = Vector2(0, 26)
+	_scale_slider.custom_minimum_size = Vector2(82, 26)
 	_scale_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_scale_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	UITheme.style_slider(_scale_slider)
 	_scale_slider.drag_started.connect(func(): _push_undo_snapshot())
 	_scale_slider.value_changed.connect(func(v: float):
@@ -595,12 +674,15 @@ func _build_studio_chrome() -> void:
 		_refresh_size_buttons_only()
 		queue_redraw()
 	)
-	body.add_child(_scale_slider)
+	sz_ctrl_row.add_child(_scale_slider)
 
-	# Section: INDEPENDENT OPACITY
+	var op_col := VBoxContainer.new()
+	op_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	op_col.add_theme_constant_override("separation", 3)
+	row2.add_child(op_col)
 	var op_hdr := HBoxContainer.new()
 	op_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(op_hdr)
+	op_col.add_child(op_hdr)
 	var op_title := _make_section_header("OPACITY")
 	op_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	op_hdr.add_child(op_title)
@@ -613,8 +695,9 @@ func _build_studio_chrome() -> void:
 	_opacity_slider.min_value = 30.0
 	_opacity_slider.max_value = 100.0
 	_opacity_slider.step = 5.0
-	_opacity_slider.custom_minimum_size = Vector2(0, 26)
+	_opacity_slider.custom_minimum_size = Vector2(0, 30)
 	_opacity_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_opacity_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	UITheme.style_slider(_opacity_slider)
 	_opacity_slider.drag_started.connect(func(): _push_undo_snapshot())
 	_opacity_slider.value_changed.connect(func(v: float):
@@ -624,97 +707,37 @@ func _build_studio_chrome() -> void:
 			_opacity_lbl.text = "%d%%" % int(roundf(v))
 		queue_redraw()
 	)
-	body.add_child(_opacity_slider)
+	op_col.add_child(_opacity_slider)
 
-	# Left Panel Footer Actions: RESET | CANCEL | SAVE
-	var div_bot := ColorRect.new()
-	div_bot.custom_minimum_size = Vector2(0, 2)
-	div_bot.color = UITheme.HAIRLINE
-	left_root.add_child(div_bot)
+	# Row 3: PRESETS (Standard / Left-Handed / Right-Handed) + RESET LAYOUT
+	var preset_hdr := _make_section_header("PRESETS  ·  DRAG PADS OR PULL CORNER TO RESIZE")
+	body.add_child(preset_hdr)
+	var preset_row := HBoxContainer.new()
+	preset_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	preset_row.add_theme_constant_override("separation", 6)
+	body.add_child(preset_row)
+	for p_item in [["standard", "STANDARD"], ["left_handed", "LEFT-HAND"], ["right_handed", "RIGHT-HAND"]]:
+		var pbtn := Button.new()
+		pbtn.text = p_item[1]
+		pbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pbtn.custom_minimum_size = Vector2(0, 32)
+		var cap_p: String = p_item[0]
+		pbtn.pressed.connect(func():
+			AudioManager.play_sfx("ui_click")
+			apply_preset(cap_p)
+		)
+		preset_row.add_child(pbtn)
+		_preset_btns[cap_p] = pbtn
 
-	var left_util_row := HBoxContainer.new()
-	left_util_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_util_row.add_theme_constant_override("separation", 6)
-	left_root.add_child(left_util_row)
-
-	var left_reset := Button.new()
-	left_reset.text = "RESET"
-	left_reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_reset.custom_minimum_size = Vector2(0, 34)
-	UITheme.style_ghost_button(left_reset, 12)
-	left_reset.pressed.connect(func():
+	var reset_btn := Button.new()
+	reset_btn.text = "RESET"
+	reset_btn.custom_minimum_size = Vector2(76, 32)
+	UITheme.style_ghost_button(reset_btn, 11)
+	reset_btn.pressed.connect(func():
 		AudioManager.play_sfx("ui_click")
 		reset_to_defaults()
 	)
-	left_util_row.add_child(left_reset)
-
-	var left_cancel := Button.new()
-	left_cancel.text = "CANCEL"
-	left_cancel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_cancel.custom_minimum_size = Vector2(0, 34)
-	UITheme.style_ghost_button(left_cancel, 12)
-	left_cancel.pressed.connect(cancel_and_close)
-	left_util_row.add_child(left_cancel)
-
-	var left_save := Button.new()
-	left_save.text = "SAVE"
-	left_save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_save.custom_minimum_size = Vector2(0, 38)
-	UITheme.style_primary_button(left_save, 14)
-	left_save.pressed.connect(save_and_close)
-	left_root.add_child(left_save)
-
-	# 2. BOTTOM ACTION AREA (Live Test | Undo | Reset Layout | Save Layout)
-	_bottom_bar = PanelContainer.new()
-	UITheme.style_panel(_bottom_bar, Color(0.094, 0.071, 0.047, 0.97), UITheme.HAIRLINE_LIGHT, 2, 12, 8, 12)
-	add_child(_bottom_bar)
-
-	var bot_row := HBoxContainer.new()
-	bot_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bot_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	bot_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	bot_row.add_theme_constant_override("separation", 10)
-	_bottom_bar.add_child(bot_row)
-
-	_test_btn = Button.new()
-	_test_btn.text = "LIVE TEST"
-	_test_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_test_btn.custom_minimum_size = Vector2(0, 36)
-	_test_btn.pressed.connect(func():
-		AudioManager.play_sfx("ui_click")
-		_set_test_mode(not _test_mode)
-	)
-	bot_row.add_child(_test_btn)
-
-	_undo_btn = Button.new()
-	_undo_btn.text = "UNDO"
-	_undo_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_undo_btn.custom_minimum_size = Vector2(0, 36)
-	UITheme.style_ghost_button(_undo_btn, 13)
-	_undo_btn.pressed.connect(func():
-		if undo_last_change():
-			AudioManager.play_sfx("ui_back")
-	)
-	bot_row.add_child(_undo_btn)
-
-	var bot_reset := Button.new()
-	bot_reset.text = "RESET LAYOUT"
-	bot_reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bot_reset.custom_minimum_size = Vector2(0, 36)
-	UITheme.style_ghost_button(bot_reset, 13)
-	bot_reset.pressed.connect(func():
-		AudioManager.play_sfx("ui_click")
-		reset_to_defaults()
-	)
-	bot_row.add_child(bot_reset)
-
-	var bot_save := Button.new()
-	bot_save.text = "SAVE LAYOUT"
-	bot_save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bot_save.custom_minimum_size = Vector2(0, 36)
-	UITheme.style_primary_button(bot_save, 14)
-	bot_save.pressed.connect(save_and_close)
-	bot_row.add_child(bot_save)
+	preset_row.add_child(reset_btn)
 
 
 func _refresh_size_buttons_only() -> void:
@@ -723,38 +746,38 @@ func _refresh_size_buttons_only() -> void:
 	for k in _size_btns.keys():
 		var sb: Button = _size_btns[k]
 		if k == sel_sz:
-			UITheme.style_state_button(sb, UITheme.ACCENT_YELLOW, UITheme.ACCENT_YELLOW_HOVER, UITheme.BG_PRIMARY, UITheme.BG_PRIMARY, 2, 11, 900, 8, 0)
+			UITheme.style_state_button(sb, UITheme.ACCENT_YELLOW, UITheme.ACCENT_YELLOW_HOVER, UITheme.BG_DARKEST, UITheme.BG_DARKEST, 2, 11, 900, 6, 0)
 		else:
-			UITheme.style_state_button(sb, UITheme.BG_SECONDARY, UITheme.SURFACE_HOVER, UITheme.TEXT_MAIN, UITheme.HAIRLINE_LIGHT, 2, 11, 800, 8, 0)
+			UITheme.style_state_button(sb, UITheme.BG_SECONDARY, UITheme.SURFACE_HOVER, UITheme.TEXT_MAIN, UITheme.HAIRLINE_LIGHT, 2, 11, 800, 6, 0)
 
 
 func _refresh_toolbar_states() -> void:
 	_ensure_draft_controls()
 	if _editing_badge_lbl != null:
-		_editing_badge_lbl.text = "LIVE TEST MODE" if _test_mode else ("EDITING: %s" % _selected_kind.to_upper())
-		_editing_badge_lbl.add_theme_color_override("font_color", UITheme.ACCENT_LIME if _test_mode else UITheme.TEXT_SECONDARY)
+		_editing_badge_lbl.text = "LIVE TEST" if _test_mode else ("EDIT: %s" % _selected_kind.to_upper())
+		_editing_badge_lbl.add_theme_color_override("font_color", UITheme.ACCENT_LIME if _test_mode else UITheme.ACCENT_YELLOW)
 
 	var lay: String = str(_draft.get("control_layout", "standard"))
 	for k in _preset_btns.keys():
 		var b: Button = _preset_btns[k]
 		if k == lay:
-			UITheme.style_state_button(b, UITheme.ACCENT_YELLOW, UITheme.ACCENT_YELLOW_HOVER, UITheme.BG_PRIMARY, UITheme.BG_PRIMARY, 2, 11, 900, 8, 0)
+			UITheme.style_state_button(b, UITheme.ACCENT_YELLOW, UITheme.ACCENT_YELLOW_HOVER, UITheme.BG_DARKEST, UITheme.BG_DARKEST, 2, 11, 900, 6, 0)
 		else:
-			UITheme.style_state_button(b, UITheme.BG_SECONDARY, UITheme.SURFACE_HOVER, UITheme.TEXT_SECONDARY, UITheme.HAIRLINE_LIGHT, 2, 11, 800, 8, 0)
+			UITheme.style_state_button(b, UITheme.BG_SECONDARY, UITheme.SURFACE_HOVER, UITheme.TEXT_SECONDARY, UITheme.HAIRLINE_LIGHT, 2, 11, 800, 6, 0)
 
 	if _test_btn != null:
-		_test_btn.text = "● LIVE TEST ON" if _test_mode else "LIVE TEST"
+		_test_btn.text = "● TEST" if _test_mode else "TEST"
 		if _test_mode:
-			UITheme.style_state_button(_test_btn, UITheme.ACCENT_LIME, UITheme.ACCENT_LIME, UITheme.BG_PRIMARY, UITheme.BG_PRIMARY, 2, 13, 900, 10, 0)
+			UITheme.style_state_button(_test_btn, UITheme.ACCENT_LIME, UITheme.ACCENT_LIME, UITheme.BG_DARKEST, UITheme.BG_DARKEST, 2, 12, 900, 8, 0)
 		else:
-			UITheme.style_state_button(_test_btn, UITheme.BG_SECONDARY, UITheme.SURFACE_HOVER, UITheme.ACCENT_YELLOW, UITheme.ACCENT_YELLOW, 2, 13, 800, 10, 0)
+			UITheme.style_state_button(_test_btn, UITheme.BG_SECONDARY, UITheme.SURFACE_HOVER, UITheme.ACCENT_YELLOW, UITheme.ACCENT_YELLOW, 2, 12, 800, 8, 0)
 
 	for k in _target_btns.keys():
 		var tb: Button = _target_btns[k]
 		if k == _selected_kind:
-			UITheme.style_state_button(tb, UITheme.ACCENT_YELLOW, UITheme.ACCENT_YELLOW_HOVER, UITheme.BG_PRIMARY, UITheme.BG_PRIMARY, 2, 11, 900, 8, 0)
+			UITheme.style_state_button(tb, UITheme.ACCENT_YELLOW, UITheme.ACCENT_YELLOW_HOVER, UITheme.BG_DARKEST, UITheme.BG_DARKEST, 2, 11, 900, 6, 0)
 		else:
-			UITheme.style_state_button(tb, UITheme.BG_SECONDARY, UITheme.SURFACE_HOVER, UITheme.TEXT_MAIN, UITheme.HAIRLINE_LIGHT, 2, 11, 800, 8, 0)
+			UITheme.style_state_button(tb, UITheme.BG_SECONDARY, UITheme.SURFACE_HOVER, UITheme.TEXT_MAIN, UITheme.HAIRLINE_LIGHT, 2, 11, 800, 6, 0)
 
 	var sel_cfg: Dictionary = _draft["controls"][_selected_kind]
 	var sel_sc: float = float(sel_cfg.get("scale", 1.0))
@@ -770,9 +793,9 @@ func _refresh_toolbar_states() -> void:
 	for k in _shape_btns.keys():
 		var shb: Button = _shape_btns[k]
 		if k == sel_shp:
-			UITheme.style_state_button(shb, UITheme.ACCENT_YELLOW, UITheme.ACCENT_YELLOW_HOVER, UITheme.BG_PRIMARY, UITheme.BG_PRIMARY, 2, 10, 900, 8, 0)
+			UITheme.style_state_button(shb, UITheme.ACCENT_YELLOW, UITheme.ACCENT_YELLOW_HOVER, UITheme.BG_DARKEST, UITheme.BG_DARKEST, 2, 11, 900, 6, 0)
 		else:
-			UITheme.style_state_button(shb, UITheme.BG_SECONDARY, UITheme.SURFACE_HOVER, UITheme.TEXT_MAIN, UITheme.HAIRLINE_LIGHT, 2, 10, 800, 8, 0)
+			UITheme.style_state_button(shb, UITheme.BG_SECONDARY, UITheme.SURFACE_HOVER, UITheme.TEXT_MAIN, UITheme.HAIRLINE_LIGHT, 2, 11, 800, 6, 0)
 
 	var op_pct: int = int(roundf(float(sel_cfg.get("opacity", 0.80)) * 100.0))
 	if _opacity_slider != null:
@@ -795,7 +818,8 @@ func _hit_button_at(pos: Vector2) -> String:
 func _hit_resize_handle(pos: Vector2) -> String:
 	var rects: Dictionary = get_live_rects()
 	var hr: Rect2 = _get_resize_handle_rect(rects[_selected_kind])
-	if hr.grow(10.0).has_point(pos):
+	# Generous >= 48x48px touch zone on Android
+	if hr.grow(14.0).has_point(pos):
 		return _selected_kind
 	return ""
 
@@ -814,7 +838,7 @@ func _gui_input(event: InputEvent) -> void:
 	if not visible:
 		return
 
-	# LIVE TEST MODE: Real multitouch testing of LEFT/RIGHT + JUMP without moving buttons
+	# LIVE TEST MODE: Real multitouch testing of LEFT/RIGHT + JUMP + continuous D-pad thumb-slide
 	if _test_mode:
 		if event is InputEventScreenTouch:
 			var ev_t: InputEventScreenTouch = event
@@ -832,7 +856,23 @@ func _gui_input(event: InputEvent) -> void:
 			if hit_d != "":
 				_test_fingers[ev_d.index] = hit_d
 			else:
-				_test_fingers.erase(ev_d.index)
+				var prev_act: String = str(_test_fingers.get(ev_d.index, ""))
+				if prev_act == "left" or prev_act == "right":
+					var rects_d: Dictionary = get_live_rects()
+					var rl: Rect2 = rects_d["left"]
+					var rr: Rect2 = rects_d["right"]
+					var min_y: float = minf(rl.position.y, rr.position.y) - 44.0
+					var max_y: float = maxf(rl.end.y, rr.end.y) + 44.0
+					var min_x: float = minf(rl.position.x, rr.position.x) - 36.0
+					var max_x: float = maxf(rl.end.x, rr.end.x) + 36.0
+					if ev_d.position.y >= min_y and ev_d.position.y <= max_y and ev_d.position.x >= min_x and ev_d.position.x <= max_x:
+						var dl: float = absf(ev_d.position.x - rl.get_center().x)
+						var dr: float = absf(ev_d.position.x - rr.get_center().x)
+						_test_fingers[ev_d.index] = "left" if dl <= dr else "right"
+					else:
+						_test_fingers.erase(ev_d.index)
+				else:
+					_test_fingers.erase(ev_d.index)
 			_recompute_test_flags()
 		elif event is InputEventMouseButton:
 			var mb_t: InputEventMouseButton = event
@@ -845,9 +885,29 @@ func _gui_input(event: InputEvent) -> void:
 				else:
 					_test_fingers.erase(-2)
 				_recompute_test_flags()
+		elif event is InputEventMouseMotion and _test_fingers.has(-2):
+			var mm_t: InputEventMouseMotion = event
+			var hit_mm: String = _hit_button_at(mm_t.position)
+			if hit_mm != "":
+				_test_fingers[-2] = hit_mm
+			else:
+				var prev_m: String = str(_test_fingers.get(-2, ""))
+				if prev_m == "left" or prev_m == "right":
+					var rects_m: Dictionary = get_live_rects()
+					var rl_m: Rect2 = rects_m["left"]
+					var rr_m: Rect2 = rects_m["right"]
+					var dl_m: float = absf(mm_t.position.x - rl_m.get_center().x)
+					var dr_m: float = absf(mm_t.position.x - rr_m.get_center().x)
+					if mm_t.position.y >= minf(rl_m.position.y, rr_m.position.y) - 44.0 and mm_t.position.y <= maxf(rl_m.end.y, rr_m.end.y) + 44.0:
+						_test_fingers[-2] = "left" if dl_m <= dr_m else "right"
+					else:
+						_test_fingers.erase(-2)
+				else:
+					_test_fingers.erase(-2)
+			_recompute_test_flags()
 		return
 
-	# EDIT MODE: Select, drag position inside stage, or drag corner resize handle
+	# EDIT MODE: Select, drag directly in 1:1 viewport space, or pull enlarged corner resize handle
 	if event is InputEventScreenTouch:
 		var ev: InputEventScreenTouch = event
 		if ev.pressed and not ev.canceled:
@@ -862,10 +922,7 @@ func _gui_input(event: InputEvent) -> void:
 					_begin_drag(hit, ev.index, ev.position)
 					accept_event()
 		elif ev.index == _drag_pointer_id:
-			_dragging_kind = ""
-			_resizing_kind = ""
-			_drag_pointer_id = -1
-			queue_redraw()
+			_finish_drag_or_resize()
 			accept_event()
 	elif event is InputEventScreenDrag:
 		var evd: InputEventScreenDrag = event
@@ -890,10 +947,7 @@ func _gui_input(event: InputEvent) -> void:
 					_begin_drag(hit_m2, -2, mb.position)
 					accept_event()
 			elif _drag_pointer_id == -2:
-				_dragging_kind = ""
-				_resizing_kind = ""
-				_drag_pointer_id = -1
-				queue_redraw()
+				_finish_drag_or_resize()
 				accept_event()
 	elif event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event
@@ -906,15 +960,31 @@ func _gui_input(event: InputEvent) -> void:
 				accept_event()
 
 
+func _finish_drag_or_resize() -> void:
+	if _dragging_kind != "":
+		# Persist resolved collision-free normalized centers back into _draft so positions stay exact
+		var vp: Vector2 = _get_vp()
+		var resolved: Dictionary = get_live_rects()
+		for k in ["left", "right", "jump"]:
+			var c: Vector2 = (resolved[k] as Rect2).get_center()
+			var np: Array = [clampf(c.x / maxf(1.0, vp.x), 0.04, 0.96), clampf(c.y / maxf(1.0, vp.y), 0.16, 0.95)]
+			_draft["controls"][k]["pos"] = np
+			_draft["custom_%s_pos" % k] = np.duplicate()
+	_dragging_kind = ""
+	_resizing_kind = ""
+	_drag_pointer_id = -1
+	queue_redraw()
+
+
 func _begin_drag(kind: String, ptr_id: int, pos: Vector2) -> void:
 	_push_undo_snapshot()
+	_ensure_draft_controls()
 	_selected_kind = kind
 	_dragging_kind = kind
 	_resizing_kind = ""
 	_drag_pointer_id = ptr_id
 	var rects: Dictionary = get_live_rects()
 	_drag_offset = (rects[kind] as Rect2).get_center() - pos
-	_sync_draft_positions_from_preset_if_needed()
 	_draft["control_layout"] = "custom"
 	_draft["swap_controls"] = false
 	_refresh_toolbar_states()
@@ -949,26 +1019,28 @@ func _apply_resize_drag(pos: Vector2) -> void:
 
 func _apply_drag_position(target_center_screen: Vector2) -> void:
 	_ensure_draft_controls()
-	var stage_r: Rect2 = _get_stage_rect()
+	var vp: Vector2 = _get_vp()
+	var pads: Dictionary = _get_safe_pads(vp)
 	var cfg: Dictionary = _draft["controls"][_dragging_kind]
-	var btn_sz: Vector2 = SettingsManager.get_button_pixel_size(_dragging_kind, float(cfg.get("scale", 1.0)), str(cfg.get("shape", "circle")), stage_r.size.y / 1080.0)
-	var s_pad_x: float = maxf(14.0, stage_r.size.x * 0.03)
-	var s_pad_t: float = maxf(12.0, stage_r.size.y * 0.04)
-	var s_pad_b: float = maxf(14.0, stage_r.size.y * 0.04)
-	var local_target: Vector2 = target_center_screen - stage_r.position
-	var clamped_local: Vector2 = SettingsManager.clamp_button_center_sz(
-		local_target,
+	var btn_sz: Vector2 = SettingsManager.get_button_pixel_size(
+		_dragging_kind,
+		float(cfg.get("scale", 1.0)),
+		str(cfg.get("shape", "circle")),
+		vp.y / 1080.0
+	)
+	var clamped_center: Vector2 = SettingsManager.clamp_button_center_sz(
+		target_center_screen,
 		btn_sz,
-		stage_r.size,
-		s_pad_x,
-		s_pad_x,
-		s_pad_t,
-		s_pad_b
+		vp,
+		float(pads["l"]),
+		float(pads["r"]),
+		float(pads["t"]),
+		float(pads["b"])
 	)
 	_draft["control_layout"] = "custom"
 	_draft["swap_controls"] = false
-	var nx: float = clampf(clamped_local.x / maxf(1.0, stage_r.size.x), 0.05, 0.95)
-	var ny: float = clampf(clamped_local.y / maxf(1.0, stage_r.size.y), 0.16, 0.94)
+	var nx: float = clampf(clamped_center.x / maxf(1.0, vp.x), 0.04, 0.96)
+	var ny: float = clampf(clamped_center.y / maxf(1.0, vp.y), 0.16, 0.95)
 	var np: Array = [nx, ny]
 	_draft["controls"][_dragging_kind]["pos"] = np
 	_draft["custom_%s_pos" % _dragging_kind] = np.duplicate()
@@ -977,46 +1049,49 @@ func _apply_drag_position(target_center_screen: Vector2) -> void:
 
 func _draw() -> void:
 	var vp: Vector2 = _get_vp()
-	var stage_r: Rect2 = _get_stage_rect()
-	var s: float = clampf(stage_r.size.y / 720.0, 0.55, 1.35)
+	var pads: Dictionary = _get_safe_pads(vp)
+	var v_ratio: float = vp.y / 1080.0
 
-	# 1. Outer Dark Espresso Studio Backdrop
-	draw_rect(Rect2(Vector2.ZERO, vp), UITheme.BG_DARKEST)
+	# 1. Exact 1:1 Full-Screen Gameplay Chamber Preview (identical aspect & framing to GameRoomController)
+	UITheme.draw_chamber_amber_backdrop(self, Rect2(Vector2.ZERO, vp), 1)
+	var room_scale: float = minf(vp.x / ROOM_W, vp.y / ROOM_H)
+	var drawn_w: float = ROOM_W * room_scale
+	var drawn_h: float = ROOM_H * room_scale
+	var room_origin := Vector2((vp.x - drawn_w) * 0.5, (vp.y - drawn_h) * 0.5)
 
-	# 2. Main Editing Area: Full Gameplay Chamber Preview (ZERO hidden trap spikes!)
-	draw_style_box(UITheme.make_stylebox(UITheme.BG_PRIMARY, UITheme.HAIRLINE_LIGHT, 3, 0, 0, 14, 0), stage_r.grow(3.0))
-	UITheme.draw_blueprint_grid(self, stage_r, false, 1, maxf(20.0, roundf(30.0 * s)))
+	# Clean solid obsidian-charcoal masonry floor & floating ledge inside 1:1 chamber
+	var floor_y: float = room_origin.y + drawn_h * 0.72
+	var terrain_fill := Color("#1A1E26")
+	var terrain_cap := Color("#364052")
+	var terrain_border := Color("#0B0D11")
+	draw_rect(Rect2(room_origin.x, floor_y, drawn_w, room_origin.y + drawn_h - floor_y), terrain_fill)
+	draw_rect(Rect2(room_origin.x, floor_y, drawn_w, maxf(2.0, 2.5 * room_scale)), terrain_cap)
+	# Subtle stone block seams on preview floor
+	var joint_col := Color(0.04, 0.05, 0.07, 0.35)
+	var step_bx: float = 36.0 * room_scale
+	var bx_p: float = room_origin.x + step_bx
+	while bx_p < room_origin.x + drawn_w - 4.0:
+		draw_line(Vector2(bx_p, floor_y + 2.5 * room_scale), Vector2(bx_p, room_origin.y + drawn_h), joint_col, 1.0)
+		bx_p += step_bx
 
-	# Architectural Gameplay Platforms (Clean, calm, zero spikes/cracks/trap hints)
-	var floor_y: float = stage_r.position.y + stage_r.size.y * 0.68
-	var floor_h: float = stage_r.end.y - floor_y
-	draw_rect(Rect2(stage_r.position.x, floor_y, stage_r.size.x, floor_h), UITheme.BG_PRIMARY)
-	draw_rect(Rect2(stage_r.position.x, floor_y, stage_r.size.x, 4.0 * s), UITheme.HAIRLINE_LIGHT)
-	# Subtle masonry joints
-	var bw: float = maxf(28.0, 44.0 * s)
-	var bx: float = stage_r.position.x + bw
-	while bx < stage_r.end.x:
-		draw_line(Vector2(bx, floor_y + 4.0 * s), Vector2(bx, stage_r.end.y), UITheme.BG_DARKEST, 1.5)
-		bx += bw
-
-	# Mid floating architectural step ledge
-	var plat_r := Rect2(stage_r.position.x + stage_r.size.x * 0.42, floor_y - 64.0 * s, stage_r.size.x * 0.22, 18.0 * s)
-	draw_rect(plat_r, UITheme.BG_PRIMARY)
-	draw_rect(Rect2(plat_r.position.x, plat_r.position.y, plat_r.size.x, 3.0 * s), UITheme.HAIRLINE_LIGHT)
+	var plat_r := Rect2(room_origin.x + drawn_w * 0.42, floor_y - 64.0 * room_scale, drawn_w * 0.22, 18.0 * room_scale)
+	draw_rect(plat_r, terrain_fill)
+	draw_rect(Rect2(plat_r.position.x, plat_r.position.y, plat_r.size.x, maxf(2.0, 2.5 * room_scale)), terrain_cap)
+	draw_rect(plat_r, terrain_border, false, 2.0)
 
 	# Glowing Golden Exit Door on right side
-	var door_sc: float = clampf(1.85 * s, 1.15, 2.5)
-	var door_x: float = stage_r.position.x + stage_r.size.x * 0.84 - 14.0 * door_sc
+	var door_sc: float = room_scale
+	var door_x: float = room_origin.x + drawn_w * 0.84 - 14.0 * door_sc
 	var door_y: float = floor_y - 38.0 * door_sc
 	draw_set_transform(Vector2(door_x, door_y), 0.0, Vector2(door_sc, door_sc))
 	DoorVisual.draw_identical_door(self, 0.0, 0.0, 28.0, 38.0, _anim_time)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# Runner Character (breathes in Edit Mode, runs & jumps live in Live Test Mode!)
-	var char_sc: float = clampf(2.45 * s, 1.5, 3.2)
-	var bob_y: float = (sin(_anim_time * 3.2) * 1.4 * s) if (not _test_mode and not SettingsManager.reduced_motion) else 0.0
-	var run_x: float = stage_r.position.x + _test_px * stage_r.size.x - 8.0 * char_sc
-	var run_y: float = floor_y - 22.0 * char_sc + (_test_py * 0.45 * s) + bob_y
+	# Runner Character (breathes in Edit Mode, runs & jumps onto floating ledge in Live Test Mode)
+	var char_sc: float = room_scale
+	var bob_y: float = (sin(_anim_time * 3.2) * 1.2 * room_scale) if (not _test_mode and not SettingsManager.reduced_motion) else 0.0
+	var run_x: float = room_origin.x + _test_px * drawn_w - 8.0 * char_sc
+	var run_y: float = floor_y - 22.0 * char_sc + (_test_py * room_scale) + bob_y
 	draw_set_transform(Vector2(run_x, run_y), 0.0, Vector2(char_sc, char_sc))
 	CharacterSpriteDrawer.draw_character(
 		self,
@@ -1032,27 +1107,54 @@ func _draw() -> void:
 	)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# 3. Safe-Area Boundary Frame inside Main Editing Area
-	var sp_x: float = maxf(14.0, stage_r.size.x * 0.03)
-	var sp_t: float = maxf(12.0, stage_r.size.y * 0.04)
-	var sp_b: float = maxf(14.0, stage_r.size.y * 0.04)
-	var safe_r := Rect2(stage_r.position.x + sp_x, stage_r.position.y + sp_t, stage_r.size.x - sp_x * 2.0, stage_r.size.y - sp_t - sp_b)
-	draw_rect(safe_r, Color(0.094, 0.071, 0.047, 0.28), false, 2.0)
-	UITheme.draw_cyan_corner_accents(self, safe_r, UITheme.ACCENT_LIME if _test_mode else UITheme.BG_PRIMARY, 18.0 * s, 3.0)
+	# Framed Neo-Retro slate bezels on ultra-wide screens (identical to GameRoomController)
+	var bezel_col := Color("#0E1117")
+	if room_origin.x > 0.5:
+		draw_rect(Rect2(0.0, 0.0, room_origin.x, vp.y), bezel_col)
+		draw_rect(Rect2(room_origin.x + drawn_w, 0.0, vp.x - (room_origin.x + drawn_w), vp.y), bezel_col)
+	if room_origin.y > 0.5:
+		draw_rect(Rect2(0.0, 0.0, vp.x, room_origin.y), bezel_col)
+		draw_rect(Rect2(0.0, room_origin.y + drawn_h, vp.x, vp.y - (room_origin.y + drawn_h)), bezel_col)
+	if room_origin.x > 0.5 or room_origin.y > 0.5:
+		draw_rect(Rect2(room_origin, Vector2(drawn_w, drawn_h)), Color("#364052"), false, 2.0)
 
-	# Top-center Stage Status Pill
-	var pill_txt: String = ("LIVE TEST  ·  Hold LEFT / RIGHT + JUMP to test multitouch") if _test_mode else ("EDIT MODE  ·  Drag buttons freely or pull yellow corner to resize %s" % _selected_kind.to_upper())
-	var p_fs: int = maxi(11, int(roundf(13.0 * s)))
-	var pill_w: float = clampf(float(pill_txt.length()) * float(p_fs) * 0.56 + 32.0, 220.0, safe_r.size.x - 24.0)
-	var pill_h: float = maxf(28.0, 34.0 * s)
-	var pill_r := Rect2(stage_r.get_center().x - pill_w * 0.5, safe_r.position.y + 8.0, pill_w, pill_h)
-	draw_style_box(UITheme.make_stylebox(Color(0.094, 0.071, 0.047, 0.94), UITheme.ACCENT_LIME if _test_mode else UITheme.HAIRLINE_LIGHT, 2, 0, 0, 10, 3), pill_r)
-	draw_string(UITheme.get_font(800, 1), Vector2(pill_r.position.x + 10.0, pill_r.position.y + pill_h * 0.67), pill_txt, HORIZONTAL_ALIGNMENT_CENTER, pill_w - 20.0, p_fs, UITheme.ACCENT_LIME if _test_mode else UITheme.TEXT_MAIN)
+	# 2. Exact Minimal Gameplay HUD Reference (top-left LEVEL 01 obsidian/gold badge + top-right PAUSE icon)
+	var hud_h: float = clampf(56.0 * v_ratio, 42.0, 62.0)
+	var badge_w: float = maxf(120.0, 152.0 * v_ratio)
+	var badge_r := Rect2(float(pads["l"]), float(pads["t"]), badge_w, hud_h)
+	var sb_lvl_prev := UITheme.make_stylebox(Color(0.067, 0.082, 0.114, 0.90), UITheme.ACCENT_YELLOW, 2, 0, 0, 10, 2)
+	draw_style_box(sb_lvl_prev, badge_r)
+	var fsize: int = maxi(15, int(round(21.0 * v_ratio)))
+	var hud_font: Font = UITheme.get_font(900, 1)
+	var lvl_y: float = badge_r.position.y + (badge_r.size.y + float(fsize) * 0.72) * 0.5
+	draw_string(hud_font, Vector2(badge_r.position.x, lvl_y), "LEVEL 01", HORIZONTAL_ALIGNMENT_CENTER, badge_r.size.x, fsize, UITheme.ACCENT_YELLOW)
 
-	# 4. Render Draggable / Resizable Touch Pads (LEFT, RIGHT, JUMP)
+	var pause_r := Rect2(vp.x - float(pads["r"]) - hud_h, float(pads["t"]), hud_h, hud_h)
+	if _sb_pause_preview == null:
+		_sb_pause_preview = UITheme.make_stylebox(Color(0.067, 0.082, 0.114, 0.90), UITheme.HAIRLINE_LIGHT, 2, 0, 0, 10, 2)
+	draw_style_box(_sb_pause_preview, pause_r)
+	var bar_w: float = maxf(4.0, pause_r.size.x * 0.10)
+	var bar_h: float = pause_r.size.y * 0.36
+	var pcy: float = pause_r.position.y + (pause_r.size.y - bar_h) * 0.5
+	var pcx: float = pause_r.position.x + pause_r.size.x * 0.5
+	var pause_ic := Color(UITheme.TEXT_MAIN.r, UITheme.TEXT_MAIN.g, UITheme.TEXT_MAIN.b, 0.88)
+	draw_rect(Rect2(pcx - bar_w * 1.45, pcy, bar_w, bar_h), pause_ic)
+	draw_rect(Rect2(pcx + bar_w * 0.45, pcy, bar_w, bar_h), pause_ic)
+
+	# 3. Safe-Area Usable Touch Boundary Guide
 	var rects: Dictionary = get_live_rects()
+	var safe_r: Rect2 = rects.get("safe_rect", Rect2(float(pads["l"]), float(pads["t"]) + hud_h + 12.0, vp.x - float(pads["l"]) - float(pads["r"]), vp.y - float(pads["t"]) - float(pads["b"]) - hud_h - 12.0))
+	draw_rect(safe_r, Color(0.96, 0.78, 0.14, 0.22), false, 1.5)
+	UITheme.draw_cyan_corner_accents(self, safe_r, UITheme.ACCENT_LIME if _test_mode else UITheme.ACCENT_YELLOW, maxf(14.0, 20.0 * v_ratio), 2.5)
+
+	# 4. Render 1:1 Draggable / Resizable Floating Touch Pads (LEFT, RIGHT, JUMP)
 	var shapes: Dictionary = rects["shapes"]
 	var opacities: Dictionary = rects["opacities"]
+
+	if _sb_tag == null:
+		_sb_tag = UITheme.make_stylebox(UITheme.BG_PRIMARY, UITheme.HAIRLINE_LIGHT, 2, 0, 0, 6, 0)
+	if _sb_handle == null:
+		_sb_handle = UITheme.make_stylebox(UITheme.ACCENT_YELLOW, UITheme.BG_DARKEST, 2, 0, 0, 7, 2)
 
 	for item in [["left", "LEFT", _test_left], ["right", "RIGHT", _test_right], ["jump", "JUMP", _test_jump]]:
 		var k: String = item[0]
@@ -1063,15 +1165,22 @@ func _draw() -> void:
 		SettingsManager.draw_touch_pad(self, r, lbl, str(shapes[k]), is_act, float(opacities[k]), is_sel)
 
 		if not _test_mode:
-			var tag_w: float = maxf(52.0, r.size.x * 0.54)
+			if is_sel:
+				var sel_frame: Rect2 = r.grow(6.0)
+				draw_rect(sel_frame, Color(UITheme.ACCENT_YELLOW.r, UITheme.ACCENT_YELLOW.g, UITheme.ACCENT_YELLOW.b, 0.80), false, 2.0)
+				UITheme.draw_cyan_corner_accents(self, sel_frame, UITheme.TEXT_MAIN, 10.0, 2.2)
+
+			var tag_w: float = maxf(54.0, r.size.x * 0.56)
 			var tag_h: float = 20.0
-			var tag_r := Rect2(r.get_center().x - tag_w * 0.5, r.position.y - tag_h - 7.0, tag_w, tag_h)
-			draw_style_box(UITheme.make_stylebox(UITheme.ACCENT_YELLOW if is_sel else UITheme.BG_PRIMARY, UITheme.BG_DARKEST, 2, 0, 0, 6, 0), tag_r)
-			draw_string(UITheme.get_font(900, 1), Vector2(tag_r.position.x, tag_r.position.y + 15.0), lbl, HORIZONTAL_ALIGNMENT_CENTER, tag_w, 10, UITheme.BG_PRIMARY if is_sel else UITheme.TEXT_MAIN)
+			var tag_r := Rect2(r.get_center().x - tag_w * 0.5, maxf(safe_r.position.y, r.position.y - tag_h - 8.0), tag_w, tag_h)
+			_sb_tag.bg_color = UITheme.ACCENT_YELLOW if is_sel else UITheme.BG_PRIMARY
+			_sb_tag.border_color = UITheme.BG_DARKEST if is_sel else UITheme.HAIRLINE_LIGHT
+			draw_style_box(_sb_tag, tag_r)
+			draw_string(UITheme.get_font(900, 1), Vector2(tag_r.position.x, tag_r.position.y + 15.0), lbl, HORIZONTAL_ALIGNMENT_CENTER, tag_w, 10, UITheme.BG_DARKEST if is_sel else UITheme.TEXT_MAIN)
 
 			if is_sel:
 				var hr: Rect2 = _get_resize_handle_rect(r)
-				draw_style_box(UITheme.make_stylebox(UITheme.ACCENT_YELLOW, UITheme.BG_PRIMARY, 2, 0, 0, 6, 2), hr)
-				draw_line(Vector2(hr.position.x + 6.0, hr.position.y + 6.0), Vector2(hr.end.x - 6.0, hr.end.y - 6.0), UITheme.BG_PRIMARY, 2.4)
-				draw_line(Vector2(hr.end.x - 12.0, hr.end.y - 6.0), Vector2(hr.end.x - 6.0, hr.end.y - 6.0), UITheme.BG_PRIMARY, 2.4)
-				draw_line(Vector2(hr.end.x - 6.0, hr.end.y - 12.0), Vector2(hr.end.x - 6.0, hr.end.y - 6.0), UITheme.BG_PRIMARY, 2.4)
+				draw_style_box(_sb_handle, hr)
+				draw_line(Vector2(hr.position.x + 7.0, hr.position.y + 7.0), Vector2(hr.end.x - 7.0, hr.end.y - 7.0), UITheme.BG_DARKEST, 2.4)
+				draw_line(Vector2(hr.end.x - 13.0, hr.end.y - 7.0), Vector2(hr.end.x - 7.0, hr.end.y - 7.0), UITheme.BG_DARKEST, 2.4)
+				draw_line(Vector2(hr.end.x - 7.0, hr.end.y - 13.0), Vector2(hr.end.x - 7.0, hr.end.y - 7.0), UITheme.BG_DARKEST, 2.4)

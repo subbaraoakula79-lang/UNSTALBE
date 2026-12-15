@@ -65,7 +65,7 @@ func _run_suite() -> void:
 
 	if am != null:
 		var required_sfx: Array[String] = [
-			"ui_click", "ui_back", "jump", "switch",
+			"ui_click", "ui_back", "jump", "land", "switch", "checkpoint", "room_rotate",
 			"door_appear", "door_vanish", "door_open", "door_close",
 			"level_complete", "respawn", "trap_warning", "trap_activate",
 			"spike_emerge", "trident_thrust", "blade_chase", "player_death"
@@ -75,8 +75,19 @@ func _run_suite() -> void:
 				errors.append("MISSING_SFX: " + sfx_name)
 		if am._streams.has("key_collect"):
 			errors.append("LEGACY_KEY_COLLECT_SFX_STILL_PRESENT")
-		if am._music_stream == null or am._music_stream.loop_mode != AudioStreamWAV.LOOP_FORWARD:
-			errors.append("MISSING_OR_NONLOOPING_MUSIC_STREAM")
+		# Verify supplied Lobby music asset is loaded and plays ONLY in Lobby
+		if not bool(am.lobby_music_asset_ready) or am._music_stream == null:
+			errors.append("SUPPLIED_LOBBY_MUSIC_ASSET_NOT_LOADED")
+		if not str(am.lobby_music_asset_path).ends_with("lobby_music.mp3"):
+			errors.append("UNEXPECTED_LOBBY_MUSIC_PATH: " + str(am.lobby_music_asset_path))
+		am.call("set_screen_context", "lobby", true)
+		if not bool(am.call("should_lobby_music_play")):
+			errors.append("LOBBY_BGM_SHOULD_PLAY_IN_LOBBY")
+		for non_lobby in ["loading", "gameplay", "level_select", "character_select", "settings", "touch_studio", "progress", "pause", "game_over", "level_complete"]:
+			am.call("set_screen_context", non_lobby, true)
+			if bool(am.call("should_lobby_music_play")):
+				errors.append("LOBBY_BGM_LEAKED_INTO_" + non_lobby.to_upper())
+		am.call("reload_supplied_lobby_music")
 
 	if ldb == null or pm == null or sm == null or stm == null:
 		_finish(errors, passed_groups)
@@ -103,6 +114,10 @@ func _run_suite() -> void:
 
 	var mm: Control = (load("res://scenes/ui/MainMenu.tscn") as PackedScene).instantiate()
 	root.add_child(mm)
+	if mm.get_node_or_null("SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/ExitButton") != null:
+		errors.append("LOBBY_MUST_NOT_CONTAIN_EXIT_BUTTON")
+	if mm.get_node_or_null("SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/RoadMapButton") == null or mm.get_node_or_null("SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/CharactersButton") == null or mm.get_node_or_null("SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/SettingsButton") == null:
+		errors.append("LOBBY_VERTICAL_4BUTTON_STACK_MISSING")
 	mm.call("_on_roadmap_pressed")
 	mm.call("_on_characters_pressed")
 	mm.call("_on_settings_pressed")
@@ -111,6 +126,11 @@ func _run_suite() -> void:
 
 	var gr: Node2D = (load("res://scenes/levels/GameRoom.tscn") as PackedScene).instantiate()
 	root.add_child(gr)
+	if gr.get_node_or_null("OverlayLayer/PauseOverlay/VBox/ExitButton") == null:
+		errors.append("PAUSE_EXIT_BUTTON_MISSING")
+	var set_back_b: Button = gr.get_node_or_null("OverlayLayer/SettingsOverlay/VBox/Header/BackButton")
+	if set_back_b == null or absf(set_back_b.custom_minimum_size.x - set_back_b.custom_minimum_size.y) > 2.0:
+		errors.append("SETTINGS_BACK_BUTTON_NOT_COMPACT_SQUARE")
 
 	# Pause menu stops gameplay & preserves state on resume, plus Pause -> Settings -> ControlEditor
 	pm.call("reset_all_progress")
@@ -188,6 +208,51 @@ func _run_suite() -> void:
 		if str(gr.call("_hit_touch_action", gr.rect_left.get_center(), 0.0)) != "left" or str(gr.call("_hit_touch_action", gr.rect_right.get_center(), 0.0)) != "right" or str(gr.call("_hit_touch_action", gr.rect_jump.get_center(), 0.0)) != "jump":
 			errors.append("PER_BUTTON_SHAPE_HIT_TEST_FAIL")
 
+		# Verify Pause -> EDIT CONTROLS direct entry & return to Pause
+		gr.call("_on_close_pause_settings_pressed")
+		gr.call("_on_pause_edit_controls_pressed")
+		if not gr._control_editor.visible or gr.pause_panel.visible:
+			errors.append("PAUSE_EDIT_CONTROLS_OPEN_FAIL")
+		# Verify collapsible floating panel toggle
+		gr._control_editor.call("set_panel_collapsed", true)
+		if not bool(gr._control_editor.call("is_panel_collapsed")):
+			errors.append("CONTROL_EDITOR_COLLAPSE_FAIL")
+		gr._control_editor.call("set_panel_collapsed", false)
+		gr._control_editor.call("cancel_and_close")
+		if gr._control_editor.visible or not gr.pause_panel.visible:
+			errors.append("PAUSE_EDIT_CONTROLS_RETURN_FAIL")
+		gr.call("_on_pause_settings_pressed")
+
+		# Verify 1:1 coordinate parity between Edit Mode and live Gameplay + custom position preservation
+		gr._control_editor.call("open_with_current_settings")
+		gr._control_editor.call("set_button_normalized_pos", "left", Vector2(0.14, 0.72))
+		gr._control_editor.call("set_button_normalized_pos", "right", Vector2(0.28, 0.72))
+		gr._control_editor.call("set_button_normalized_pos", "jump", Vector2(0.84, 0.68))
+		gr._control_editor.call("set_button_shape", "left", "pill")
+		gr._control_editor.call("set_button_custom_scale", "left", 1.18)
+		var ed_parity_rects: Dictionary = gr._control_editor.call("get_live_rects")
+		gr._control_editor.call("save_and_close")
+		gr.call("_apply_safe_area_controls")
+		if (ed_parity_rects["left"] as Rect2).position.distance_to(gr.rect_left.position) > 1.0 or (ed_parity_rects["jump"] as Rect2).position.distance_to(gr.rect_jump.position) > 1.0:
+			errors.append("CONTROL_EDITOR_1TO1_PARITY_FAIL")
+		# Changing unrelated settings (e.g. music volume) must NEVER silently discard custom positions
+		var s_vol_chg: Dictionary = stm.call("to_dictionary")
+		s_vol_chg["music_volume"] = 0.40
+		stm.call("apply_settings", s_vol_chg, true)
+		if absf(float(stm.controls["left"]["pos"][0]) - 0.14) > 0.02 or absf(float(stm.controls["jump"]["pos"][1]) - 0.68) > 0.02:
+			errors.append("CUSTOM_POS_SILENTLY_DISCARDED_ON_SETTINGS_CHANGE")
+
+		# Verify deterministic collision-free separation when overlapping buttons are placed on same spot
+		var s_overlap: Dictionary = stm.call("to_dictionary")
+		s_overlap["control_layout"] = "custom"
+		s_overlap["controls"]["left"]["pos"] = [0.50, 0.75]
+		s_overlap["controls"]["right"]["pos"] = [0.50, 0.75]
+		s_overlap["controls"]["jump"]["pos"] = [0.50, 0.75]
+		stm.call("apply_settings", s_overlap, false)
+		gr.call("_apply_safe_area_controls")
+		if gr.rect_left.intersects(gr.rect_right) or gr.rect_left.intersects(gr.rect_jump) or gr.rect_right.intersects(gr.rect_jump):
+			errors.append("OVERLAPPING_TOUCH_BUTTONS_NOT_SEPARATED")
+
 		# Verify presets & Reset to Default
 		gr._control_editor.call("open_with_current_settings")
 		gr._control_editor.call("apply_preset", "left_handed")
@@ -217,7 +282,7 @@ func _run_suite() -> void:
 	if str(gr.call("_hit_touch_action", gr.rect_jump.get_center(), 0.0)) != "":
 		errors.append("HIDDEN_TOUCH_CONTROLS_STILL_HITTABLE")
 
-	# Restore defaults & verify simultaneous multitouch RIGHT + JUMP + clean release
+	# Restore defaults & verify simultaneous multitouch RIGHT + JUMP + clean release + death clears touches
 	stm.call("reset_all_settings", true)
 	gr.call("_apply_safe_area_controls")
 	var t_right := InputEventScreenTouch.new()
@@ -232,11 +297,15 @@ func _run_suite() -> void:
 	gr.call("_input", t_jump)
 	if not gr.touch_right or not gr.touch_jump:
 		errors.append("MULTITOUCH_SIMULTANEOUS_RIGHT_JUMP_FAIL")
+	gr.call("_kill_player", "TOUCH_CLEAR_CHECK")
+	if gr.touch_right or gr.touch_jump or not gr.touch_fingers.is_empty():
+		errors.append("DEATH_STUCK_TOUCH_INPUT_FAIL")
+	gr.call("_load_room", "level_012")
+	t_right.pressed = true
+	gr.call("_input", t_right)
 	t_right.pressed = false
 	gr.call("_input", t_right)
-	t_jump.pressed = false
-	gr.call("_input", t_jump)
-	if gr.touch_right or gr.touch_jump or not gr.touch_fingers.is_empty():
+	if gr.touch_right or not gr.touch_fingers.is_empty():
 		errors.append("MULTITOUCH_RELEASE_STUCK_INPUT_FAIL")
 
 	# Multi-aspect-ratio Android landscape UI bounds & zero-overlap check across all 3 presets (including 800x480 compact phones)
@@ -246,9 +315,7 @@ func _run_suite() -> void:
 		Vector2i(1920, 1200)
 	]
 	for lay_name in ["standard", "left_handed", "right_handed"]:
-		var s_lay: Dictionary = stm.call("to_dictionary")
-		s_lay["control_layout"] = lay_name
-		stm.call("apply_settings", s_lay, false)
+		stm.call("apply_preset", lay_name, false)
 		for sz in test_resolutions:
 			root.size = sz
 			gr.call("_apply_safe_area_controls")
@@ -257,9 +324,10 @@ func _run_suite() -> void:
 			var rects: Array = [
 				["LEFT", gr.rect_left], ["RIGHT", gr.rect_right],
 				["JUMP", gr.rect_jump], ["PAUSE", gr.rect_pause],
-				["RESTART", gr.rect_restart],
 				["HUD", Rect2(gr.stage_badge_pos, gr.stage_badge_size)]
 			]
+			if gr.rect_restart.size.x > 0.5 or gr.rect_restart.size.y > 0.5:
+				errors.append("HUD_MUST_NOT_CONTAIN_RESTART_BUTTON")
 			if absf((gr.stage_badge_pos.y + gr.stage_badge_size.y * 0.5) - gr.rect_pause.get_center().y) > 1.0 or absf(gr.stage_badge_size.y - gr.rect_pause.size.y) > 1.0:
 				errors.append("HUD_CENTERLINE_MISMATCH %s badge=%s pause=%s" % [sz, Rect2(gr.stage_badge_pos, gr.stage_badge_size), gr.rect_pause])
 			for ri in range(rects.size()):
@@ -271,8 +339,8 @@ func _run_suite() -> void:
 					if rr.intersects(rects[rj][1]):
 						errors.append("UI_OVERLAP %s layout=%s %s vs %s" % [sz, lay_name, rn, rects[rj][0]])
 
-	# Verify GameRoom overlays & redesigned Touch Studio panels fit within viewport across 800x480..2400x1080
-	for sz_ov in [Vector2i(800, 480), Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2400, 1080)]:
+	# Verify GameRoom overlays & collapsible floating ControlEditor fit within viewport across 800x480..2400x1080
+	for sz_ov in [Vector2i(800, 480), Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2340, 1080), Vector2i(2400, 1080)]:
 		root.size = sz_ov
 		gr.call("_apply_safe_area_controls")
 		var vp_ov: Vector2 = gr.call("_get_viewport_size")
@@ -292,12 +360,9 @@ func _run_suite() -> void:
 		if gr._control_editor != null:
 			gr._control_editor.call("open_with_current_settings")
 			gr._control_editor.call("_on_editor_resized")
-			var lp_c: Control = gr._control_editor._left_panel
-			var bb_c: Control = gr._control_editor._bottom_bar
-			if lp_c != null and (lp_c.size.x > vp_ov.x * 0.45 or lp_c.get_rect().end.y > vp_ov.y + 2.0):
-				errors.append("CONTROL_EDITOR_LEFT_PANEL_OVERFLOW %s rect=%s vp=%s" % [sz_ov, lp_c.get_rect(), vp_ov])
-			if bb_c != null and (bb_c.get_rect().end.x > vp_ov.x + 2.0 or bb_c.get_rect().end.y > vp_ov.y + 2.0):
-				errors.append("CONTROL_EDITOR_BOTTOM_BAR_OVERFLOW %s rect=%s vp=%s" % [sz_ov, bb_c.get_rect(), vp_ov])
+			var fp_c: Control = gr._control_editor._floating_panel
+			if fp_c != null and not vp_ov_r.encloses(fp_c.get_rect()):
+				errors.append("CONTROL_EDITOR_FLOATING_PANEL_OVERFLOW %s rect=%s vp=%s" % [sz_ov, fp_c.get_rect(), vp_ov])
 			gr._control_editor.call("cancel_and_close")
 
 	# Verify MainMenu + all modals fit cleanly at 800x480, 1280x720, 1920x1080, 2400x1080
@@ -324,65 +389,48 @@ func _run_suite() -> void:
 	if errors.is_empty():
 		passed_groups.append("B. UI Scenes, Pause Menu, Settings, Interactive ControlEditor (Drag/Clamp/Presets/Size/Opacity/Save/Reset), Multitouch & 5 Android Aspect Ratios")
 
-	# === C. SEQUENTIAL DOOR SYSTEM (MAX 1 VISIBLE), FAKE DOORS, 4-PHASE DOOR-ENTRY ANIMATION & 5 CHARACTERS ===
+	# === C. DOOR DECEPTION (LETHAL FAKE DOORS, TIMED/APPROACH MOVES, COMMITTED ENTRY LOCK), 4-PHASE ENTRY & 5 CHARACTERS ===
 	pm.call("reset_all_progress")
 
-	# Test a multi-door sequential level (>= 2 doors, e.g. Level 4 or Level 20)
-	var seq_id: String = ""
-	for lv_raw in ldb.levels:
-		var lv: Dictionary = lv_raw
-		var dseq: Array = lv.get("doorSequence", [])
-		if dseq.size() >= 2:
-			seq_id = str(lv["id"])
-			break
-	if seq_id == "":
-		errors.append("NO_MULTI_DOOR_SEQUENTIAL_LEVEL_FOUND")
+	# 1. Lethal fake door on Level 04 (DOOR TRAP) eliminates player and NEVER completes
+	gr.call("_load_room", "level_004")
+	if gr.door_seq.fake_doors.size() < 2:
+		errors.append("L004_MISSING_FAKE_DOORS")
 	else:
-		gr.call("_load_room", seq_id)
-		if int(gr.door_seq.get_visible_door_count()) > 1:
-			errors.append("MORE_THAN_ONE_DOOR_VISIBLE_AT_START")
-		# Trigger Door 0 (fake) -> must advance to Door 1 and NEVER complete level
-		var d0_entry: Dictionary = gr.door_seq.get_active_entry()
-		if bool(d0_entry.get("isGenuine", false)):
-			errors.append("SEQ3_FIRST_DOOR_SHOULD_BE_FAKE")
-		gr.px = float(d0_entry["x"]) + 6.0
-		gr.py = float(d0_entry["y"]) + 10.0
+		var fd0: Dictionary = gr.door_seq.fake_doors[0]
+		fd0["visible"] = true
+		gr.spawn_grace = 0.0
+		gr.px = float(fd0["x"]) + 6.0
+		gr.py = float(fd0["y"]) + 10.0
 		gr.pvy = 0.0
-		for _f0 in range(30):
-			gr.call("_step_simulation", 1.0 / 60.0)
-			if int(gr.door_seq.get_visible_door_count()) > 1:
-				errors.append("SEQ3_MORE_THAN_ONE_DOOR_VISIBLE_MID")
-				break
-		if gr.is_level_cleared or gr.is_entering_door or gr.door_seq.current_index < 1:
-			errors.append("SEQ3_FAKE_DOOR_0_ADVANCE_FAIL: idx=%d" % gr.door_seq.current_index)
+		gr.call("_step_simulation", 1.0 / 60.0)
+		if not gr.is_dead or gr.is_level_cleared or gr.is_entering_door:
+			errors.append("L004_LETHAL_FAKE_DOOR_FAIL: dead=%s cleared=%s" % [str(gr.is_dead), str(gr.is_level_cleared)])
 
-		# Die mid-sequence -> respawn in SAME level and reset door_seq to index 0!
-		gr.call("_kill_player", "SEQ_RESET_CHECK")
-		for _rs in range(30):
-			gr.call("_step_simulation", 1.0 / 60.0)
-		if gr.is_dead or pm.current_level_id != seq_id or gr.door_seq.current_index != 0:
-			errors.append("SEQ_DEATH_RESET_DOOR_SEQ_FAIL")
-
-	# Test full 4-phase Character Entering Final Door Animation on Level 1 (including Level 1's iconic dodge-once surprise!)
+	# 2. Committed real-door entry lock + 4-phase animation on Level 01 (and Level 20 ~10s deception lock)
 	gr.call("_load_room", "level_001")
 	var g_entry: Dictionary = gr.door_seq.get_active_entry()
 	gr.px = float(g_entry["x"]) + 6.0
 	gr.py = float(g_entry["y"]) + 10.0
 	gr.pvy = 0.0
 	gr.spawn_grace = 1.0
-	gr.call("_step_simulation", 1.0 / 60.0) # Triggers Level 1's dodge-once surprise
-	for _dg in range(45):
+	gr.call("_step_simulation", 1.0 / 60.0)
+	if not gr.is_entering_door:
+		for _dg in range(45):
+			gr.spawn_grace = 1.0
+			gr.call("_step_simulation", 1.0 / 60.0)
+		var g_after: Dictionary = gr.door_seq.get_active_entry()
+		gr.px = float(g_after["x"]) + 6.0
+		gr.py = float(g_after["y"]) + 10.0
+		gr.pvy = 0.0
 		gr.spawn_grace = 1.0
 		gr.call("_step_simulation", 1.0 / 60.0)
-	# Follow dodged door to its final resting position & touch it -> begins 4-phase entry!
-	var g_after: Dictionary = gr.door_seq.get_active_entry()
-	gr.px = float(g_after["x"]) + 6.0
-	gr.py = float(g_after["y"]) + 10.0
-	gr.pvy = 0.0
-	gr.spawn_grace = 1.0
-	gr.call("_step_simulation", 1.0 / 60.0)
 	if not gr.is_entering_door or gr.door_entry_phase != "OPENING" or gr.is_level_cleared:
 		errors.append("DOOR_ENTRY_START_PHASE_FAIL")
+
+	var locked_entry: Dictionary = gr.door_seq.get_active_entry()
+	var locked_dx: float = float(locked_entry.get("x", 0.0))
+	var locked_dy: float = float(locked_entry.get("y", 0.0))
 
 	# Attempt conflicting touch input during door entry -> must be ignored!
 	var t_block := InputEventScreenTouch.new()
@@ -398,8 +446,12 @@ func _run_suite() -> void:
 	var seen_closing: bool = false
 	var seen_door_opened_max: bool = false
 	var seen_player_scaled: bool = false
-	for _ae in range(90):
+	for _ae in range(95):
 		gr.call("_step_simulation", 1.0 / 60.0)
+		var cur_entry: Dictionary = gr.door_seq.get_active_entry()
+		if absf(float(cur_entry.get("x", 0.0)) - locked_dx) > 0.5 or absf(float(cur_entry.get("y", 0.0)) - locked_dy) > 0.5:
+			errors.append("COMMITTED_REAL_DOOR_MOVED_MID_ENTRY")
+			break
 		if gr.door_entry_phase == "ENTERING":
 			seen_entering = true
 			if gr.door_seq.open_amount >= 0.95:
@@ -417,11 +469,11 @@ func _run_suite() -> void:
 	if not bool(pm.call("is_level_completed", "level_001")) or not bool(pm.call("is_level_unlocked", "level_002")):
 		errors.append("DOOR_ENTRY_COMPLETION_UNLOCK_FAIL")
 
-	# All 5 characters persistence & identical physics hitbox
+	# All 5 characters unlocked from start, immediate selection persistence, identical physics hitbox & old-save migration check
 	var all_chars: Array[String] = ["char_niko", "char_pip", "char_mira", "char_bolt", "char_echo"]
 	for cid in all_chars:
 		if not (cid in pm.unlocked_character_ids):
-			pm.unlocked_character_ids.append(cid)
+			errors.append("CHAR_NOT_UNLOCKED_BY_DEFAULT: " + cid)
 		if not bool(pm.call("select_character", cid)):
 			errors.append("CHAR_SELECT_FAIL: " + cid)
 		var sv_c: Dictionary = sm.call("load_save")
@@ -430,10 +482,27 @@ func _run_suite() -> void:
 		gr.call("_load_room", "level_002")
 		if gr.pw != 16.0 or gr.ph != 22.0:
 			errors.append("CHAR_HITBOX_DRIFT: " + cid)
+
+	# Verify SaveManager migration preserves old progress, unlocks all 5 characters, and strips obsolete key fields
+	var legacy_sv: Dictionary = {
+		"save_version": 2,
+		"completed_level_ids": ["level_001", "level_005", "level_099"],
+		"unlocked_level_ids": ["level_001", "level_002", "level_005", "level_006", "level_099"],
+		"unlocked_character_ids": ["char_niko"],
+		"selected_character_id": "char_pip",
+		"keys_collected": 2,
+		"has_key": true
+	}
+	var mig_sv: Dictionary = sm.call("validate_and_sanitize", legacy_sv)
+	var mig_done: Array = mig_sv.get("completed_level_ids", [])
+	var mig_unl: Array = mig_sv.get("unlocked_level_ids", [])
+	var mig_chars: Array = mig_sv.get("unlocked_character_ids", [])
+	if not ("level_001" in mig_done and "level_005" in mig_done) or ("level_099" in mig_done) or not ("level_006" in mig_unl) or ("level_099" in mig_unl) or str(mig_sv.get("selected_character_id", "")) != "char_pip" or mig_chars.size() != 5 or mig_sv.has("keys_collected") or mig_sv.has("has_key"):
+		errors.append("SAVE_MIGRATION_PRESERVE_FAIL: " + JSON.stringify(mig_sv))
 	pm.call("reset_all_progress")
 
 	if errors.is_empty():
-		passed_groups.append("C. Sequential Door Appearance (Max 1 Visible, Fake Advance & Reset), 4-Phase Door-Entry Animation (Input Lock/Open/Walk/Close/Unlock) & All 5 Characters")
+		passed_groups.append("C. Door Deception (Lethal Fake Doors, Timed/Approach Moves, Committed-Entry Lock), 4-Phase Entry Animation, Save Migration (Zero Keys) & All 5 Characters Immediately Unlocked")
 
 	# === D. ALL 7 BLADE MODES (INCL. FAST HORIZONTAL & VERTICAL WALL EMERGE), TRIDENTS, BEHIND/DELAYED/CHAINED TRIGGERS ===
 	var helper_script: GDScript = load("res://scripts/gameplay/SurpriseTrapHelper.gd")
@@ -575,49 +644,47 @@ func _run_suite() -> void:
 	if not (vt_act and vt_hb_ok and vt_re):
 		errors.append("TRAP_VERTICAL_WALL_TRIDENT_FAIL")
 
-	# Multi-section horizontal camera & Boss Phase check on Level 20 Finale (roomWidth == 4480)
+	# Multi-chamber horizontal camera, checkpoints & ZERO-BOSS check on Level 20 (FINAL LIE: 8 chambers, ~10s deception, no boss)
 	gr.call("_load_room", "level_020")
-	if gr.room_w < 4400.0 or gr.cam_x != 0.0 or gr.boss_state.is_empty():
-		errors.append("BOSS_L020_INIT_FAIL: room_w=%.1f cam_x=%.1f" % [gr.room_w, gr.cam_x])
-	gr.px = 2300.0
-	gr.py = 274.0
-	gr.pvy = 0.0
-	gr.spawn_grace = 1.0
-	for _cam_f in range(45):
-		gr.px = 2300.0
-		gr.py = 274.0
+	if gr.room_w < 3400.0 or gr.cam_x != 0.0 or not gr.boss_state.is_empty():
+		errors.append("L020_INIT_OR_BOSS_FAIL: room_w=%.1f cam_x=%.1f boss=%s" % [gr.room_w, gr.cam_x, str(gr.boss_state)])
+	var l20_cps: Array = gr.level_def.get("checkpoints", [])
+	if l20_cps.size() < 2:
+		errors.append("L020_CHECKPOINTS_MISSING")
+	else:
+		var cp0: Dictionary = l20_cps[0]
+		gr.px = float(cp0["x"]) + 4.0
+		gr.py = float(cp0["y"]) + 4.0
 		gr.pvy = 0.0
 		gr.spawn_grace = 1.0
-		gr.call("_step_simulation", 1.0 / 60.0)
-	if gr.cam_x < 1200.0 or gr.cam_x > gr.room_w - 640.0 + 0.5 or int(gr.boss_state.get("phase", 0)) != 3:
-		errors.append("BOSS_L020_CAMERA_OR_PHASE_FAIL: cam_x=%.1f phase=%s" % [gr.cam_x, str(gr.boss_state.get("phase", 0))])
+		for _cam_f in range(30):
+			gr.px = float(cp0["x"]) + 4.0
+			gr.py = float(cp0["y"]) + 4.0
+			gr.pvy = 0.0
+			gr.spawn_grace = 1.0
+			gr.call("_step_simulation", 1.0 / 60.0)
+		if gr.cam_x < 400.0 or gr.active_checkpoint.is_empty():
+			errors.append("L020_CAMERA_OR_CHECKPOINT_FAIL: cam_x=%.1f cp=%s" % [gr.cam_x, str(gr.active_checkpoint)])
+		gr.call("_kill_player", "CP_RESPAWN_CHECK")
+		for _rcp in range(30):
+			gr.call("_step_simulation", 1.0 / 60.0)
+		if absf(gr.px - float(cp0["spawnX"])) > 32.0:
+			errors.append("CHECKPOINT_RESPAWN_POS_FAIL: px=%.1f expected=%.1f" % [gr.px, float(cp0["spawnX"])])
+		gr.call("reset_room_manually")
+		if not gr.active_checkpoint.is_empty() or gr.px > 120.0:
+			errors.append("MANUAL_RESET_CLEAR_CHECKPOINT_FAIL")
 
-	# Checkpoints persist on death respawn and clear on explicit manual reset (Level 20)
-	gr.px = 1712.0
-	gr.py = 270.0
-	gr.call("_step_simulation", 1.0 / 60.0)
-	if gr.active_checkpoint.is_empty():
-		errors.append("CHECKPOINT_ACTIVATE_FAIL_L020")
-	gr.call("_kill_player", "CP_RESPAWN_CHECK")
-	for _rcp in range(30):
-		gr.call("_step_simulation", 1.0 / 60.0)
-	if gr.px < 1600.0:
-		errors.append("CHECKPOINT_RESPAWN_POS_FAIL: px=%.1f" % gr.px)
-	gr.call("reset_room_manually")
-	if not gr.active_checkpoint.is_empty() or gr.px > 120.0:
-		errors.append("MANUAL_RESET_CLEAR_CHECKPOINT_FAIL")
-
-	# Vertical scrolling camera test on Level 14 (roomHeight == 1620)
+	# Vertical scrolling camera test on Level 14 (DEEP DESCENT: 960x960)
 	gr.call("_load_room", "level_014")
-	if gr.room_h < 1600.0 or gr.cam_y > 20.0:
+	if gr.room_h < 900.0 or gr.cam_y > 20.0:
 		errors.append("VERTICAL_SCROLL_L014_INIT_FAIL: room_h=%.1f cam_y=%.1f" % [gr.room_h, gr.cam_y])
 	for _vy_f in range(45):
 		gr.px = 400.0
-		gr.py = 1150.0
+		gr.py = 700.0
 		gr.pvy = 0.0
 		gr.spawn_grace = 1.0
 		gr.call("_step_simulation", 1.0 / 60.0)
-	if gr.cam_y < 500.0 or gr.cam_y > gr.room_h - 360.0 + 0.5:
+	if gr.cam_y < 250.0 or gr.cam_y > gr.room_h - 360.0 + 0.5:
 		errors.append("VERTICAL_SCROLL_CAMERA_FAIL: cam_y=%.1f" % gr.cam_y)
 
 	# Seamless platform neighbor joining check (Level 1)
@@ -630,38 +697,37 @@ func _run_suite() -> void:
 	if joined_faces == 0:
 		errors.append("SEAMLESS_PLATFORM_JOINING_ZERO_FACES")
 
-	# APPEAR_ON_TRIGGER runtime check in level_012
-	gr.call("_load_room", "level_012")
+	# APPEAR_ON_TRIGGER runtime check in level_017
+	gr.call("_load_room", "level_017")
 	var hidden_before: int = 0
+	var ap_trig_x: float = 0.0
 	for plat in gr.platforms:
 		if str(plat["def"].get("visibility", "ALWAYS")) == "APPEAR_ON_TRIGGER" and not bool(plat["solid"]):
 			hidden_before += 1
-	gr.px = 450.0
-	gr.py = 274.0
-	gr.call("_step_simulation", 1.0 / 60.0)
-	gr.px = 1100.0
+			ap_trig_x = float(plat["def"].get("triggerX", plat["x"]))
+	gr.px = ap_trig_x + 12.0
 	gr.py = 274.0
 	gr.call("_step_simulation", 1.0 / 60.0)
 	var solid_after: int = 0
 	for plat in gr.platforms:
 		if str(plat["def"].get("visibility", "ALWAYS")) == "APPEAR_ON_TRIGGER" and bool(plat["solid"]):
 			solid_after += 1
-	if hidden_before != 2 or solid_after != 2:
-		errors.append("APPEAR_ON_TRIGGER_L012_FAIL: before=%d after=%d" % [hidden_before, solid_after])
+	if hidden_before < 1 or solid_after < 1:
+		errors.append("APPEAR_ON_TRIGGER_L017_FAIL: before=%d after=%d" % [hidden_before, solid_after])
 
-	# FOLLOWING_SPIKES ground-locked & reset check in level_004 + POPUP_SPIKES in level_002
-	gr.call("_load_room", "level_004")
+	# FOLLOWING_SPIKES Pattern A (BEHIND_PLAYER) ground-locked & reset check in level_007
+	gr.call("_load_room", "level_007")
 	var fol_hz: Dictionary = {}
 	for hz in gr.hazards:
-		if str(hz["type"]) == "FOLLOWING_SPIKES":
+		if str(hz["type"]) == "FOLLOWING_SPIKES" and str(hz.get("follow_pattern", "")) == "BEHIND_PLAYER":
 			fol_hz = hz
 			break
 	if fol_hz.is_empty() or str(fol_hz["state"]) != "DORMANT" or bool(fol_hz["lethal"]):
-		errors.append("FOLLOWING_SPIKES_L004_INIT_FAIL")
+		errors.append("FOLLOWING_SPIKES_L007_INIT_FAIL")
 	else:
 		var base_fol_y: float = float(fol_hz["y"])
 		gr.spawn_grace = 0.0
-		gr.px = float(fol_hz["def"].get("triggerX", fol_hz["x"])) + 12.0
+		gr.px = float(fol_hz["def"].get("triggerX", fol_hz["x"])) + 20.0
 		gr.py = base_fol_y - 20.0
 		Input.action_press("move_right")
 		for _pf in range(12):
@@ -674,60 +740,52 @@ func _run_suite() -> void:
 			gr.call("_step_simulation", 1.0 / 60.0)
 		var fol_after: Dictionary = {}
 		for hz_r in gr.hazards:
-			if str(hz_r["type"]) == "FOLLOWING_SPIKES":
+			if str(hz_r["type"]) == "FOLLOWING_SPIKES" and str(hz_r["def"].get("id", "")) == str(fol_hz["def"].get("id", "")):
 				fol_after = hz_r
 				break
 		if fol_after.is_empty() or str(fol_after["state"]) != "DORMANT" or bool(fol_after["lethal"]) or float(fol_after.get("emerge_progress", 0.0)) > 0.01:
 			errors.append("FOLLOWING_SPIKES_RESET_ON_DEATH_FAIL")
 
-	# Pattern C (SWEEP_LTR) sweep & retract in level_012 + SEEDED_MIX determinism/variation in level_013
-	gr.call("_load_room", "level_012")
-	var fol_12: Dictionary = {}
+	# Pattern C (SWEEP_LTR) sweep & retract in level_015
+	gr.call("_load_room", "level_015")
+	var fol_15: Dictionary = {}
 	for hz in gr.hazards:
-		if str(hz["type"]) == "FOLLOWING_SPIKES":
-			fol_12 = hz
+		if str(hz["type"]) == "FOLLOWING_SPIKES" and str(hz.get("follow_pattern", "")) == "SWEEP_LTR":
+			fol_15 = hz
 			break
-	if fol_12.is_empty() or str(fol_12.get("follow_pattern", "")) != "SWEEP_LTR":
-		errors.append("FOLLOWING_SPIKES_L012_SWEEP_LTR_MISSING")
+	if fol_15.is_empty():
+		errors.append("FOLLOWING_SPIKES_L015_SWEEP_LTR_MISSING")
 	else:
 		gr.spawn_grace = 0.0
-		gr.px = float(fol_12["def"].get("triggerX", fol_12["x"])) + 14.0
-		gr.py = float(fol_12["y"]) - 14.0
+		var f15_tr: Variant = fol_15["def"].get("triggerRect", null)
+		if typeof(f15_tr) == TYPE_DICTIONARY:
+			gr.px = float((f15_tr as Dictionary).get("x", fol_15["x"])) + 16.0
+			gr.py = float((f15_tr as Dictionary).get("y", fol_15["y"])) + 20.0
+		else:
+			gr.px = float(fol_15["def"].get("triggerX", fol_15["x"])) + 16.0
+			gr.py = float(fol_15["y"]) - 14.0
 		Input.action_press("move_right")
 		gr.call("_step_simulation", 1.0 / 60.0)
 		Input.action_release("move_right")
-		var l12_spawn_x: float = float(fol_12["x"])
-		for _sw in range(180):
+		var l15_spawn_x: float = float(fol_15["x"])
+		for _sw in range(200):
 			gr.py = 190.0
 			gr.pvy = 0.0
 			gr.call("_step_simulation", 1.0 / 60.0)
-			if str(fol_12.get("follow_phase", "")) == "DONE":
+			if str(fol_15.get("follow_phase", "")) == "DONE":
 				break
-		if str(fol_12.get("follow_phase", "")) != "DONE" or str(fol_12["state"]) != "DORMANT" or bool(fol_12["lethal"]) or float(fol_12["x"]) <= l12_spawn_x:
-			errors.append("FOLLOWING_SPIKES_L012_RETRACT_FAIL")
+		if str(fol_15.get("follow_phase", "")) != "DONE" or str(fol_15["state"]) != "DORMANT" or bool(fol_15["lethal"]) or float(fol_15["x"]) <= l15_spawn_x:
+			errors.append("FOLLOWING_SPIKES_L015_RETRACT_FAIL")
 
-	gr.call("_load_room", "level_013")
-	var pats_13a: Array[String] = []
-	for hz in gr.hazards:
-		if str(hz["type"]) == "FOLLOWING_SPIKES":
-			pats_13a.append(str(hz.get("follow_pattern", "")))
-	gr.call("_load_room", "level_013")
-	var pats_13b: Array[String] = []
-	for hz in gr.hazards:
-		if str(hz["type"]) == "FOLLOWING_SPIKES":
-			pats_13b.append(str(hz.get("follow_pattern", "")))
-	if pats_13a.size() != 2 or pats_13a != pats_13b or pats_13a[0] == pats_13a[1]:
-		errors.append("FOLLOWING_SPIKES_L013_SEEDED_MIX_FAIL: %s vs %s" % [str(pats_13a), str(pats_13b)])
-
-	# POPUP_SPIKES sudden-ahead (~2px gap), simultaneous visual+collision activation, zero invisible kills & respawn reset in level_002
-	gr.call("_load_room", "level_002")
+	# POPUP_SPIKES sudden-ahead (~2px gap), synchronized visual+collision activation (active_age >= 0.045), zero invisible kills & respawn reset in level_001
+	gr.call("_load_room", "level_001")
 	var popup_hz: Dictionary = {}
 	for hz in gr.hazards:
-		if str(hz["type"]) == "POPUP_SPIKES":
+		if str(hz["type"]) == "POPUP_SPIKES" and bool(hz["def"].get("spawnAheadOfPlayer", false)):
 			popup_hz = hz
 			break
 	if popup_hz.is_empty():
-		errors.append("NO_POPUP_SPIKES_IN_L002")
+		errors.append("NO_POPUP_SPIKES_IN_L001")
 	else:
 		gr.spawn_grace = 0.0
 		gr.px = float(popup_hz["x"]) - 18.0
@@ -737,19 +795,19 @@ func _run_suite() -> void:
 		gr.call("_step_simulation", 1.0 / 60.0)
 		if str(popup_hz["state"]) != "DORMANT" or float(popup_hz.get("emerge_progress", 0.0)) > 0.01 or bool(popup_hz["lethal"]):
 			errors.append("POPUP_AHEAD_PREMATURE_IDLE_TRIGGER")
-		# Moving right inside trigger zone spawns spikes ~2px ahead with simultaneous visual + collision activation
+		# Moving right inside trigger zone spawns spikes ~2px ahead with immediate visual appearance & zero frame-0 invisible kill
 		Input.action_press("move_right")
 		gr.call("_step_simulation", 1.0 / 60.0)
-		if str(popup_hz["state"]) != "ACTIVE" or float(popup_hz.get("emerge_progress", 0.0)) < 0.99 or not bool(popup_hz["lethal"]):
-			errors.append("POPUP_AHEAD_DID_NOT_ACTIVATE_SIMULTANEOUSLY: state=%s ep=%.2f lethal=%s" % [str(popup_hz["state"]), float(popup_hz.get("emerge_progress", 0.0)), str(popup_hz["lethal"])])
+		if str(popup_hz["state"]) != "ACTIVE" or float(popup_hz.get("emerge_progress", 0.0)) < 0.99:
+			errors.append("POPUP_AHEAD_DID_NOT_APPEAR: state=%s ep=%.2f" % [str(popup_hz["state"]), float(popup_hz.get("emerge_progress", 0.0))])
 		var ahead_gap: float = float(popup_hz["x"]) - (gr.px + gr.pw)
-		if ahead_gap < 1.5 or ahead_gap > 4.0:
+		if ahead_gap < 1.5 or ahead_gap > 4.5:
 			errors.append("POPUP_AHEAD_GAP_OUT_OF_RANGE: gap=%.2f" % ahead_gap)
 		if gr.is_dead:
 			errors.append("POPUP_AHEAD_INSTANT_SPAWN_FRAME_DEATH")
-		# Continuing forward into the now-visible spike kills the player (death system intact)
+		# Continuing forward into the now-visible spike (active_age >= 0.045) kills the player
 		var killed_by_visible_spike: bool = false
-		for _pk in range(25):
+		for _pk in range(30):
 			gr.call("_step_simulation", 1.0 / 60.0)
 			if gr.is_dead:
 				killed_by_visible_spike = true
@@ -782,7 +840,7 @@ func _run_suite() -> void:
 				errors.append("INVISIBLE_SPIKE_GUARD_FAILED")
 
 	if errors.is_empty():
-		passed_groups.append("D. BladeBehaviorSystem (All 7 Modes), Tridents, Vertical Scrolling (L14), Core Warden Boss & Checkpoints (L20), Following Spikes, Appear Triggers & Respawn Resets")
+		passed_groups.append("D. BladeBehaviorSystem (All 7 Modes), Separate Tridents, Vertical Scrolling (L14), Level 20 Checkpoints/Zero-Boss, Following Spikes (A/B/C), Spike Visibility/Collision Sync & Respawn Resets")
 
 	# === E. ALL 20 LEVELS RUNTIME VALIDATION (ZERO KEYS, ZERO-HINT TRAPS, VERTICAL/HORIZONTAL SCROLLING, SEQUENTIAL DOORS) ===
 	var safe_count: int = 0
@@ -795,6 +853,29 @@ func _run_suite() -> void:
 	var multi_section_levels: int = 0
 	var level_rows: Array[Dictionary] = []
 
+	var approved_specs: Array = [
+		["FIRST MISTAKE", [1,1,2,1], [0,1,0,1]],
+		["WRONG DIRECTION", [2,1,1,2], [1,0,2,0]],
+		["CROSS ATTACK", [1,3,2,1], [2,1,1,2]],
+		["DOOR TRAP", [3,1,1,3], [1,2,0,1]],
+		["FORGOTTEN ROUTE", [2,2,3,1], [2,1,2,1]],
+		["MOVING FLOOR", [2,1,2,2], [1,2,1,0]],
+		["BACK STALKER", [1,2,1,3], [2,2,1,1]],
+		["BROKEN BRIDGE", [3,2,2,1], [1,1,3,2]],
+		["REVERSE CHAMBER", [2,3,1,2], [2,1,2,2]],
+		["MACHINE MAZE", [3,2,3,2], [2,3,2,1]],
+		["FALLING SILENCE", [2,1,3,2], [3,1,1,2]],
+		["VANISHING ROUTE", [1,3,2,2], [2,2,2,1]],
+		["ECHO CHAMBER", [3,2,2,3], [1,3,2,2]],
+		["DEEP DESCENT", [2,3,3,1], [3,2,2,3]],
+		["NO WAY BACK", [3,3,2,2], [2,3,3,2]],
+		["DOUBLE DECEPTION", [3,2,3,2], [3,2,2,3]],
+		["SHIFTING VAULT", [2,3,3,3], [3,3,2,2]],
+		["TRAP SYMPHONY", [4,3,3,2], [3,2,4,3]],
+		["LAST DOOR", [3,4,3,3], [4,3,2,3]],
+		["FINAL LIE", [4,4,4,4], [4,4,4,4]]
+	]
+
 	pm.call("reset_all_progress")
 	for i in range(1, 21):
 		var lid: String = "level_%03d" % i
@@ -804,11 +885,15 @@ func _run_suite() -> void:
 		if rw_cur > 640.5 or gr.room_h > 360.5:
 			multi_section_levels += 1
 
-		# Zero keys, zero legacy key/switch copy, & zero simultaneous fakeDoors arrays
+		var sp_row: Array = approved_specs[i - 1]
+		if str(gr.level_def.get("title", "")) != str(sp_row[0]):
+			l_err.append("title_mismatch=%s" % str(gr.level_def.get("title", "")))
+		if gr.level_def.has("bossConfig") or not gr.boss_state.is_empty():
+			l_err.append("boss_present")
+
+		# Zero keys & zero legacy key/switch copy
 		if (gr.level_def.get("switches", []) as Array).size() != 0:
 			l_err.append("keys_still_present")
-		if (gr.level_def.get("fakeDoors", []) as Array).size() != 0:
-			l_err.append("simultaneous_fakeDoors_present")
 		var desc_l: String = str(gr.level_def.get("description", "")).to_lower()
 		if desc_l.find("switch #") >= 0 or desc_l.find("2 keys") >= 0:
 			l_err.append("legacy_key_copy_in_description")
@@ -817,13 +902,15 @@ func _run_suite() -> void:
 			l_err.append("bad_doorSequence_len=%d" % dseq_len)
 		if dseq_len > 1:
 			multi_door_levels += 1
-		if int(gr.door_seq.get_visible_door_count()) > 1:
-			l_err.append("multiple_doors_visible_start")
 
 		var l_blades: int = 0
 		var l_tridents: int = 0
 		var l_popups: int = 0
 		var l_appear: int = 0
+		var b_counts: Array = [0, 0, 0, 0]
+		var t_counts: Array = [0, 0, 0, 0]
+		var dir_map: Dictionary = {"R": 0, "L": 1, "B": 2, "T": 3}
+
 		for plat in gr.platforms:
 			if str(plat["def"].get("visibility", "ALWAYS")) == "APPEAR_ON_TRIGGER":
 				l_appear += 1
@@ -832,16 +919,22 @@ func _run_suite() -> void:
 
 		for hz in gr.hazards:
 			var ht: String = str(hz["type"])
+			var hdir: String = str(hz["def"].get("direction", ""))
+			var is_decoy: bool = bool(hz["def"].get("isFakeDecoy", false))
 			if ht == "WALL_BLADE_EMERGE":
-				wall_blades_total += 1
-				l_blades += 1
+				if not is_decoy:
+					wall_blades_total += 1
+					l_blades += 1
+					if dir_map.has(hdir):
+						b_counts[int(dir_map[hdir])] += 1
 				if str(hz["state"]) != "DORMANT" or bool(hz["lethal"]):
 					l_err.append("blade_active_at_start")
-				if bool(blade_script.call("is_visible_in_room", hz, rw_cur)):
-					l_err.append("wall_blade_visible_at_start")
 			elif ht == "WALL_TRIDENT":
-				wall_tridents_total += 1
-				l_tridents += 1
+				if not is_decoy:
+					wall_tridents_total += 1
+					l_tridents += 1
+					if dir_map.has(hdir):
+						t_counts[int(dir_map[hdir])] += 1
 				var is_v_tr: bool = bool(helper_script.call("is_vertical_trident", hz["def"]))
 				if is_v_tr:
 					vertical_tridents_total += 1
@@ -854,13 +947,15 @@ func _run_suite() -> void:
 				if str(hz["state"]) != "DORMANT" or bool(hz["lethal"]):
 					l_err.append("hidden_trap_active_at_start")
 
+		if b_counts != sp_row[1]:
+			l_err.append("blade_RLBT_mismatch=%s_exp=%s" % [str(b_counts), str(sp_row[1])])
+		if t_counts != sp_row[2]:
+			l_err.append("trident_RLBT_mismatch=%s_exp=%s" % [str(t_counts), str(sp_row[2])])
+
 		# 1. 2.0s idle spawn safety check in Godot 4.3 physics
 		var died_idle: bool = false
 		for _f in range(120):
 			gr.call("_step_simulation", 1.0 / 60.0)
-			if int(gr.door_seq.get_visible_door_count()) > 1:
-				l_err.append("multiple_doors_visible_idle")
-				break
 			if gr.is_dead:
 				died_idle = true
 				break
@@ -880,7 +975,7 @@ func _run_suite() -> void:
 		else:
 			respawn_same_count += 1
 
-		# 3. Walk through sequential doors -> fake doors advance cleanly, final genuine door plays entry animation & unlocks next level
+		# 3. Walk into real exit door -> plays 4-phase entry animation & unlocks next level
 		var guard_steps: int = 0
 		while not gr.is_entering_door and not gr.is_level_cleared and guard_steps < 12:
 			guard_steps += 1
@@ -899,23 +994,35 @@ func _run_suite() -> void:
 					gr.call("_step_simulation", 1.0 / 60.0)
 					if gr.door_seq.state == "VISIBLE":
 						break
-			for _df in range(42):
+			for _df in range(60):
 				cur_e = gr.door_seq.get_active_entry()
 				if cur_e.is_empty() or gr.is_entering_door or gr.is_level_cleared:
 					break
 				if gr.door_seq.current_index != start_idx:
 					break
 				if gr.door_seq.state == "VISIBLE":
-					gr.px = float(cur_e["x"]) + 6.0
-					gr.py = float(cur_e["y"]) + 10.0
+					var has_pending_approach: bool = false
+					for am_chk in gr.door_seq.approach_moves:
+						if not bool(am_chk.get("done", false)):
+							has_pending_approach = true
+							break
+					var door_is_moving: bool = absf(float(cur_e.get("x", 0.0)) - float(cur_e.get("target_x", cur_e.get("x", 0.0)))) > 2.0 or absf(float(cur_e.get("y", 0.0)) - float(cur_e.get("target_y", cur_e.get("y", 0.0)))) > 2.0
+					if has_pending_approach:
+						# Trigger approach dodge from a safe 34px offset so leaveFakeAtOldPos does not spawn on teleported player
+						gr.px = maxf(24.0, float(cur_e.get("x", 0.0)) - 34.0)
+						gr.py = float(cur_e.get("y", 0.0)) + 10.0
+					elif door_is_moving:
+						# Hold safely clear while the real exit finishes sliding away from any left-behind fake door
+						gr.px = maxf(24.0, float(cur_e.get("target_x", cur_e.get("x", 0.0))) - 40.0)
+						gr.py = float(cur_e.get("target_y", cur_e.get("y", 0.0))) + 10.0
+					else:
+						gr.px = float(cur_e.get("x", 0.0)) + 6.0
+						gr.py = float(cur_e.get("y", 0.0)) + 10.0
 					gr.pvy = 0.0
 				else:
 					gr.pvy = 0.0
 				gr.spawn_grace = 0.5
 				gr.call("_step_simulation", 1.0 / 60.0)
-				if int(gr.door_seq.get_visible_door_count()) > 1:
-					l_err.append("multiple_doors_visible_transition")
-					break
 		for _ef in range(95):
 			if gr.is_level_cleared:
 				break

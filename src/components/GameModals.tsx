@@ -1,17 +1,9 @@
-import React, { useRef, useState } from 'react';
-import { CHARACTERS, LEVELS, WORLDS } from '../game/levelsData';
+import React, { useState } from 'react';
+import { CHARACTERS, LEVELS } from '../game/levelsData';
 import {
   getPresetNormalizedPositions,
-  getWorldProgressCount,
-  isWorldUnlocked,
-  LEVELS_PER_WORLD,
   TOTAL_LEVELS,
 } from '../game/saveSystem';
-import {
-  DARK_BLUEPRINT_STYLE,
-  getAmberBlueprintStyle,
-  HAZARD_STRIPE_STYLE,
-} from '../game/theme';
 import {
   CharacterDefinition,
   CharacterId,
@@ -19,8 +11,8 @@ import {
   LevelDefinition,
   SaveDataV1,
   TouchControlLayout,
-  WorldId,
 } from '../game/types';
+import { SegmentedVaultProgress, VaultScreenFrame } from './TitleArtwork';
 
 export type ActiveModalType =
   | 'NONE'
@@ -50,8 +42,8 @@ export const CharacterPixelPortrait: React.FC<PixelPortraitProps> = ({
       viewBox="0 0 24 24"
       className={`mx-auto block shrink-0 rounded-lg border-[3px] transition-all ${
         selected
-          ? 'border-[#18120C] bg-[#F5C724] shadow-[0_3px_0_#18120C]'
-          : 'border-[#4D3B29] bg-[#1D150E]'
+          ? 'border-[#0B0D11] bg-[#F5C724] shadow-[0_3px_0_#0B0D11]'
+          : 'border-[#465168] bg-[#1C222E]'
       }`}
       shapeRendering="crispEdges"
       aria-hidden="true"
@@ -61,7 +53,7 @@ export const CharacterPixelPortrait: React.FC<PixelPortraitProps> = ({
         y="1"
         width="22"
         height="22"
-        fill={selected ? '#DEAA58' : '#241A11'}
+        fill={selected ? '#DEAA58' : '#1C222E'}
       />
       {character.id === 'char_pip' ? (
         <>
@@ -120,7 +112,10 @@ export const CharacterPixelPortrait: React.FC<PixelPortraitProps> = ({
   );
 };
 
-const BackPillButton: React.FC<{ onClick: () => void; label?: string }> = ({
+/**
+ * Compact Square Back Button (Matches Godot UITheme.style_square_back_button).
+ */
+const CompactSquareBackButton: React.FC<{ onClick: () => void; label?: string }> = ({
   onClick,
   label = 'Back',
 }) => (
@@ -128,37 +123,58 @@ const BackPillButton: React.FC<{ onClick: () => void; label?: string }> = ({
     type="button"
     onClick={onClick}
     aria-label={label}
-    className="flex h-10 shrink-0 items-center gap-2 rounded-lg border-2 border-[#4D3B29] bg-[#241A11] px-3.5 font-mono text-xs font-extrabold tracking-wider text-[#F7F3E8] shadow-[0_3px_0_#0D0906] hover:border-[#F5C724] hover:text-[#F5C724] active:translate-y-[1px] active:shadow-none transition-all whitespace-nowrap"
+    data-testid="compact-back-btn"
+    className="flex h-10 w-10 sm:h-11 sm:w-11 [@media(max-height:460px)]:h-9 [@media(max-height:460px)]:w-9 shrink-0 items-center justify-center rounded-lg border-2 border-[#465168] bg-[#1D2330] text-[#F7F5EE] shadow-[0_3px_0_#0B0D11] hover:border-[#F5C724] hover:bg-[#283042] hover:text-[#F5C724] active:translate-y-[1px] active:shadow-none transition-all"
   >
     <svg
-      width="14"
-      height="14"
+      width="18"
+      height="18"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
       strokeWidth="3"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeLinecap="square"
+      strokeLinejoin="miter"
       aria-hidden="true"
     >
-      <path d="M19 12H5" />
-      <path d="M12 19l-7-7 7-7" />
+      <path d="M19 12H6" />
+      <path d="M12 18l-6-6 6-6" />
     </svg>
-    <span>BACK</span>
   </button>
+);
+
+const VaultDoorEmblem: React.FC<{
+  frameColor: string;
+  innerColor: string;
+  knobColor: string;
+  size?: number;
+}> = ({ frameColor, innerColor, knobColor, size = 18 }) => (
+  <svg
+    width={Math.round(size * 0.78)}
+    height={size}
+    viewBox="0 0 18 24"
+    shapeRendering="crispEdges"
+    aria-hidden="true"
+    className="shrink-0"
+  >
+    <rect x="0" y="0" width="18" height="24" fill="#0B0D11" />
+    <rect x="1" y="1" width="16" height="23" fill={frameColor} />
+    <rect x="4" y="4" width="10" height="20" fill={innerColor} />
+    <rect x="11" y="12" width="2.5" height="3" fill={knobColor} />
+  </svg>
 );
 
 const PadlockIcon: React.FC = () => (
   <svg
-    width="26"
-    height="30"
+    width="20"
+    height="24"
     viewBox="0 0 24 28"
     fill="none"
     aria-hidden="true"
   >
     <path
       d="M7 11V8C7 5.23858 9.23858 3 12 3C14.7614 3 17 5.23858 17 8V11"
-      stroke="#F5C724"
+      stroke="#6B778D"
       strokeWidth="2.8"
       strokeLinecap="square"
     />
@@ -168,12 +184,12 @@ const PadlockIcon: React.FC = () => (
       width="16"
       height="14"
       rx="2"
-      fill="#F5C724"
-      stroke="#18120C"
+      fill="#6B778D"
+      stroke="#0B0D11"
       strokeWidth="2"
     />
-    <circle cx="12" cy="17" r="2" fill="#18120C" />
-    <rect x="11" y="18" width="2" height="3.5" fill="#18120C" />
+    <circle cx="12" cy="17" r="2" fill="#0B0D11" />
+    <rect x="11" y="18" width="2" height="3.5" fill="#0B0D11" />
   </svg>
 );
 
@@ -193,69 +209,23 @@ export const WorldLevelSelectModal: React.FC<WorldLevelSelectModalProps> = ({
   onOpenProgress,
   onClose,
 }) => {
-  const initialLevel =
-    LEVELS.find((l) => l.id === currentLevelId) ?? LEVELS[0];
-  const [selectedWorldId, setSelectedWorldId] = useState<WorldId>(
-    initialLevel.worldId
-  );
-  const swipeStartXRef = useRef<number | null>(null);
-  const pillsRef = useRef<HTMLDivElement | null>(null);
-
-  const activeWorldIdx = Math.max(
-    0,
-    WORLDS.findIndex((w) => w.id === selectedWorldId)
-  );
-  const activeWorld = WORLDS[activeWorldIdx] ?? WORLDS[0];
-  const worldLevels: LevelDefinition[] = activeWorld.levelIds
-    .map((id) => LEVELS.find((l) => l.id === id))
-    .filter((l): l is LevelDefinition => Boolean(l));
-
-  const worldCompleted = getWorldProgressCount(save, activeWorld.id);
   const totalCompleted = save.completed_level_ids.length;
 
-  const selectWorldByDelta = (delta: -1 | 1) => {
-    const nextIdx = Math.max(0, Math.min(WORLDS.length - 1, activeWorldIdx + delta));
-    const nextWorld = WORLDS[nextIdx];
-    if (nextWorld) {
-      setSelectedWorldId(nextWorld.id);
-    }
-  };
-
-  const handleSwipeStart = (e: React.TouchEvent<HTMLDivElement>) => {
-    swipeStartXRef.current = e.touches[0]?.clientX ?? null;
-  };
-
-  const handleSwipeEnd = (e: React.TouchEvent<HTMLDivElement>) => {
-    if (swipeStartXRef.current === null) return;
-    const endX = e.changedTouches[0]?.clientX ?? swipeStartXRef.current;
-    const dx = endX - swipeStartXRef.current;
-    swipeStartXRef.current = null;
-    if (Math.abs(dx) >= 44) {
-      selectWorldByDelta(dx < 0 ? 1 : -1);
-    }
-  };
-
-  const scrollWorldTabs = (delta: -1 | 1) => {
-    selectWorldByDelta(delta);
-    if (pillsRef.current) {
-      pillsRef.current.scrollBy({ left: delta * 140, behavior: 'smooth' });
-    }
-  };
-
-  const renderStageCard = (lvl: LevelDefinition, stageInWorld: number) => {
+  const renderLevelCard = (lvl: LevelDefinition) => {
     const isCompleted = save.completed_level_ids.includes(lvl.id);
     const isUnlocked = save.unlocked_level_ids.includes(lvl.id);
     const isCurrent = lvl.id === currentLevelId;
     const isSelectedStage = isUnlocked && isCurrent && !isCompleted;
     const bestMs = save.best_times_ms[lvl.id];
-    const stageStr = String(stageInWorld).padStart(2, '0');
+    const numStr = String(lvl.number).padStart(2, '0');
 
     return (
       <button
         key={lvl.id}
         type="button"
         disabled={!isUnlocked}
-        aria-label={`World ${activeWorld.number} Stage ${stageInWorld}${
+        data-testid={`level-card-${numStr}`}
+        aria-label={`Level ${numStr} ${lvl.title}${
           isSelectedStage
             ? ' Currently Selected'
             : isCompleted
@@ -270,114 +240,77 @@ export const WorldLevelSelectModal: React.FC<WorldLevelSelectModalProps> = ({
             onClose();
           }
         }}
-        className={`group relative flex min-h-[168px] sm:min-h-[208px] flex-col justify-between overflow-hidden rounded-xl border-[3px] text-left transition-all ${
+        className={`group relative flex min-h-[60px] sm:min-h-[64px] lg:min-h-[96px] [@media(max-height:460px)]:min-h-[52px] flex-col justify-between overflow-hidden rounded-lg border-2 text-left transition-all ${
           !isUnlocked
-            ? 'cursor-not-allowed border-[#52402E] bg-[#1F1710]/95 text-[#A89680]'
+            ? 'cursor-not-allowed border-[#2D3546] bg-[#141821]/80 text-[#6B778D]'
             : isSelectedStage
-            ? 'border-[#18120C] bg-[#F5C724] text-[#18120C] shadow-[0_6px_0_#0D0906] hover:bg-[#FDE047] active:translate-y-[2px] active:shadow-none'
+            ? 'border-[#0B0D11] bg-[#F5C724] text-[#0B0D11] shadow-[0_4px_0_#0B0D11] hover:bg-[#FDE047] active:translate-y-[1px] active:shadow-none'
             : isCompleted
-            ? 'border-[#22C55E] bg-[#241A11] text-[#F7F3E8] shadow-[0_5px_0_#0D0906] hover:bg-[#2F2216] active:translate-y-[2px] active:shadow-none'
-            : 'border-[#F5C724] bg-[#241A11] text-[#F7F3E8] shadow-[0_5px_0_#0D0906] hover:bg-[#2F2216] active:translate-y-[2px] active:shadow-none'
+            ? 'border-[#22C55E] bg-[#1C222E] text-[#F7F5EE] shadow-[0_4px_0_#0B0D11] hover:bg-[#283042] active:translate-y-[1px] active:shadow-none'
+            : 'border-[#465168] bg-[#1C222E] text-[#F7F5EE] shadow-[0_4px_0_#0B0D11] hover:border-[#F5C724] hover:bg-[#283042] active:translate-y-[1px] active:shadow-none'
         }`}
       >
-        {/* Hazard-stripe header on currently selected stage */}
-        {isSelectedStage && (
-          <div className="h-2.5 w-full shrink-0 border-b-2 border-[#18120C]" style={HAZARD_STRIPE_STYLE} />
-        )}
-
-        <div className="flex flex-1 flex-col justify-between p-3 sm:p-3.5">
-          {/* Card Top Row: Stage Number + 4-State Badge */}
+        <div className="flex flex-1 flex-col justify-between p-2 lg:p-3 [@media(max-height:460px)]:p-1.5">
+          {/* Top Row: Vault Door Emblem + Level Number + State */}
           <div className="flex items-center justify-between gap-1">
-            <span
-              className={`font-display text-xl sm:text-2xl font-black leading-none tabular-nums ${
-                isSelectedStage
-                  ? 'text-[#18120C]'
-                  : isUnlocked
-                  ? 'text-[#F7F3E8]'
-                  : 'text-[#8E7A64]'
-              }`}
-            >
-              {stageStr}
-            </span>
+            <div className="flex items-center gap-1.5">
+              {isUnlocked && (
+                <VaultDoorEmblem
+                  frameColor={
+                    isSelectedStage
+                      ? '#0B0D11'
+                      : isCompleted
+                      ? '#22C55E'
+                      : '#F5C724'
+                  }
+                  innerColor={isSelectedStage ? '#1C222E' : '#0B0D11'}
+                  knobColor={isSelectedStage ? '#F5C724' : isCompleted ? '#22C55E' : '#F5C724'}
+                  size={16}
+                />
+              )}
+              <span
+                className={`font-display text-base sm:text-lg lg:text-2xl [@media(max-height:460px)]:text-sm font-black leading-none tabular-nums ${
+                  isSelectedStage
+                    ? 'text-[#0B0D11]'
+                    : isUnlocked
+                    ? 'text-[#F7F5EE]'
+                    : 'text-[#6B778D]'
+                }`}
+              >
+                {numStr}
+              </span>
+            </div>
+
             {isSelectedStage ? (
-              <span className="rounded bg-[#18120C] px-1.5 py-0.5 font-mono text-[9px] font-black tracking-wider text-[#F5C724]">
-                CURRENT
+              <span className="rounded bg-[#0B0D11] px-1.5 py-0.5 font-mono text-[8px] sm:text-[9px] font-black tracking-wider text-[#F5C724]">
+                NEXT
               </span>
             ) : isCompleted ? (
-              <span className="rounded bg-[#22C55E] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#18120C]">
-                ✓
+              <span className="font-mono text-[9px] sm:text-[10px] font-black text-[#22C55E] tabular-nums">
+                {typeof bestMs === 'number' ? `✓ ${(bestMs / 1000).toFixed(1)}s` : '✓'}
               </span>
             ) : isUnlocked ? (
-              <span className="font-mono text-[10px] font-black tracking-wider text-[#F5C724]">
+              <span className="font-mono text-[8px] sm:text-[9px] font-black tracking-wider text-[#F5C724]">
                 OPEN
               </span>
             ) : (
-              <span className="font-mono text-[10px] font-bold text-[#8E7A64]">
-                LVL {String(lvl.number).padStart(2, '0')}
+              <span className="inline-flex scale-[0.72] origin-right opacity-80">
+                <PadlockIcon />
               </span>
             )}
           </div>
 
-          {/* Card Center Visual (Clean, Trap-Free Architectural Diorama — ZERO Spikes!) */}
-          <div className="my-2 flex items-center justify-center">
-            {!isUnlocked ? (
-              <PadlockIcon />
-            ) : (
-              <div
-                className={`relative flex h-16 sm:h-20 w-full items-end justify-between overflow-hidden rounded-lg border-2 px-2.5 pb-2 ${
-                  isSelectedStage
-                    ? 'border-[#18120C] bg-[#D49A42]'
-                    : isCompleted
-                    ? 'border-[#352619] bg-[#18120C]'
-                    : 'border-[#4D3B29] bg-[#D49A42]/90'
-                }`}
-              >
-                {/* Solid architectural floor bar */}
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2 bg-[#18120C]" />
-                {/* Subtle floating stone step (no traps!) */}
-                <div className="pointer-events-none absolute left-[38%] bottom-6 h-1.5 w-[24%] bg-[#18120C]" />
-
-                {/* Mini runner silhouette */}
-                <svg width="20" height="24" viewBox="0 0 12 16" shapeRendering="crispEdges" className="relative z-10" aria-hidden="true">
-                  <rect x="1" y="8" width="4" height="2" fill="#E63946" />
-                  <rect x="4" y="2" width="6" height="6" fill={isCompleted ? '#F7F3E8' : '#18120C'} />
-                  <rect x="4" y="8" width="6" height="5" fill={isCompleted ? '#F7F3E8' : '#18120C'} />
-                  <rect x="4" y="13" width="2" height="3" fill={isCompleted ? '#F7F3E8' : '#18120C'} />
-                  <rect x="8" y="13" width="2" height="3" fill={isCompleted ? '#F7F3E8' : '#18120C'} />
-                  <rect x="7" y="4" width="2" height="2" fill="#38BDF8" />
-                </svg>
-
-                {/* Mini exit door */}
-                <svg width="16" height="22" viewBox="0 0 14 20" shapeRendering="crispEdges" className="relative z-10" aria-hidden="true">
-                  <rect x="0" y="0" width="14" height="20" fill="#18120C" />
-                  <rect x="2" y="2" width="10" height="18" fill="#F5C724" />
-                  <rect x="4" y="4" width="6" height="16" fill="#241A11" />
-                  <rect x="8" y="10" width="2" height="2" fill="#F5C724" />
-                </svg>
-              </div>
-            )}
-          </div>
-
-          {/* Card Footer Action / Status */}
-          <div className="flex items-center justify-between font-mono text-[10px] sm:text-xs font-black tracking-wider">
-            {isSelectedStage ? (
-              <span className="inline-flex w-full items-center justify-center gap-1 rounded-md bg-[#18120C] py-1.5 text-[#F5C724]">
-                ▶ PLAY
-              </span>
-            ) : isCompleted ? (
-              <span className="inline-flex w-full flex-col items-center justify-center leading-tight">
-                <span className="text-[#22C55E]">COMPLETED</span>
-                <span className="text-[#F5C724] tabular-nums">
-                  {typeof bestMs === 'number' ? `BEST ${(bestMs / 1000).toFixed(1)}s` : `LVL ${String(lvl.number).padStart(2, '0')}`}
-                </span>
-              </span>
-            ) : isUnlocked ? (
-              <span className="inline-flex w-full items-center justify-center gap-1 rounded-md bg-[#F5C724] py-1.5 text-[#18120C]">
-                ▶ PLAY
-              </span>
-            ) : (
-              <span className="w-full text-center text-[#9A856D]">LOCKED</span>
-            )}
+          {/* Bottom: Authored Level Title */}
+          <div
+            className={`mt-1 line-clamp-1 sm:line-clamp-2 font-mono text-[9px] sm:text-[10px] lg:text-[11px] [@media(max-height:460px)]:text-[8px] font-extrabold leading-tight tracking-wide ${
+              isSelectedStage
+                ? 'text-[#0B0D11]'
+                : isUnlocked
+                ? 'text-[#A8B3C5]'
+                : 'text-[#5A657A]'
+            }`}
+          >
+            {lvl.title.toUpperCase()}
           </div>
         </div>
       </button>
@@ -385,121 +318,64 @@ export const WorldLevelSelectModal: React.FC<WorldLevelSelectModalProps> = ({
   };
 
   return (
-    <div
-      className="safe-area-shell fixed inset-0 z-50 flex flex-col justify-between overflow-y-auto select-none"
-      style={DARK_BLUEPRINT_STYLE}
+    <VaultScreenFrame
+      className="z-50"
       role="dialog"
-      aria-modal="true"
-      aria-label="Level Map"
-      onTouchStart={handleSwipeStart}
-      onTouchEnd={handleSwipeEnd}
-    >
-      {/* Top Bar: BACK left | < WORLD N: TITLE > center | Star Counter right */}
-      <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3">
-        <BackPillButton onClick={onClose} label="Back to Menu" />
-
-        <div className="flex items-center gap-2 sm:gap-3">
-          <button
-            type="button"
-            disabled={activeWorldIdx <= 0}
-            onClick={() => selectWorldByDelta(-1)}
-            aria-label="Previous World"
-            className="flex h-10 w-10 items-center justify-center rounded-lg border-2 border-[#4D3B29] bg-[#241A11] font-mono text-base font-black text-[#F5C724] disabled:opacity-35 hover:border-[#F5C724] transition-colors"
-          >
-            ◀
-          </button>
-
-          <h2 className="font-display text-base sm:text-2xl font-black tracking-wide text-[#F7F3E8] text-center whitespace-nowrap">
-            WORLD {activeWorld.number}:{' '}
-            <span className="text-[#F5C724]">{activeWorld.title.toUpperCase()}</span>
-          </h2>
-
-          <button
-            type="button"
-            disabled={activeWorldIdx >= WORLDS.length - 1}
-            onClick={() => selectWorldByDelta(1)}
-            aria-label="Next World"
-            className="flex h-10 w-10 items-center justify-center rounded-lg border-2 border-[#4D3B29] bg-[#241A11] font-mono text-base font-black text-[#F5C724] disabled:opacity-35 hover:border-[#F5C724] transition-colors"
-          >
-            ▶
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2">
+      ariaModal={true}
+      ariaLabel="Level Selection"
+      bottomBar={
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3">
           <button
             type="button"
             onClick={onOpenProgress}
-            aria-label={`Stars earned ${worldCompleted} of ${LEVELS_PER_WORLD}, total ${totalCompleted} of ${TOTAL_LEVELS}`}
-            className="flex h-10 items-center gap-1.5 rounded-lg border-2 border-[#4D3B29] bg-[#241A11] px-3.5 font-mono text-xs font-extrabold text-[#F7F3E8] hover:border-[#F5C724] transition-colors whitespace-nowrap"
+            className="flex flex-1 max-w-[380px] items-center gap-3 text-left hover:opacity-90"
           >
-            <span className="text-[#F5C724]">★</span>
-            <span className="tabular-nums">
-              {worldCompleted} / {LEVELS_PER_WORLD}
+            <span className="font-mono text-[10px] sm:text-xs font-black tracking-wider text-[#F7F5EE] tabular-nums whitespace-nowrap">
+              SAVED: {String(totalCompleted).padStart(2, '0')} / {TOTAL_LEVELS}
             </span>
+            <SegmentedVaultProgress
+              filled={totalCompleted}
+              total={TOTAL_LEVELS}
+              className="flex-1"
+            />
           </button>
+          <span className="font-mono text-[10px] sm:text-xs font-black tracking-[0.16em] text-[#F5C724] whitespace-nowrap">
+            20 LEVELS
+          </span>
         </div>
+      }
+    >
+      {/* Header Row with Compact Square Back Button */}
+      <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 py-1 [@media(max-height:460px)]:py-0.5">
+        <CompactSquareBackButton onClick={onClose} label="Back to Menu" />
+
+        <h2 className="font-display text-xl sm:text-2xl [@media(max-height:460px)]:text-lg font-black tracking-[0.18em] text-[#F7F5EE]">
+          LEVELS
+        </h2>
+
+        <button
+          type="button"
+          onClick={onOpenProgress}
+          aria-label={`Completed ${totalCompleted} of ${TOTAL_LEVELS} levels`}
+          className="flex h-10 sm:h-11 [@media(max-height:460px)]:h-9 items-center gap-1.5 rounded-lg border-2 border-[#465168] bg-[#1D2330] px-3 font-mono text-xs font-black text-[#F7F5EE] shadow-[0_3px_0_#0B0D11] hover:border-[#F5C724] transition-colors whitespace-nowrap"
+        >
+          <span className="text-[#F5C724]">★</span>
+          <span className="tabular-nums">
+            {String(totalCompleted).padStart(2, '0')} / {TOTAL_LEVELS}
+          </span>
+        </button>
       </header>
 
-      {/* Center 5-Stage Row (5 evenly spaced stage cards per world) */}
-      <div className="mx-auto my-4 w-full max-w-5xl flex-1 flex flex-col justify-center">
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4">
-          {worldLevels.map((lvl, idx) => renderStageCard(lvl, idx + 1))}
+      {/* Strictly 20 Levels in a 5x4 Landscape Grid (Zero Worlds) */}
+      <div className="mx-auto my-auto w-full max-w-6xl py-1.5 [@media(max-height:460px)]:py-1">
+        <div
+          data-testid="level-grid-5x4"
+          className="grid grid-cols-2 sm:grid-cols-5 gap-2 sm:gap-2.5 lg:gap-3 [@media(max-height:460px)]:gap-1.5"
+        >
+          {LEVELS.map((lvl) => renderLevelCard(lvl))}
         </div>
       </div>
-
-      {/* Bottom Thumb-Friendly World Pill Selector (W01 - W04) */}
-      <footer className="mx-auto flex w-full max-w-6xl items-center justify-center gap-2 pt-1">
-        <button
-          type="button"
-          onClick={() => scrollWorldTabs(-1)}
-          disabled={activeWorldIdx <= 0}
-          aria-label="Scroll Worlds Left"
-          className="flex h-11 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-[#4D3B29] bg-[#241A11] font-mono text-sm font-black text-[#F7F3E8] disabled:opacity-35 hover:border-[#F5C724]"
-        >
-          ‹
-        </button>
-
-        <div
-          ref={pillsRef}
-          className="flex items-center gap-2 overflow-x-auto py-1 px-1 no-scrollbar"
-        >
-          {WORLDS.map((w) => {
-            const wDone = getWorldProgressCount(save, w.id);
-            const wOpen = isWorldUnlocked(save, w.id);
-            const isSel = w.id === activeWorld.id;
-            const label = `W${String(w.number).padStart(2, '0')}`;
-            return (
-              <button
-                key={w.id}
-                type="button"
-                onClick={() => setSelectedWorldId(w.id)}
-                className={`flex h-11 min-w-[60px] shrink-0 items-center justify-center gap-1 rounded-xl border-2 px-3.5 font-mono text-xs sm:text-sm font-black transition-all whitespace-nowrap ${
-                  isSel
-                    ? 'border-[#F5C724] bg-[#F5C724] text-[#18120C] shadow-[0_3px_0_#0D0906]'
-                    : wDone === LEVELS_PER_WORLD
-                    ? 'border-[#22C55E]/70 bg-[#1B3322] text-[#F7F3E8]'
-                    : wOpen
-                    ? 'border-[#4D3B29] bg-[#241A11] text-[#F7F3E8] hover:border-[#F5C724]'
-                    : 'border-[#3A2C1F] bg-[#1C150E] text-[#8E7A64]'
-                }`}
-              >
-                <span>{label}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        <button
-          type="button"
-          onClick={() => scrollWorldTabs(1)}
-          disabled={activeWorldIdx >= WORLDS.length - 1}
-          aria-label="Scroll Worlds Right"
-          className="flex h-11 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-[#4D3B29] bg-[#241A11] font-mono text-sm font-black text-[#F7F3E8] disabled:opacity-35 hover:border-[#F5C724]"
-        >
-          ›
-        </button>
-      </footer>
-    </div>
+    </VaultScreenFrame>
   );
 };
 
@@ -512,7 +388,6 @@ interface CharacterSelectModalProps {
 
 export const CharacterSelectModal: React.FC<CharacterSelectModalProps> = ({
   save,
-  worldNumber = 1,
   onSelectCharacter,
   onClose,
 }) => {
@@ -521,98 +396,89 @@ export const CharacterSelectModal: React.FC<CharacterSelectModalProps> = ({
   );
   const previewChar =
     CHARACTERS.find((c) => c.id === previewId) ?? CHARACTERS[0];
-  const isUnlocked = save.unlocked_character_ids.includes(previewChar.id);
   const isEquipped = save.selected_character_id === previewChar.id;
 
-  const conciseTag = (char: CharacterDefinition, unlocked: boolean): string => {
-    if (!unlocked) {
-      if (char.id === 'char_pip') return 'Unlock: Clear World 1';
-      if (char.id === 'char_mira') return 'Unlock: Clear World 2';
-      if (char.id === 'char_bolt') return 'Unlock: Clear World 3';
-      if (char.id === 'char_echo') return 'Unlock: Beat Level 20';
-      return char.unlockRequirementText;
-    }
-    return char.role;
-  };
-
   return (
-    <div
-      className="safe-area-shell fixed inset-0 z-50 flex flex-col justify-between overflow-y-auto select-none"
-      style={getAmberBlueprintStyle(worldNumber)}
+    <VaultScreenFrame
+      className="z-50"
       role="dialog"
-      aria-modal="true"
-      aria-label="Character Selection"
+      ariaModal={true}
+      ariaLabel="Character Selection"
+      bottomBar={
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-between font-mono text-[10px] sm:text-xs font-black tracking-[0.16em] text-[#F7F5EE]">
+          <span>ACTIVE RUNNER: {previewChar.name.toUpperCase()}</span>
+          <span className="text-[#F5C724]">5 / 5 UNLOCKED</span>
+        </div>
+      }
     >
-      <header className="mx-auto flex w-full max-w-4xl items-center justify-between gap-3 rounded-xl border-[3px] border-[#18120C] bg-[#18120C] px-4 py-2.5 shadow-[0_5px_0_#0D0906]">
-        <BackPillButton onClick={onClose} label="Back" />
-        <h2 className="font-display text-lg sm:text-2xl font-black tracking-wider text-[#F7F3E8]">
+      <header className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 py-1 [@media(max-height:460px)]:py-0.5">
+        <CompactSquareBackButton onClick={onClose} label="Back" />
+        <h2 className="font-display text-xl sm:text-2xl [@media(max-height:460px)]:text-lg font-black tracking-[0.18em] text-[#F7F5EE]">
           CHARACTERS
         </h2>
-        <div className="rounded-lg border border-[#4D3B29] bg-[#241A11] px-3 py-1.5 font-mono text-xs font-black text-[#F5C724] tabular-nums">
-          {save.unlocked_character_ids.length} / {CHARACTERS.length}
+        <div className="flex h-10 sm:h-11 [@media(max-height:460px)]:h-9 items-center rounded-lg border-2 border-[#465168] bg-[#1D2330] px-3 font-mono text-xs font-black text-[#F5C724] shadow-[0_3px_0_#0B0D11] tabular-nums whitespace-nowrap">
+          {CHARACTERS.length} / {CHARACTERS.length} READY
         </div>
       </header>
 
-      <div className="mx-auto my-4 flex w-full max-w-5xl flex-1 flex-col items-center justify-center gap-4">
-        {/* 5 Character Cards with Larger Centered Original Pixel Sprites */}
-        <div className="grid w-full grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4">
-          {CHARACTERS.map((char) => {
-            const unlocked = save.unlocked_character_ids.includes(char.id);
+      <div className="mx-auto my-auto flex w-full max-w-5xl flex-col items-center justify-center gap-3 [@media(max-height:460px)]:gap-2 py-1.5">
+        {/* 5 Obsidian-Slate Console Pedestals — All 5 Original Characters Unlocked */}
+        <div className="grid w-full grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3 [@media(max-height:460px)]:gap-2">
+          {CHARACTERS.map((char: CharacterDefinition) => {
             const selected = previewChar.id === char.id;
             const equipped = save.selected_character_id === char.id;
             return (
               <button
                 key={char.id}
                 type="button"
-                onClick={() => setPreviewId(char.id)}
-                className={`flex flex-col items-center justify-between gap-2.5 rounded-xl border-[3px] p-3.5 text-center transition-all ${
-                  selected
-                    ? 'border-[#18120C] bg-[#F5C724] text-[#18120C] shadow-[0_6px_0_#18120C]'
-                    : equipped
-                    ? 'border-[#22C55E] bg-[#18120C] text-[#F7F3E8] shadow-[0_4px_0_#0D0906] hover:bg-[#241A11]'
-                    : unlocked
-                    ? 'border-[#4D3B29] bg-[#18120C] text-[#F7F3E8] shadow-[0_4px_0_#0D0906] hover:border-[#F5C724] hover:bg-[#241A11]'
-                    : 'border-[#3A2C1F] bg-[#1F1710]/90 text-[#B4A088] shadow-[0_3px_0_#0D0906]'
+                onClick={() => {
+                  setPreviewId(char.id);
+                  onSelectCharacter(char.id);
+                }}
+                className={`relative flex flex-col items-center justify-between gap-1.5 [@media(max-height:460px)]:gap-1 rounded-xl border-2 p-3 [@media(max-height:460px)]:p-2 text-center transition-all ${
+                  equipped
+                    ? 'border-[#F5C724] bg-[#1C222E] text-[#F7F5EE] shadow-[0_5px_0_#0B0D11] ring-1 ring-[#F5C724]'
+                    : selected
+                    ? 'border-[#465168] bg-[#283042] text-[#F7F5EE] shadow-[0_4px_0_#0B0D11]'
+                    : 'border-[#2D3546] bg-[#141821] text-[#F7F5EE] shadow-[0_4px_0_#0B0D11] hover:border-[#465168] hover:bg-[#1C222E]'
                 }`}
               >
-                <div className="flex w-full items-center justify-center font-mono text-[10px] font-black tracking-widest">
+                <div className="font-mono text-[9px] sm:text-[10px] font-black tracking-widest">
                   <span
                     className={
-                      selected
-                        ? 'text-[#18120C]'
-                        : equipped
-                        ? 'text-[#22C55E]'
-                        : unlocked
-                        ? 'text-[#F5C724]'
-                        : 'text-[#8E7A64]'
+                      equipped ? 'text-[#F5C724]' : 'text-[#22C55E]'
                     }
                   >
-                    {equipped ? 'EQUIPPED' : unlocked ? 'READY' : 'LOCKED'}
+                    {equipped ? '● EQUIPPED' : 'UNLOCKED'}
                   </span>
                 </div>
 
-                <div
-                  className={`my-1 flex items-center justify-center ${
-                    !unlocked ? 'opacity-50 grayscale' : ''
-                  }`}
-                >
-                  <CharacterPixelPortrait
-                    character={char}
-                    size={86}
-                    selected={selected}
+                {/* Illuminated Pedestal */}
+                <div className="relative flex w-full flex-col items-center justify-end py-1 [@media(max-height:460px)]:py-0.5">
+                  <div className={`relative z-10 ${equipped ? 'runner-hop' : ''}`}>
+                    <CharacterPixelPortrait
+                      character={char}
+                      size={72}
+                      selected={equipped}
+                    />
+                  </div>
+                  <div
+                    className={`mt-1.5 h-[3px] w-4/5 rounded-full ${
+                      equipped ? 'bg-[#F5C724]' : 'bg-[#465168]'
+                    }`}
                   />
                 </div>
 
                 <div className="w-full space-y-0.5">
-                  <div className="font-display text-base sm:text-lg font-black uppercase tracking-wider">
+                  <div className="font-display text-sm sm:text-base [@media(max-height:460px)]:text-xs font-black uppercase tracking-wider">
                     {char.name}
                   </div>
                   <div
-                    className={`truncate font-mono text-[10px] sm:text-[11px] font-bold ${
-                      selected ? 'text-[#18120C]/85' : 'text-[#D6C8B0]'
+                    className={`truncate font-mono text-[9px] sm:text-[10px] font-bold ${
+                      equipped ? 'text-[#F5C724]' : 'text-[#A8B3C5]'
                     }`}
                   >
-                    {conciseTag(char, unlocked)}
+                    {char.role}
                   </div>
                 </div>
               </button>
@@ -620,53 +486,44 @@ export const CharacterSelectModal: React.FC<CharacterSelectModalProps> = ({
           })}
         </div>
 
-        {/* Selected Character Action Bar */}
-        <div className="flex w-full flex-col sm:flex-row items-center justify-between gap-4 rounded-xl border-[3px] border-[#18120C] bg-[#18120C] p-4 shadow-[0_6px_0_#0D0906]">
-          <div className="flex items-center gap-4">
+        {/* Bottom Console Spotlight Action Bar */}
+        <div className="flex w-full flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border-2 border-[#465168] bg-[#141821] p-3.5 [@media(max-height:460px)]:p-2.5 shadow-[0_5px_0_#0B0D11]">
+          <div className="flex items-center gap-3">
             <CharacterPixelPortrait
               character={previewChar}
-              size={72}
-              selected={isUnlocked}
+              size={54}
+              selected={true}
             />
             <div className="text-left">
-              <div className="font-display text-lg sm:text-xl font-black uppercase tracking-wide text-[#F5C724]">
+              <div className="font-display text-base sm:text-lg [@media(max-height:460px)]:text-sm font-black uppercase tracking-wide text-[#F5C724]">
                 {previewChar.name}{' '}
-                <span className="font-mono text-xs font-bold text-[#D6C8B0]">
-                  · {previewChar.role}
+                <span className="font-mono text-[11px] font-bold text-[#A8B3C5]">
+                  · {previewChar.role.toUpperCase()}
                 </span>
               </div>
-              <p className="mt-1 font-mono text-xs sm:text-sm text-[#F7F3E8]">
-                {isUnlocked
-                  ? previewChar.abilityDesc
-                  : `Unlock Requirement: ${previewChar.unlockRequirementText}`}
+              <p className="mt-0.5 font-mono text-[11px] sm:text-xs text-[#F7F5EE]">
+                {previewChar.abilityDesc}
               </p>
             </div>
           </div>
 
           <button
             type="button"
-            disabled={!isUnlocked}
             onClick={() => {
-              if (isUnlocked) {
-                onSelectCharacter(previewChar.id);
-                onClose();
-              }
+              onSelectCharacter(previewChar.id);
+              onClose();
             }}
-            className={`w-full sm:w-48 shrink-0 rounded-xl border-2 border-[#18120C] py-3.5 font-display text-sm font-black tracking-wider transition-all ${
-              !isUnlocked
-                ? 'cursor-not-allowed bg-[#2C2016] text-[#8E7A64]'
-                : isEquipped
-                ? 'bg-[#22C55E] text-[#18120C]'
-                : 'bg-[#F5C724] text-[#18120C] shadow-[0_3px_0_#0D0906] hover:bg-[#FDE047] active:translate-y-[1px]'
+            className={`w-full sm:w-44 shrink-0 rounded-lg border-2 border-[#0B0D11] py-2.5 [@media(max-height:460px)]:py-2 font-display text-xs sm:text-sm font-black tracking-wider transition-all ${
+              isEquipped
+                ? 'bg-[#22C55E] text-[#0B0D11] shadow-[0_3px_0_#0B0D11]'
+                : 'bg-[#F5C724] text-[#0B0D11] shadow-[0_3px_0_#0B0D11] hover:bg-[#FDE047] active:translate-y-[1px]'
             }`}
           >
-            {!isUnlocked ? 'LOCKED' : isEquipped ? '✓ EQUIPPED' : 'EQUIP RUNNER'}
+            {isEquipped ? '✓ ACTIVE' : 'EQUIP RUNNER'}
           </button>
         </div>
       </div>
-
-      <div className="h-2" />
-    </div>
+    </VaultScreenFrame>
   );
 };
 
@@ -685,7 +542,6 @@ interface SettingsModalProps {
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   settings,
-  worldNumber = 1,
   apkStatus = 'idle',
   apkProgress = 0,
   onUpdateSettings,
@@ -701,311 +557,311 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const sfxEnabled = settings.sfx_volume > 0.01;
 
   return (
-    <div
-      className="safe-area-shell fixed inset-0 z-50 flex flex-col justify-between overflow-y-auto select-none"
-      style={getAmberBlueprintStyle(worldNumber)}
+    <VaultScreenFrame
+      className="z-50"
       role="dialog"
-      aria-modal="true"
-      aria-label="Settings"
+      ariaModal={true}
+      ariaLabel="Settings"
     >
-      <header className="mx-auto flex w-full max-w-2xl items-center justify-between gap-3 rounded-xl border-[3px] border-[#18120C] bg-[#18120C] px-4 py-2.5 shadow-[0_5px_0_#0D0906]">
-        <BackPillButton onClick={onClose} label="Back" />
-        <h2 className="font-display text-lg sm:text-2xl font-black tracking-wider text-[#F7F3E8]">
+      <header className="mx-auto flex w-full max-w-4xl items-center justify-between gap-3 py-1 [@media(max-height:460px)]:py-0.5">
+        <CompactSquareBackButton onClick={onClose} label="Back" />
+        <h2 className="font-display text-xl sm:text-2xl [@media(max-height:460px)]:text-lg font-black tracking-[0.18em] text-[#F7F5EE]">
           SETTINGS
         </h2>
         <button
           type="button"
           onClick={onOpenProgress}
           aria-label="Open Road Progress"
-          className="h-10 rounded-lg border-2 border-[#4D3B29] bg-[#F5C724] px-3.5 font-mono text-xs font-black text-[#18120C] hover:bg-[#FDE047] transition-colors whitespace-nowrap"
+          className="h-10 sm:h-11 [@media(max-height:460px)]:h-9 rounded-lg border-2 border-[#465168] bg-[#1D2330] px-3.5 font-mono text-xs font-black text-[#F5C724] shadow-[0_3px_0_#0B0D11] hover:border-[#F5C724] transition-colors whitespace-nowrap"
         >
           STATS
         </button>
       </header>
 
-      <div className="mx-auto my-4 w-full max-w-xl rounded-xl border-[3px] border-[#18120C] bg-[#18120C] p-5 shadow-[0_8px_0_#0D0906] space-y-4">
-        {/* 1. AUDIO */}
-        <section className="space-y-2.5">
-          <h3 className="font-mono text-[11px] font-black tracking-[0.2em] text-[#F5C724]">
-            AUDIO
-          </h3>
+      {/* Landscape-Native 2-Column Arcade Console Settings Grid */}
+      <div className="mx-auto my-auto w-full max-w-4xl rounded-xl border-2 border-[#F5C724] bg-[#141821] p-3.5 sm:p-4 [@media(max-height:460px)]:p-3 shadow-[0_6px_0_#0B0D11]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 [@media(max-height:460px)]:gap-3">
+          {/* LEFT COLUMN: AUDIO + GAMEPLAY & COMFORT */}
+          <div className="space-y-3 [@media(max-height:460px)]:space-y-2">
+            {/* 1. AUDIO */}
+            <section className="space-y-2">
+              <h3 className="font-mono text-[11px] font-black tracking-[0.2em] text-[#F5C724]">
+                AUDIO
+              </h3>
 
-          {[
-            {
-              label: 'MUSIC',
-              volume: settings.music_volume,
-              checked: musicEnabled,
-              aria: 'Toggle Music',
-              sliderAria: 'Music Volume',
-              onVolume: (v: number) =>
-                onUpdateSettings({ ...settings, music_volume: v }),
-              onToggle: () =>
-                onUpdateSettings({
-                  ...settings,
-                  music_volume: musicEnabled ? 0 : 0.65,
-                }),
-            },
-            {
-              label: 'SOUND FX',
-              volume: settings.sfx_volume,
-              checked: sfxEnabled,
-              aria: 'Toggle SFX',
-              sliderAria: 'Sound FX Volume',
-              onVolume: (v: number) =>
-                onUpdateSettings({ ...settings, sfx_volume: v }),
-              onToggle: () =>
-                onUpdateSettings({
-                  ...settings,
-                  sfx_volume: sfxEnabled ? 0 : 0.9,
-                }),
-            },
-          ].map((row) => (
-            <div
-              key={row.label}
-              className="flex h-12 items-center justify-between gap-3 rounded-lg border-2 border-[#352619] bg-[#241A11] px-3.5"
-            >
-              <span className="w-24 shrink-0 font-mono text-xs sm:text-sm font-bold text-[#F7F3E8]">
-                {row.label}
-              </span>
-              <input
-                type="range"
-                aria-label={row.sliderAria}
-                min={0}
-                max={1}
-                step={0.05}
-                value={row.volume}
-                onChange={(e) => row.onVolume(Number(e.target.value))}
-                className="flex-1 accent-[#F5C724]"
-              />
-              <button
-                type="button"
-                role="switch"
-                aria-checked={row.checked}
-                aria-label={row.aria}
-                onClick={row.onToggle}
-                className={`h-8 w-16 shrink-0 rounded-md border-2 border-[#18120C] font-mono text-xs font-black transition-colors ${
-                  row.checked
-                    ? 'bg-[#22C55E] text-[#18120C]'
-                    : 'bg-[#352619] text-[#B4A088]'
-                }`}
-              >
-                {row.checked ? 'ON' : 'OFF'}
-              </button>
-            </div>
-          ))}
-        </section>
+              {[
+                {
+                  label: 'LOBBY MUSIC',
+                  volume: settings.music_volume,
+                  checked: musicEnabled,
+                  aria: 'Toggle Music',
+                  sliderAria: 'Music Volume',
+                  onVolume: (v: number) =>
+                    onUpdateSettings({ ...settings, music_volume: v }),
+                  onToggle: () =>
+                    onUpdateSettings({
+                      ...settings,
+                      music_volume: musicEnabled ? 0 : 0.65,
+                    }),
+                },
+                {
+                  label: 'SOUND FX',
+                  volume: settings.sfx_volume,
+                  checked: sfxEnabled,
+                  aria: 'Toggle SFX',
+                  sliderAria: 'Sound FX Volume',
+                  onVolume: (v: number) =>
+                    onUpdateSettings({ ...settings, sfx_volume: v }),
+                  onToggle: () =>
+                    onUpdateSettings({
+                      ...settings,
+                      sfx_volume: sfxEnabled ? 0 : 0.9,
+                    }),
+                },
+              ].map((row) => (
+                <div
+                  key={row.label}
+                  className="flex h-11 [@media(max-height:460px)]:h-10 items-center justify-between gap-2.5 rounded-lg border border-[#2D3546] bg-[#1C222E] px-3"
+                >
+                  <span className="w-24 shrink-0 font-mono text-[11px] sm:text-xs font-bold text-[#F7F5EE]">
+                    {row.label}
+                  </span>
+                  <input
+                    type="range"
+                    aria-label={row.sliderAria}
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={row.volume}
+                    onChange={(e) => row.onVolume(Number(e.target.value))}
+                    className="flex-1 min-w-0 accent-[#F5C724]"
+                  />
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={row.checked}
+                    aria-label={row.aria}
+                    onClick={row.onToggle}
+                    className={`h-8 w-12 shrink-0 rounded-md border border-[#0B0D11] font-mono text-xs font-black transition-colors ${
+                      row.checked
+                        ? 'bg-[#22C55E] text-[#0B0D11]'
+                        : 'bg-[#2D3546] text-[#A8B3C5]'
+                    }`}
+                  >
+                    {row.checked ? 'ON' : 'OFF'}
+                  </button>
+                </div>
+              ))}
+            </section>
 
-        {/* 2. GAMEPLAY */}
-        <section className="space-y-2.5 border-t-2 border-[#352619] pt-3.5">
-          <h3 className="font-mono text-[11px] font-black tracking-[0.2em] text-[#F5C724]">
-            GAMEPLAY
-          </h3>
-          <div className="flex h-12 items-center justify-between gap-3 rounded-lg border-2 border-[#352619] bg-[#241A11] px-3.5">
-            <span className="font-mono text-xs sm:text-sm font-bold text-[#F7F3E8]">
-              VIBRATION
-            </span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.vibration_enabled}
-              aria-label="Toggle Vibration"
-              onClick={() =>
-                onUpdateSettings({
-                  ...settings,
-                  vibration_enabled: !settings.vibration_enabled,
-                })
-              }
-              className={`h-8 w-16 shrink-0 rounded-md border-2 border-[#18120C] font-mono text-xs font-black transition-colors ${
-                settings.vibration_enabled
-                  ? 'bg-[#22C55E] text-[#18120C]'
-                  : 'bg-[#352619] text-[#B4A088]'
-              }`}
-            >
-              {settings.vibration_enabled ? 'ON' : 'OFF'}
-            </button>
-          </div>
-        </section>
-
-        {/* 3. TOUCH CONTROLS */}
-        <section className="space-y-2.5 border-t-2 border-[#352619] pt-3.5">
-          <h3 className="font-mono text-[11px] font-black tracking-[0.2em] text-[#F5C724]">
-            TOUCH CONTROLS
-          </h3>
-
-          <div className="flex h-12 items-center justify-between gap-3 rounded-lg border-2 border-[#352619] bg-[#241A11] px-3.5">
-            <span className="font-mono text-xs sm:text-sm font-bold text-[#F7F3E8]">
-              ON-SCREEN TOUCH CONTROLS
-            </span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.touch_controls_visible}
-              aria-label="Toggle Touch Controls"
-              onClick={() =>
-                onUpdateSettings({
-                  ...settings,
-                  touch_controls_visible: !settings.touch_controls_visible,
-                })
-              }
-              className={`h-8 w-16 shrink-0 rounded-md border-2 border-[#18120C] font-mono text-xs font-black transition-colors ${
-                settings.touch_controls_visible
-                  ? 'bg-[#22C55E] text-[#18120C]'
-                  : 'bg-[#352619] text-[#B4A088]'
-              }`}
-            >
-              {settings.touch_controls_visible ? 'ON' : 'OFF'}
-            </button>
-          </div>
-
-          {onOpenTouchStudio && (
-            <button
-              type="button"
-              onClick={onOpenTouchStudio}
-              className="h-12 w-full rounded-lg border-2 border-[#0D0906] bg-[#F5C724] font-display text-xs sm:text-sm font-black tracking-wider text-[#18120C] shadow-[0_3px_0_#0D0906] hover:bg-[#FDE047] transition-colors"
-            >
-              CUSTOMIZE TOUCH CONTROLS
-            </button>
-          )}
-
-          <div className="grid grid-cols-3 gap-2">
-            {(
-              [
-                { id: 'standard', label: 'STANDARD' },
-                { id: 'left_handed', label: 'LEFT-HAND' },
-                { id: 'right_handed', label: 'RIGHT-HAND' },
-              ] as const
-            ).map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => {
-                  const layout = preset.id as TouchControlLayout;
-                  const pos = getPresetNormalizedPositions(layout);
-                  onUpdateSettings({
-                    ...settings,
-                    control_layout: layout,
-                    swap_controls: layout === 'left_handed',
-                    controls: {
-                      left: { ...settings.controls.left, pos: [...pos.left] as [number, number] },
-                      right: { ...settings.controls.right, pos: [...pos.right] as [number, number] },
-                      jump: { ...settings.controls.jump, pos: [...pos.jump] as [number, number] },
-                    },
-                  });
-                }}
-                className={`h-10 rounded-lg border-2 font-mono text-[10px] sm:text-xs font-black transition-colors ${
-                  settings.control_layout === preset.id
-                    ? 'border-[#F5C724] bg-[#F5C724] text-[#18120C]'
-                    : 'border-[#352619] bg-[#241A11] text-[#D6C8B0] hover:border-[#F5C724]'
-                }`}
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {/* 4. ACCESSIBILITY */}
-        <section className="space-y-2.5 border-t-2 border-[#352619] pt-3.5">
-          <h3 className="font-mono text-[11px] font-black tracking-[0.2em] text-[#F5C724]">
-            ACCESSIBILITY
-          </h3>
-          <div className="flex h-12 items-center justify-between gap-3 rounded-lg border-2 border-[#352619] bg-[#241A11] px-3.5">
-            <span className="font-mono text-xs sm:text-sm font-bold text-[#F7F3E8]">
-              REDUCED MOTION
-            </span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={settings.reduced_motion}
-              aria-label="Toggle Reduced Motion"
-              onClick={() =>
-                onUpdateSettings({
-                  ...settings,
-                  reduced_motion: !settings.reduced_motion,
-                })
-              }
-              className={`h-8 w-16 shrink-0 rounded-md border-2 border-[#18120C] font-mono text-xs font-black transition-colors ${
-                settings.reduced_motion
-                  ? 'bg-[#22C55E] text-[#18120C]'
-                  : 'bg-[#352619] text-[#B4A088]'
-              }`}
-            >
-              {settings.reduced_motion ? 'ON' : 'OFF'}
-            </button>
-          </div>
-        </section>
-
-        {/* Android APK & Godot Project Downloads */}
-        {onDownloadApk && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 border-t-2 border-[#352619] pt-3.5">
-            <button
-              type="button"
-              onClick={onDownloadApk}
-              aria-label="Download UNSTABLE Android APK (47 MB)"
-              className="h-11 rounded-lg border-2 border-[#4D3B29] bg-[#241A11] font-mono text-xs font-black text-[#F5C724] hover:border-[#F5C724] transition-colors"
-            >
-              {apkStatus === 'downloading'
-                ? `↓ APK ${apkProgress}%`
-                : apkStatus === 'done'
-                ? '↓ SAVE ANDROID APK'
-                : '↓ ANDROID APK (47 MB)'}
-            </button>
-            <a
-              href="/downloads/UNSTABLE_Godot_Project_FIXED.zip"
-              download="UNSTABLE_Godot_Project_FIXED.zip"
-              aria-label="Download Godot 4.3 Project ZIP"
-              className="flex h-11 items-center justify-center rounded-lg border-2 border-[#4D3B29] bg-[#241A11] font-mono text-xs font-black text-[#F7F3E8] hover:border-[#F5C724] transition-colors"
-            >
-              ↓ GODOT 4.3 ZIP
-            </a>
-          </div>
-        )}
-
-        {/* Isolated Danger Zone: RESET PROGRESS */}
-        <section className="space-y-2 border-t-2 border-[#E63946]/35 pt-3.5">
-          <h3 className="font-mono text-[10px] font-black tracking-[0.2em] text-[#E63946]">
-            DANGER ZONE
-          </h3>
-          {!confirmReset ? (
-            <button
-              type="button"
-              onClick={() => setConfirmReset(true)}
-              className="h-11 w-full rounded-lg border-2 border-[#9B1C26] bg-[#E63946] font-display text-xs sm:text-sm font-black tracking-wider text-[#F7F3E8] hover:bg-[#DC2626] transition-colors"
-            >
-              RESET PROGRESS
-            </button>
-          ) : (
-            <div className="rounded-lg border-2 border-[#E63946] bg-[#2A1214] p-3.5 text-center space-y-2.5">
-              <p className="font-mono text-xs font-bold text-[#FCA5A5]">
-                Reset all 20 levels back to World 1 - Stage 1?
-              </p>
-              <div className="grid grid-cols-2 gap-2">
+            {/* 2. GAMEPLAY & COMFORT */}
+            <section className="space-y-2 border-t border-[#2D3546] pt-3 [@media(max-height:460px)]:pt-2">
+              <h3 className="font-mono text-[11px] font-black tracking-[0.2em] text-[#F5C724]">
+                GAMEPLAY &amp; COMFORT
+              </h3>
+              <div className="flex h-11 [@media(max-height:460px)]:h-10 items-center justify-between gap-3 rounded-lg border border-[#2D3546] bg-[#1C222E] px-3">
+                <span className="font-mono text-xs font-bold text-[#F7F5EE]">
+                  VIBRATION
+                </span>
                 <button
                   type="button"
-                  onClick={() => {
-                    onResetProgress();
-                    setConfirmReset(false);
-                    onClose();
-                  }}
-                  className="h-10 rounded-md border border-[#18120C] bg-[#E63946] font-display text-xs font-black text-[#F7F3E8] hover:bg-[#DC2626]"
+                  role="switch"
+                  aria-checked={settings.vibration_enabled}
+                  aria-label="Toggle Vibration"
+                  onClick={() =>
+                    onUpdateSettings({
+                      ...settings,
+                      vibration_enabled: !settings.vibration_enabled,
+                    })
+                  }
+                  className={`h-8 w-12 shrink-0 rounded-md border border-[#0B0D11] font-mono text-xs font-black transition-colors ${
+                    settings.vibration_enabled
+                      ? 'bg-[#22C55E] text-[#0B0D11]'
+                      : 'bg-[#2D3546] text-[#A8B3C5]'
+                  }`}
                 >
-                  YES, RESET
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(false)}
-                  className="h-10 rounded-md border border-[#4D3B29] bg-[#241A11] font-display text-xs font-bold text-[#F7F3E8]"
-                >
-                  CANCEL
+                  {settings.vibration_enabled ? 'ON' : 'OFF'}
                 </button>
               </div>
-            </div>
-          )}
-        </section>
-      </div>
+              <div className="flex h-11 [@media(max-height:460px)]:h-10 items-center justify-between gap-3 rounded-lg border border-[#2D3546] bg-[#1C222E] px-3">
+                <span className="font-mono text-xs font-bold text-[#F7F5EE]">
+                  REDUCED MOTION
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={settings.reduced_motion}
+                  aria-label="Toggle Reduced Motion"
+                  onClick={() =>
+                    onUpdateSettings({
+                      ...settings,
+                      reduced_motion: !settings.reduced_motion,
+                    })
+                  }
+                  className={`h-8 w-12 shrink-0 rounded-md border border-[#0B0D11] font-mono text-xs font-black transition-colors ${
+                    settings.reduced_motion
+                      ? 'bg-[#22C55E] text-[#0B0D11]'
+                      : 'bg-[#2D3546] text-[#A8B3C5]'
+                  }`}
+                >
+                  {settings.reduced_motion ? 'ON' : 'OFF'}
+                </button>
+              </div>
+            </section>
+          </div>
 
-      <div className="h-2" />
-    </div>
+          {/* RIGHT COLUMN: TOUCH CONTROLS + APK/ZIP + DANGER ZONE */}
+          <div className="space-y-3 [@media(max-height:460px)]:space-y-2 sm:border-l sm:border-[#2D3546] sm:pl-4">
+            {/* 3. TOUCH CONTROLS */}
+            <section className="space-y-2">
+              <h3 className="font-mono text-[11px] font-black tracking-[0.2em] text-[#F5C724]">
+                TOUCH CONTROLS
+              </h3>
+
+              <div className="flex h-11 [@media(max-height:460px)]:h-10 items-center justify-between gap-3 rounded-lg border border-[#2D3546] bg-[#1C222E] px-3">
+                <span className="font-mono text-xs font-bold text-[#F7F5EE]">
+                  ON-SCREEN CONTROLS
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={settings.touch_controls_visible}
+                  aria-label="Toggle Touch Controls"
+                  onClick={() =>
+                    onUpdateSettings({
+                      ...settings,
+                      touch_controls_visible: !settings.touch_controls_visible,
+                    })
+                  }
+                  className={`h-8 w-12 shrink-0 rounded-md border border-[#0B0D11] font-mono text-xs font-black transition-colors ${
+                    settings.touch_controls_visible
+                      ? 'bg-[#22C55E] text-[#0B0D11]'
+                      : 'bg-[#2D3546] text-[#A8B3C5]'
+                  }`}
+                >
+                  {settings.touch_controls_visible ? 'ON' : 'OFF'}
+                </button>
+              </div>
+
+              {onOpenTouchStudio && (
+                <button
+                  type="button"
+                  data-testid="settings-edit-controls-btn"
+                  onClick={onOpenTouchStudio}
+                  className="h-11 [@media(max-height:460px)]:h-10 w-full rounded-lg border-2 border-[#0B0D11] bg-[#F5C724] font-display text-xs sm:text-sm font-black tracking-wider text-[#0B0D11] shadow-[0_3px_0_#0B0D11] hover:bg-[#FDE047] transition-colors"
+                >
+                  EDIT CONTROLS
+                </button>
+              )}
+
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: 'standard', label: 'STANDARD' },
+                    { id: 'left_handed', label: 'LEFT-HAND' },
+                    { id: 'right_handed', label: 'RIGHT-HAND' },
+                  ] as const
+                ).map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      const layout = preset.id as TouchControlLayout;
+                      const pos = getPresetNormalizedPositions(layout);
+                      onUpdateSettings({
+                        ...settings,
+                        control_layout: layout,
+                        swap_controls: layout === 'left_handed',
+                        controls: {
+                          left: { ...settings.controls.left, pos: [...pos.left] as [number, number] },
+                          right: { ...settings.controls.right, pos: [...pos.right] as [number, number] },
+                          jump: { ...settings.controls.jump, pos: [...pos.jump] as [number, number] },
+                        },
+                      });
+                    }}
+                    className={`h-9 [@media(max-height:460px)]:h-8 rounded-lg border font-mono text-[10px] font-black transition-colors ${
+                      settings.control_layout === preset.id
+                        ? 'border-[#F5C724] bg-[#F5C724] text-[#0B0D11]'
+                        : 'border-[#2D3546] bg-[#1C222E] text-[#A8B3C5] hover:border-[#F5C724] hover:text-[#F7F5EE]'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* Android APK & Godot Project Downloads */}
+            {onDownloadApk && (
+              <div className="grid grid-cols-2 gap-2 border-t border-[#2D3546] pt-2.5">
+                <button
+                  type="button"
+                  onClick={onDownloadApk}
+                  aria-label="Download UNSTABLE Android APK"
+                  className="h-9 rounded-lg border border-[#465168] bg-[#1C222E] font-mono text-[10px] sm:text-xs font-black text-[#F5C724] hover:border-[#F5C724] hover:bg-[#283042] transition-colors"
+                >
+                  {apkStatus === 'downloading'
+                    ? `↓ APK ${apkProgress}%`
+                    : apkStatus === 'done'
+                    ? '↓ SAVE APK'
+                    : '↓ ANDROID APK'}
+                </button>
+                <a
+                  href="/downloads/UNSTABLE_Godot_Project_FIXED.zip"
+                  download="UNSTABLE_Godot_Project_FIXED.zip"
+                  aria-label="Download Godot 4.3 Project ZIP"
+                  className="flex h-9 items-center justify-center rounded-lg border border-[#465168] bg-[#1C222E] font-mono text-[10px] sm:text-xs font-black text-[#F7F5EE] hover:border-[#F5C724] hover:bg-[#283042] transition-colors"
+                >
+                  ↓ GODOT ZIP
+                </a>
+              </div>
+            )}
+
+            {/* Isolated Danger Zone: RESET PROGRESS */}
+            <section className="space-y-1.5 border-t border-[#E63946]/35 pt-2.5">
+              <h3 className="font-mono text-[10px] font-black tracking-[0.2em] text-[#E63946]">
+                DANGER ZONE
+              </h3>
+              {!confirmReset ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(true)}
+                  className="h-10 [@media(max-height:460px)]:h-9 w-full rounded-lg border border-[#9B1C26] bg-[#E63946] font-display text-xs font-black tracking-wider text-[#F7F5EE] hover:bg-[#DC2626] transition-colors"
+                >
+                  RESET PROGRESS
+                </button>
+              ) : (
+                <div className="rounded-lg border border-[#E63946] bg-[#281218] p-2.5 text-center space-y-2">
+                  <p className="font-mono text-[11px] font-bold text-[#FCA5A5]">
+                    Reset all 20 levels back to Level 01?
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onResetProgress();
+                        setConfirmReset(false);
+                        onClose();
+                      }}
+                      className="h-8 rounded-lg border border-[#0B0D11] bg-[#E63946] font-display text-xs font-black text-[#F7F5EE] hover:bg-[#DC2626]"
+                    >
+                      YES, RESET
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmReset(false)}
+                      className="h-8 rounded-lg border border-[#465168] bg-[#1C222E] font-display text-xs font-bold text-[#F7F5EE]"
+                    >
+                      CANCEL
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+          </div>
+        </div>
+      </div>
+    </VaultScreenFrame>
   );
 };
 
@@ -1018,12 +874,11 @@ interface ProgressDashboardModalProps {
 
 export const ProgressDashboardModal: React.FC<ProgressDashboardModalProps> = ({
   save,
-  worldNumber = 1,
   onSelectLevel,
   onClose,
 }) => {
   const totalCompleted = save.completed_level_ids.length;
-  const totalFragments = save.world_fragments;
+  const totalRunners = save.unlocked_character_ids.length;
   const timedCount = Object.keys(save.best_times_ms).length;
 
   const nextPlayableLevel =
@@ -1033,64 +888,97 @@ export const ProgressDashboardModal: React.FC<ProgressDashboardModalProps> = ({
         !save.completed_level_ids.includes(l.id)
     ) ?? LEVELS[0];
 
+  const blocks = [
+    { label: 'LEVELS 01–05', start: 1, end: 5 },
+    { label: 'LEVELS 06–10', start: 6, end: 10 },
+    { label: 'LEVELS 11–15', start: 11, end: 15 },
+    { label: 'LEVELS 16–20', start: 16, end: 20 },
+  ];
+
   return (
-    <div
-      className="safe-area-shell fixed inset-0 z-50 flex flex-col justify-between overflow-y-auto select-none"
-      style={getAmberBlueprintStyle(worldNumber)}
+    <VaultScreenFrame
+      className="z-50"
       role="dialog"
-      aria-modal="true"
-      aria-label="Road Progress Stats"
+      ariaModal={true}
+      ariaLabel="Progress Stats"
+      bottomBar={
+        <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3">
+          <div className="flex flex-1 max-w-[340px] items-center gap-3">
+            <span className="font-mono text-[10px] sm:text-xs font-black tracking-wider text-[#F7F5EE] tabular-nums whitespace-nowrap">
+              SAVED: {String(totalCompleted).padStart(2, '0')} / {TOTAL_LEVELS}
+            </span>
+            <SegmentedVaultProgress
+              filled={totalCompleted}
+              total={TOTAL_LEVELS}
+              className="flex-1"
+            />
+          </div>
+          <span className="font-mono text-[10px] sm:text-xs font-black tracking-[0.16em] text-[#F5C724]">
+            20 LEVELS
+          </span>
+        </div>
+      }
     >
-      <header className="mx-auto flex w-full max-w-3xl items-center justify-between rounded-xl border-[3px] border-[#18120C] bg-[#18120C] px-4 py-2.5 shadow-[0_5px_0_#0D0906]">
-        <BackPillButton onClick={onClose} label="Back" />
-        <h2 className="font-display text-lg sm:text-2xl font-black tracking-wider text-[#F7F3E8]">
+      <header className="mx-auto flex w-full max-w-3xl items-center justify-between py-1 [@media(max-height:460px)]:py-0.5">
+        <CompactSquareBackButton onClick={onClose} label="Back" />
+        <h2 className="font-display text-xl sm:text-2xl [@media(max-height:460px)]:text-lg font-black tracking-[0.18em] text-[#F7F5EE]">
           PROGRESS
         </h2>
-        <div className="w-16" />
+        <div className="w-10" />
       </header>
 
-      <div className="mx-auto my-4 w-full max-w-3xl space-y-4">
-        <div className="grid grid-cols-3 gap-3">
-          <div className="rounded-xl border-[3px] border-[#18120C] bg-[#18120C] p-4 text-center shadow-[0_5px_0_#0D0906]">
-            <div className="font-mono text-[10px] font-bold text-[#D6C8B0]">
-              STAGES CLEARED
+      <div className="mx-auto my-auto w-full max-w-3xl space-y-3 py-2">
+        <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+          <div className="rounded-xl border-2 border-[#465168] bg-[#141821] p-3.5 text-center shadow-[0_5px_0_#0B0D11]">
+            <div className="font-mono text-[10px] font-bold text-[#A8B3C5]">
+              LEVELS CLEARED
             </div>
-            <div className="mt-1 font-display text-2xl font-black text-[#F5C724] tabular-nums">
+            <div className="mt-1 font-display text-xl sm:text-2xl font-black text-[#F5C724] tabular-nums">
               {totalCompleted}/{TOTAL_LEVELS}
             </div>
           </div>
-          <div className="rounded-xl border-[3px] border-[#18120C] bg-[#18120C] p-4 text-center shadow-[0_5px_0_#0D0906]">
-            <div className="font-mono text-[10px] font-bold text-[#D6C8B0]">
-              FRAGMENTS
+          <div className="rounded-xl border-2 border-[#465168] bg-[#141821] p-3.5 text-center shadow-[0_5px_0_#0B0D11]">
+            <div className="font-mono text-[10px] font-bold text-[#A8B3C5]">
+              CHARACTERS
             </div>
-            <div className="mt-1 font-display text-2xl font-black text-[#22C55E] tabular-nums">
-              ◆ {totalFragments}
+            <div className="mt-1 font-display text-xl sm:text-2xl font-black text-[#38BDF8] tabular-nums">
+              {totalRunners} / {CHARACTERS.length}
             </div>
           </div>
-          <div className="rounded-xl border-[3px] border-[#18120C] bg-[#18120C] p-4 text-center shadow-[0_5px_0_#0D0906]">
-            <div className="font-mono text-[10px] font-bold text-[#D6C8B0]">
+          <div className="rounded-xl border-2 border-[#465168] bg-[#141821] p-3.5 text-center shadow-[0_5px_0_#0B0D11]">
+            <div className="font-mono text-[10px] font-bold text-[#A8B3C5]">
               BEST TIMES
             </div>
-            <div className="mt-1 font-display text-2xl font-black text-[#F7F3E8] tabular-nums">
+            <div className="mt-1 font-display text-xl sm:text-2xl font-black text-[#F7F5EE] tabular-nums">
               {timedCount}
             </div>
           </div>
         </div>
 
-        <div className="rounded-xl border-[3px] border-[#18120C] bg-[#18120C] p-4 shadow-[0_5px_0_#0D0906]">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-            {WORLDS.map((w) => {
-              const done = getWorldProgressCount(save, w.id);
+        <div className="rounded-xl border-2 border-[#465168] bg-[#141821] p-3.5 shadow-[0_5px_0_#0B0D11] space-y-3">
+          <SegmentedVaultProgress
+            filled={totalCompleted}
+            total={TOTAL_LEVELS}
+            className="h-4"
+          />
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {blocks.map((blk) => {
+              const done = LEVELS.filter(
+                (l) =>
+                  l.number >= blk.start &&
+                  l.number <= blk.end &&
+                  save.completed_level_ids.includes(l.id)
+              ).length;
               return (
                 <div
-                  key={w.id}
-                  className="rounded-lg border border-[#352619] bg-[#241A11] p-2.5 text-center"
+                  key={blk.label}
+                  className="rounded-lg border border-[#2D3546] bg-[#1C222E] p-2 text-center"
                 >
-                  <div className="font-mono text-[11px] font-black text-[#F5C724]">
-                    W{String(w.number).padStart(2, '0')}
+                  <div className="font-mono text-[10px] font-black text-[#F5C724]">
+                    {blk.label}
                   </div>
-                  <div className="font-mono text-xs font-black text-[#F7F3E8] tabular-nums">
-                    {done}/{LEVELS_PER_WORLD}
+                  <div className="mt-0.5 font-mono text-xs font-black text-[#F7F5EE] tabular-nums">
+                    {done}/5
                   </div>
                 </div>
               );
@@ -1104,14 +992,12 @@ export const ProgressDashboardModal: React.FC<ProgressDashboardModalProps> = ({
             onSelectLevel(nextPlayableLevel.id);
             onClose();
           }}
-          className="w-full rounded-xl border-[3px] border-[#18120C] bg-[#F5C724] py-3.5 font-display text-sm font-black tracking-wider text-[#18120C] shadow-[0_5px_0_#18120C] hover:bg-[#FDE047] active:translate-y-[1px] active:shadow-none"
+          className="w-full rounded-xl border-2 border-[#0B0D11] bg-[#F5C724] py-3 font-display text-sm font-black tracking-wider text-[#0B0D11] shadow-[0_4px_0_#0B0D11] hover:bg-[#FDE047] active:translate-y-[1px] active:shadow-none"
         >
-          CONTINUE {nextPlayableLevel.ruleCardText} ▶
+          PLAY LEVEL {String(nextPlayableLevel.number).padStart(2, '0')} · {nextPlayableLevel.title.toUpperCase()} ▶
         </button>
       </div>
-
-      <div className="h-2" />
-    </div>
+    </VaultScreenFrame>
   );
 };
 
@@ -1146,7 +1032,7 @@ export const ApkDownloadModal: React.FC<ApkDownloadModalProps> = ({
   const mbTotal =
     downloadState.totalBytes > 0
       ? (downloadState.totalBytes / (1024 * 1024)).toFixed(1)
-      : '46.6';
+      : '--';
 
   const handleCopyAppUrl = () => {
     if (typeof window === 'undefined' || !navigator.clipboard) return;
@@ -1161,38 +1047,38 @@ export const ApkDownloadModal: React.FC<ApkDownloadModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#18120C]/85 p-4 select-none"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B0D11]/85 p-4 select-none"
       role="dialog"
       aria-modal="true"
       aria-label="Download Android APK"
     >
-      <div className="w-full max-w-md rounded-xl border-[3px] border-[#18120C] bg-[#D49A42] p-5 shadow-[0_8px_0_#0D0906]">
-        <div className="flex items-center justify-between border-b-[3px] border-[#18120C] pb-2.5">
-          <h2 className="font-display text-lg font-black tracking-wider text-[#18120C]">
+      <div className="w-full max-w-md rounded-xl border-2 border-[#F5C724] bg-[#141821] p-5 shadow-[0_10px_0_#0B0D11]">
+        <div className="flex items-center justify-between border-b border-[#2D3546] pb-3">
+          <h2 className="font-display text-lg font-black tracking-wider text-[#F7F5EE]">
             ANDROID APK PACKAGE
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close APK Download Modal"
-            className="rounded-lg border-2 border-[#18120C] bg-[#18120C] px-2.5 py-1 font-mono text-xs font-black text-[#F7F3E8] hover:text-[#F5C724]"
+            className="rounded-lg border border-[#465168] bg-[#1C222E] px-2.5 py-1 font-mono text-xs font-black text-[#F7F5EE] hover:border-[#F5C724] hover:text-[#F5C724]"
           >
             ✕
           </button>
         </div>
 
         <div className="mt-4 space-y-3">
-          <div className="rounded-lg border-[3px] border-[#18120C] bg-[#18120C] p-3.5 text-[#F7F3E8]">
+          <div className="rounded-lg border border-[#2D3546] bg-[#1C222E] p-3.5 text-[#F7F5EE]">
             <div className="flex items-center justify-between font-mono text-xs font-bold">
               <span className="text-[#F5C724]">
                 {downloadState.filename || 'UNSTABLE_Android.apk'}
               </span>
-              <span className="tabular-nums text-[#F7F3E8]">
+              <span className="tabular-nums text-[#F7F5EE]">
                 {mbDone} / {mbTotal} MB
               </span>
             </div>
 
-            <div className="mt-2.5 h-4 w-full overflow-hidden rounded border-2 border-[#352619] bg-[#241A11]">
+            <div className="mt-2.5 h-3.5 w-full overflow-hidden rounded-full border border-[#2D3546] bg-[#0B0D11]">
               <div
                 className={`h-full transition-all duration-150 ${
                   downloadState.status === 'error'
@@ -1206,7 +1092,7 @@ export const ApkDownloadModal: React.FC<ApkDownloadModalProps> = ({
             </div>
 
             <div className="mt-2 flex items-center justify-between font-mono text-[11px] font-bold">
-              <span>
+              <span className="text-[#A8B3C5]">
                 {downloadState.status === 'downloading'
                   ? `Downloading chunk ${downloadState.completedChunks}/${downloadState.totalChunks || 12}...`
                   : downloadState.status === 'verifying'
@@ -1224,7 +1110,7 @@ export const ApkDownloadModal: React.FC<ApkDownloadModalProps> = ({
           </div>
 
           {downloadState.status === 'error' && (
-            <div className="rounded-lg border-2 border-[#18120C] bg-[#9B1C26] p-2.5 font-mono text-xs font-bold text-[#F7F3E8]">
+            <div className="rounded-lg border border-[#E63946]/40 bg-[#9B1C26] p-2.5 font-mono text-xs font-bold text-[#F7F5EE]">
               {downloadState.message || 'Unable to download APK chunks.'}
             </div>
           )}
@@ -1234,11 +1120,11 @@ export const ApkDownloadModal: React.FC<ApkDownloadModalProps> = ({
               <a
                 href={downloadState.blobUrl}
                 download={downloadState.filename || 'UNSTABLE_Android.apk'}
-                className="flex w-full items-center justify-center gap-2 rounded-lg border-[3px] border-[#18120C] bg-[#F5C724] py-3 font-display text-sm font-black tracking-wider text-[#18120C] hover:bg-[#FDE047]"
+                className="flex w-full items-center justify-center gap-2 rounded-lg border-2 border-[#0B0D11] bg-[#F5C724] py-3 font-display text-sm font-black tracking-wider text-[#0B0D11] shadow-[0_4px_0_#0B0D11] hover:bg-[#FDE047]"
               >
                 ↓ SAVE {downloadState.filename || 'UNSTABLE_Android.apk'}
               </a>
-              <p className="font-mono text-[11px] font-bold leading-snug text-[#18120C]">
+              <p className="font-mono text-[11px] font-bold leading-snug text-[#A8B3C5]">
                 If auto-save did not start, tap the yellow Save button above.
                 {downloadState.sha256
                   ? ` SHA-256: ${downloadState.sha256.slice(0, 12)}...${downloadState.sha256.slice(-8)}`
@@ -1251,7 +1137,7 @@ export const ApkDownloadModal: React.FC<ApkDownloadModalProps> = ({
             <a
               href="/downloads/UNSTABLE_Android.apk"
               download={downloadState.filename || 'UNSTABLE_Android.apk'}
-              className="flex w-full items-center justify-center rounded-lg border-2 border-[#18120C] bg-[#18120C] py-2.5 font-mono text-xs font-extrabold text-[#F5C724] hover:bg-[#241A11]"
+              className="flex w-full items-center justify-center rounded-lg border border-[#465168] bg-[#1C222E] py-2.5 font-mono text-xs font-extrabold text-[#F5C724] hover:border-[#F5C724]"
             >
               ↓ DIRECT SERVER APK LINK (ANDROID CHROME)
             </a>
@@ -1262,7 +1148,7 @@ export const ApkDownloadModal: React.FC<ApkDownloadModalProps> = ({
               <button
                 type="button"
                 onClick={onRetry}
-                className="flex-1 rounded-lg border-2 border-[#18120C] bg-[#F5C724] py-2 font-mono text-xs font-black text-[#18120C] hover:bg-[#FDE047]"
+                className="flex-1 rounded-lg border border-[#0B0D11] bg-[#F5C724] py-2.5 font-mono text-xs font-black text-[#0B0D11] hover:bg-[#FDE047]"
               >
                 RETRY DOWNLOAD
               </button>
@@ -1270,14 +1156,14 @@ export const ApkDownloadModal: React.FC<ApkDownloadModalProps> = ({
             <button
               type="button"
               onClick={handleCopyAppUrl}
-              className="flex-1 rounded-lg border-2 border-[#18120C] bg-[#18120C] py-2 font-mono text-xs font-bold text-[#F7F3E8] hover:bg-[#241A11]"
+              className="flex-1 rounded-lg border border-[#465168] bg-[#1C222E] py-2.5 font-mono text-xs font-bold text-[#F7F5EE] hover:border-[#F5C724]"
             >
               {copiedLink ? '✓ LINK COPIED' : 'COPY URL FOR BROWSER'}
             </button>
           </div>
 
-          <p className="font-mono text-[10px] font-bold leading-snug text-[#18120C]/85">
-            Signed Godot 4.3 Android APK (v1/v2/v3) · 4 Worlds · 20 Levels · Includes Advanced Sudden Following Spikes.
+          <p className="font-mono text-[10px] font-bold leading-snug text-[#A8B3C5]/80">
+            Signed Godot 4.3 Android APK (v1/v2/v3) · 20 Levels · UNSTABLE — A ROOM THAT LIES.
           </p>
         </div>
       </div>

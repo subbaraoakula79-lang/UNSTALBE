@@ -100,23 +100,310 @@ export function getPresetNormalizedPositions(
   switch (layoutName) {
     case 'left_handed':
       return {
-        left: [0.808, 0.855],
-        right: [0.915, 0.855],
-        jump: [0.095, 0.85],
+        left: [0.828, 0.862],
+        right: [0.928, 0.862],
+        jump: [0.084, 0.855],
       };
     case 'right_handed':
       return {
-        left: [0.082, 0.865],
-        right: [0.188, 0.865],
-        jump: [0.875, 0.815],
+        left: [0.070, 0.870],
+        right: [0.168, 0.870],
+        jump: [0.892, 0.825],
       };
     default:
       return {
-        left: [0.085, 0.855],
-        right: [0.192, 0.855],
-        jump: [0.905, 0.85],
+        left: [0.072, 0.862],
+        right: [0.172, 0.862],
+        jump: [0.916, 0.855],
       };
   }
+}
+
+export interface TouchSafeInsets {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+export interface ResolvedTouchPadRect {
+  id: TouchButtonId;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  centerX: number;
+  centerY: number;
+  shape: TouchButtonShape;
+  opacity: number;
+  borderRadius: string;
+}
+
+export interface ResolvedFloatingTouchLayout {
+  left: ResolvedTouchPadRect;
+  right: ResolvedTouchPadRect;
+  jump: ResolvedTouchPadRect;
+  safeRect: { x: number; y: number; width: number; height: number };
+  pads: TouchSafeInsets;
+  minGap: number;
+}
+
+const TOUCH_BUTTON_ORDER: readonly TouchButtonId[] = ['left', 'right', 'jump'];
+
+export function getGameplaySafePads(
+  vpW: number,
+  vpH: number,
+  extra?: Partial<TouchSafeInsets>
+): TouchSafeInsets {
+  const safeH = Math.max(240, vpH);
+  const vRatio = safeH / 1080;
+  return {
+    left: Math.max(16, 34 * vRatio, extra?.left ?? 0),
+    right: Math.max(16, 34 * vRatio, extra?.right ?? 0),
+    top: Math.max(12, 22 * vRatio, extra?.top ?? 0),
+    bottom: Math.max(16, 28 * vRatio, extra?.bottom ?? 0),
+  };
+}
+
+export function getTopHudClearance(vpH: number): number {
+  const safeH = Math.max(240, vpH);
+  const vRatio = safeH / 1080;
+  const hudH = Math.min(62, Math.max(42, 56 * vRatio));
+  return hudH + Math.max(10, 14 * vRatio);
+}
+
+export function getTouchButtonPixelSize(
+  id: TouchButtonId,
+  scaleVal: number,
+  shape: TouchButtonShape,
+  vRatio: number
+): { width: number; height: number } {
+  const sc = Math.min(BUTTON_MAX_SCALE, Math.max(BUTTON_MIN_SCALE, scaleVal));
+  const baseD = Math.max(46, (id === 'jump' ? 142 : 132) * vRatio) * sc;
+  if (shape === 'pill') {
+    return { width: baseD * 1.24, height: baseD * 0.84 };
+  }
+  return { width: baseD, height: baseD };
+}
+
+export function getTouchShapeBorderRadius(
+  shape: TouchButtonShape,
+  width: number,
+  height: number
+): string {
+  if (shape === 'circle' || shape === 'pill') {
+    return '9999px';
+  }
+  return `${Math.round(Math.min(width, height) * 0.24)}px`;
+}
+
+export function clampTouchButtonCenter(
+  cx: number,
+  cy: number,
+  width: number,
+  height: number,
+  vpW: number,
+  vpH: number,
+  pads: TouchSafeInsets
+): { x: number; y: number } {
+  const hx = width * 0.5;
+  const hy = height * 0.5;
+  const topClear = getTopHudClearance(vpH);
+  const minX = pads.left + hx;
+  const maxX = Math.max(minX, vpW - pads.right - hx);
+  const minY = pads.top + topClear + hy;
+  const maxY = Math.max(minY, vpH - pads.bottom - hy);
+  return {
+    x: Math.min(maxX, Math.max(minX, cx)),
+    y: Math.min(maxY, Math.max(minY, cy)),
+  };
+}
+
+/**
+ * Deterministic collision-free + safe-area floating touch layout solver.
+ * Mirrors Godot SettingsManager.compute_touch_rects() 1:1 across 16:9, 19.5:9, 20:9, and 800x480.
+ * Always honors each button's own normalized pos and separates overlapping buttons deterministically.
+ */
+export function resolveFloatingTouchLayout(
+  controls: TouchControlsMap,
+  vpW: number,
+  vpH: number,
+  extraInsets?: Partial<TouchSafeInsets>
+): ResolvedFloatingTouchLayout {
+  const safeW = Math.max(320, vpW);
+  const safeH = Math.max(240, vpH);
+  const pads = getGameplaySafePads(safeW, safeH, extraInsets);
+  const vRatio = safeH / 1080;
+  const topClear = getTopHudClearance(safeH);
+  const usableW = Math.max(180, safeW - pads.left - pads.right);
+  const usableH = Math.max(120, safeH - pads.top - topClear - pads.bottom);
+  const minGap = Math.max(8, 14 * vRatio);
+
+  const sizes: Record<TouchButtonId, { width: number; height: number }> = {
+    left: { width: 56, height: 56 },
+    right: { width: 56, height: 56 },
+    jump: { width: 60, height: 60 },
+  };
+  const centers: Record<TouchButtonId, { x: number; y: number }> = {
+    left: { x: 0, y: 0 },
+    right: { x: 0, y: 0 },
+    jump: { x: 0, y: 0 },
+  };
+  const shapes: Record<TouchButtonId, TouchButtonShape> = {
+    left: 'circle',
+    right: 'circle',
+    jump: 'circle',
+  };
+  const opacities: Record<TouchButtonId, number> = {
+    left: 0.8,
+    right: 0.8,
+    jump: 0.8,
+  };
+
+  for (const id of TOUCH_BUTTON_ORDER) {
+    const cfg = controls[id];
+    const shp: TouchButtonShape = (VALID_BUTTON_SHAPES as readonly string[]).includes(cfg.shape)
+      ? cfg.shape
+      : 'circle';
+    shapes[id] = shp;
+    opacities[id] = Math.min(BUTTON_MAX_OPACITY, Math.max(BUTTON_MIN_OPACITY, cfg.opacity));
+
+    const rawSz = getTouchButtonPixelSize(id, cfg.scale, shp, vRatio);
+    const maxW = usableW * 0.3;
+    const maxH = usableH * 0.46;
+    const fitS = Math.min(1, maxW / Math.max(1, rawSz.width), maxH / Math.max(1, rawSz.height));
+    const sz = { width: rawSz.width * fitS, height: rawSz.height * fitS };
+    sizes[id] = sz;
+
+    centers[id] = clampTouchButtonCenter(
+      cfg.pos[0] * safeW,
+      cfg.pos[1] * safeH,
+      sz.width,
+      sz.height,
+      safeW,
+      safeH,
+      pads
+    );
+  }
+
+  const pairs: readonly [TouchButtonId, TouchButtonId][] = [
+    ['left', 'right'],
+    ['left', 'jump'],
+    ['right', 'jump'],
+  ];
+
+  for (let iter = 0; iter < 10; iter++) {
+    let hadOverlap = false;
+    for (const [a, b] of pairs) {
+      let ca = centers[a];
+      let cb = centers[b];
+      const sa = sizes[a];
+      const sb = sizes[b];
+
+      const dx = cb.x - ca.x;
+      const dy = cb.y - ca.y;
+      const reqX = (sa.width + sb.width) * 0.5 + minGap;
+      const reqY = (sa.height + sb.height) * 0.5 + minGap;
+      const ovX = reqX - Math.abs(dx);
+      const ovY = reqY - Math.abs(dy);
+
+      if (ovX > 0.01 && ovY > 0.01) {
+        hadOverlap = true;
+        if (ovX <= ovY) {
+          const sx = dx >= -0.01 ? 1 : -1;
+          const halfX = ovX * 0.5 + 0.5;
+          let na = clampTouchButtonCenter(ca.x - sx * halfX, ca.y, sa.width, sa.height, safeW, safeH, pads);
+          let nb = clampTouchButtonCenter(cb.x + sx * halfX, cb.y, sb.width, sb.height, safeW, safeH, pads);
+          const remX = reqX - Math.abs(nb.x - na.x);
+          if (remX > 0.01) {
+            nb = clampTouchButtonCenter(nb.x + sx * (remX + 0.5), nb.y, sb.width, sb.height, safeW, safeH, pads);
+            const remX2 = reqX - Math.abs(nb.x - na.x);
+            if (remX2 > 0.01) {
+              na = clampTouchButtonCenter(na.x - sx * (remX2 + 0.5), na.y, sa.width, sa.height, safeW, safeH, pads);
+            }
+          }
+          ca = na;
+          cb = nb;
+        } else {
+          const sy = Math.abs(dy) < 0.01 ? -1 : dy > 0 ? 1 : -1;
+          const halfY = ovY * 0.5 + 0.5;
+          let na = clampTouchButtonCenter(ca.x, ca.y - sy * halfY, sa.width, sa.height, safeW, safeH, pads);
+          let nb = clampTouchButtonCenter(cb.x, cb.y + sy * halfY, sb.width, sb.height, safeW, safeH, pads);
+          const remY = reqY - Math.abs(nb.y - na.y);
+          if (remY > 0.01) {
+            nb = clampTouchButtonCenter(nb.x, nb.y + sy * (remY + 0.5), sb.width, sb.height, safeW, safeH, pads);
+            const remY2 = reqY - Math.abs(nb.y - na.y);
+            if (remY2 > 0.01) {
+              na = clampTouchButtonCenter(na.x, na.y - sy * (remY2 + 0.5), sa.width, sa.height, safeW, safeH, pads);
+            }
+          }
+          ca = na;
+          cb = nb;
+        }
+
+        const remAfterX = reqX - Math.abs(cb.x - ca.x);
+        const remAfterY = reqY - Math.abs(cb.y - ca.y);
+        if (remAfterX > 0.01 && remAfterY > 0.01) {
+          const pushDirY = cb.y > pads.top + topClear + usableH * 0.5 ? -1 : 1;
+          cb = clampTouchButtonCenter(
+            cb.x,
+            cb.y + pushDirY * (remAfterY + 1),
+            sb.width,
+            sb.height,
+            safeW,
+            safeH,
+            pads
+          );
+        }
+
+        centers[a] = ca;
+        centers[b] = cb;
+      }
+    }
+    if (!hadOverlap) break;
+  }
+
+  const safeRectX = Math.round(pads.left);
+  const safeRectY = Math.round(pads.top + topClear);
+  const safeRectW = Math.max(120, Math.round(safeW - pads.right) - safeRectX);
+  const safeRectH = Math.max(100, Math.round(safeH - pads.bottom) - safeRectY);
+
+  const mkRect = (id: TouchButtonId): ResolvedTouchPadRect => {
+    const sz = sizes[id];
+    const c = centers[id];
+    const width = Math.round(sz.width);
+    const height = Math.round(sz.height);
+    const maxX = Math.max(safeRectX, safeRectX + safeRectW - width);
+    const maxY = Math.max(safeRectY, safeRectY + safeRectH - height);
+    const x = Math.min(maxX, Math.max(safeRectX, Math.round(c.x - width * 0.5)));
+    const y = Math.min(maxY, Math.max(safeRectY, Math.round(c.y - height * 0.5)));
+    return {
+      id,
+      x,
+      y,
+      width,
+      height,
+      centerX: x + width * 0.5,
+      centerY: y + height * 0.5,
+      shape: shapes[id],
+      opacity: opacities[id],
+      borderRadius: getTouchShapeBorderRadius(shapes[id], width, height),
+    };
+  };
+
+  return {
+    left: mkRect('left'),
+    right: mkRect('right'),
+    jump: mkRect('jump'),
+    safeRect: {
+      x: safeRectX,
+      y: safeRectY,
+      width: safeRectW,
+      height: safeRectH,
+    },
+    pads,
+    minGap,
+  };
 }
 
 export function createDefaultControlsMap(
@@ -166,7 +453,7 @@ export function createDefaultSaveData(): SaveDataV1 {
     completed_level_ids: [],
     unlocked_level_ids: ['level_001'],
     selected_character_id: 'char_niko',
-    unlocked_character_ids: ['char_niko'],
+    unlocked_character_ids: [...VALID_CHARACTER_IDS],
     world_fragments: 0,
     collected_fragment_levels: [],
     best_times_ms: {},
@@ -277,7 +564,19 @@ export function validateAndSanitizeSaveData(raw: unknown): SaveDataV1 {
     }
   }
 
+  // Preserve existing valid unlocked levels + sequential unlocks from completed levels (no duplicates)
   const unlocked: string[] = ['level_001'];
+  if (Array.isArray(obj.unlocked_level_ids)) {
+    for (const item of obj.unlocked_level_ids) {
+      if (
+        typeof item === 'string' &&
+        VALID_LEVEL_IDS.includes(item) &&
+        !unlocked.includes(item)
+      ) {
+        unlocked.push(item);
+      }
+    }
+  }
   for (let i = 0; i < VALID_LEVEL_IDS.length; i++) {
     const id = VALID_LEVEL_IDS[i];
     if (completed.includes(id)) {
@@ -312,47 +611,14 @@ export function validateAndSanitizeSaveData(raw: unknown): SaveDataV1 {
     Math.floor(explicitFragments)
   );
 
-  const unlockedChars: CharacterId[] = ['char_niko'];
-  if (Array.isArray(obj.unlocked_character_ids)) {
-    for (const item of obj.unlocked_character_ids) {
-      if (
-        typeof item === 'string' &&
-        (VALID_CHARACTER_IDS as readonly string[]).includes(item) &&
-        !unlockedChars.includes(item as CharacterId)
-      ) {
-        unlockedChars.push(item as CharacterId);
-      }
-    }
-  }
-
-  if (
-    (completed.includes('level_005') || completed.length >= 5) &&
-    !unlockedChars.includes('char_pip')
-  ) {
-    unlockedChars.push('char_pip');
-  }
-  if (
-    (completed.includes('level_010') || completed.length >= 10) &&
-    !unlockedChars.includes('char_mira')
-  ) {
-    unlockedChars.push('char_mira');
-  }
-  if (
-    (completed.includes('level_015') || worldFragments >= 6 || completed.length >= 15) &&
-    !unlockedChars.includes('char_bolt')
-  ) {
-    unlockedChars.push('char_bolt');
-  }
-  if (
-    (completed.includes('level_020') || completed.length >= 20) &&
-    !unlockedChars.includes('char_echo')
-  ) {
-    unlockedChars.push('char_echo');
-  }
+  // All 5 original characters are always unlocked from the beginning (no unlock progression or currency).
+  // Any obsolete key-system properties (e.g. keys, collected_keys, has_key) are omitted during sanitization.
+  const unlockedChars: CharacterId[] = [...VALID_CHARACTER_IDS];
 
   const rawSel = obj.selected_character_id;
   const selectedChar: CharacterId =
-    typeof rawSel === 'string' && unlockedChars.includes(rawSel as CharacterId)
+    typeof rawSel === 'string' &&
+    (VALID_CHARACTER_IDS as readonly string[]).includes(rawSel)
       ? (rawSel as CharacterId)
       : 'char_niko';
 
