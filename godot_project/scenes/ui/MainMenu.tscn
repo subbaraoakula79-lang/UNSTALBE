@@ -35,57 +35,60 @@ theme_override_constants/separation = 44
 alignment = 1
 
 [node name="LeftColumn" type="VBoxContainer" parent="SafeAreaMargin/RootVBox/CenterHBox"]
-custom_minimum_size = Vector2(360, 0)
+custom_minimum_size = Vector2(440, 0)
 layout_mode = 2
-size_flags_horizontal = 3
+size_flags_horizontal = 4
 size_flags_vertical = 4
-size_flags_stretch_ratio = 0.92
 theme_override_constants/separation = 16
 alignment = 1
 
 [node name="LogoCanvas" type="Control" parent="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn"]
-custom_minimum_size = Vector2(340, 134)
+custom_minimum_size = Vector2(400, 134)
 layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="MenuButtons" type="VBoxContainer" parent="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn"]
 layout_mode = 2
-theme_override_constants/separation = 10
+theme_override_constants/separation = 12
 
 [node name="PlayButton" type="Button" parent="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons"]
-custom_minimum_size = Vector2(0, 54)
+custom_minimum_size = Vector2(0, 74)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 21
+theme_override_font_sizes/font_size = 24
 text = "PLAY"
 
-[node name="RoadMapButton" type="Button" parent="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons"]
-custom_minimum_size = Vector2(0, 48)
+[node name="SecondaryTilesRow" type="HBoxContainer" parent="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 17
+theme_override_constants/separation = 12
+
+[node name="RoadMapButton" type="Button" parent="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/SecondaryTilesRow"]
+custom_minimum_size = Vector2(0, 82)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 14
 text = "LEVELS"
 
-[node name="CharactersButton" type="Button" parent="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons"]
-custom_minimum_size = Vector2(0, 48)
+[node name="CharactersButton" type="Button" parent="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/SecondaryTilesRow"]
+custom_minimum_size = Vector2(0, 82)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 17
-text = "CHARACTERS"
+theme_override_font_sizes/font_size = 14
+text = "RUNNERS"
 
-[node name="SettingsButton" type="Button" parent="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons"]
-custom_minimum_size = Vector2(0, 48)
+[node name="SettingsButton" type="Button" parent="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/SecondaryTilesRow"]
+custom_minimum_size = Vector2(0, 82)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 17
+theme_override_font_sizes/font_size = 14
 text = "SETTINGS"
 
 [node name="ShowcaseColumn" type="VBoxContainer" parent="SafeAreaMargin/RootVBox/CenterHBox"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 4
-size_flags_stretch_ratio = 1.08
-theme_override_constants/separation = 6
+theme_override_constants/separation = 8
 alignment = 1
 
 [node name="RunnerPreview" type="Control" parent="SafeAreaMargin/RootVBox/CenterHBox/ShowcaseColumn"]
@@ -154,6 +157,6 @@ grow_vertical = 2
 mouse_filter = 2
 
 [connection signal="pressed" from="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/PlayButton" to="." method="_on_play_pressed"]
-[connection signal="pressed" from="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/RoadMapButton" to="." method="_on_roadmap_pressed"]
-[connection signal="pressed" from="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/CharactersButton" to="." method="_on_characters_pressed"]
-[connection signal="pressed" from="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/SettingsButton" to="." method="_on_settings_pressed"]
+[connection signal="pressed" from="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/SecondaryTilesRow/RoadMapButton" to="." method="_on_roadmap_pressed"]
+[connection signal="pressed" from="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/SecondaryTilesRow/CharactersButton" to="." method="_on_characters_pressed"]
+[connection signal="pressed" from="SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/SecondaryTilesRow/SettingsButton" to="." method="_on_settings_pressed"]

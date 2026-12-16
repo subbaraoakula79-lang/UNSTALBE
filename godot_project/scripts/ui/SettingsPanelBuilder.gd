@@ -1,10 +1,10 @@
 extends RefCounted
 class_name SettingsPanelBuilder
 
-## Neo-Retro Arcade Console Settings UI Builder matching Web SettingsModal 1:1.
-## Landscape-native 2-column grid (Left: Audio + Gameplay + Accessibility;
-## Right: Touch Controls + Danger Zone / Done) so every control stays generous,
-## scannable, and clutter-free on 20:9 and 16:9 screens.
+## Compact 2-Column Chunky Tile Settings Builder matching Web SettingsModal 1:1.
+## Left Column: Audio (compact sliders + chunky mute buttons) + Gameplay & Comfort (2 chunky toggle tiles).
+## Right Column: Touch Controls (On-Screen toggle tile + Edit Controls crimson tile) + 3 chunky preset tiles + Lobby Danger Zone.
+## Eliminates stretched thin bars and empty vertical voids on landscape phones.
 
 static func make_stylebox(
 	bg: Color,
@@ -32,38 +32,38 @@ static func build_settings_content(
 	confirming_reset: bool,
 	on_reset_tap: Callable,
 	on_open_control_editor: Callable = Callable(),
-	on_save_close: Callable = Callable(),
+	_on_save_close: Callable = Callable(),
 	on_cancel_reset: Callable = Callable()
 ) -> void:
 	var columns := HBoxContainer.new()
 	columns.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	columns.add_theme_constant_override("separation", 18)
+	columns.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	columns.add_theme_constant_override("separation", 20)
 	container.add_child(columns)
 
 	var left_col := VBoxContainer.new()
 	left_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	left_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	left_col.add_theme_constant_override("separation", 10)
+	left_col.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	left_col.add_theme_constant_override("separation", 12)
 	columns.add_child(left_col)
 
 	var v_div := ColorRect.new()
-	v_div.custom_minimum_size = Vector2(2, 0)
+	v_div.custom_minimum_size = Vector2(3, 0)
 	v_div.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	v_div.color = UITheme.HAIRLINE
+	v_div.color = UITheme.BG_DARKEST
 	columns.add_child(v_div)
 
 	var right_col := VBoxContainer.new()
 	right_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	right_col.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right_col.add_theme_constant_override("separation", 10)
+	right_col.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	right_col.add_theme_constant_override("separation", 12)
 	columns.add_child(right_col)
 
 	# ==========================================================================
-	# LEFT COLUMN: AUDIO + GAMEPLAY + ACCESSIBILITY
+	# LEFT COLUMN: AUDIO SLIDERS + 2 CHUNKY COMFORT TILES
 	# ==========================================================================
 	left_col.add_child(_build_section_header("AUDIO", false))
-	left_col.add_child(_build_audio_toggle_row(
+	left_col.add_child(_build_audio_slider_card(
 		"MUSIC",
 		SettingsManager.music_enabled,
 		SettingsManager.music_volume,
@@ -82,8 +82,8 @@ static func build_settings_content(
 			SettingsManager.apply_settings(s, true)
 	))
 
-	left_col.add_child(_build_audio_toggle_row(
-		"SOUND FX",
+	left_col.add_child(_build_audio_slider_card(
+		"SFX",
 		SettingsManager.sfx_enabled,
 		SettingsManager.sfx_volume,
 		func(enabled: bool):
@@ -105,9 +105,15 @@ static func build_settings_content(
 	))
 
 	left_col.add_child(_build_section_header("GAMEPLAY & COMFORT", true))
-	left_col.add_child(_build_toggle_row(
+	var comfort_row := HBoxContainer.new()
+	comfort_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	comfort_row.add_theme_constant_override("separation", 12)
+	left_col.add_child(comfort_row)
+
+	comfort_row.add_child(_build_toggle_tile(
 		"VIBRATION",
 		SettingsManager.vibration_enabled,
+		82.0,
 		func():
 			var s: Dictionary = SettingsManager.to_dictionary()
 			s["vibration_enabled"] = not SettingsManager.vibration_enabled
@@ -116,9 +122,10 @@ static func build_settings_content(
 			on_rebuild.call()
 	))
 
-	left_col.add_child(_build_toggle_row(
-		"REDUCED MOTION",
+	comfort_row.add_child(_build_toggle_tile(
+		"REDUCED\nMOTION",
 		SettingsManager.reduced_motion,
+		82.0,
 		func():
 			var s: Dictionary = SettingsManager.to_dictionary()
 			s["reduced_motion"] = not SettingsManager.reduced_motion
@@ -128,12 +135,19 @@ static func build_settings_content(
 	))
 
 	# ==========================================================================
-	# RIGHT COLUMN: TOUCH CONTROLS + DANGER ZONE / DONE
+	# RIGHT COLUMN: TOUCH CONTROLS (2 CHUNKY TILES) + 3 PRESET TILES + DANGER ZONE
 	# ==========================================================================
 	right_col.add_child(_build_section_header("TOUCH CONTROLS", false))
-	right_col.add_child(_build_toggle_row(
-		"ON-SCREEN CONTROLS",
+
+	var touch_top_row := HBoxContainer.new()
+	touch_top_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	touch_top_row.add_theme_constant_override("separation", 12)
+	right_col.add_child(touch_top_row)
+
+	touch_top_row.add_child(_build_toggle_tile(
+		"ON-SCREEN",
 		SettingsManager.touch_controls_visible,
+		88.0,
 		func():
 			var s: Dictionary = SettingsManager.to_dictionary()
 			s["touch_controls_visible"] = not SettingsManager.touch_controls_visible
@@ -144,31 +158,39 @@ static func build_settings_content(
 
 	var studio_btn := Button.new()
 	studio_btn.text = "EDIT CONTROLS"
-	studio_btn.custom_minimum_size = Vector2(0, 48)
+	studio_btn.icon = UITheme.get_button_icon("controls", 26, UITheme.TEXT_MAIN)
+	studio_btn.custom_minimum_size = Vector2(0, 88)
 	studio_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UITheme.style_primary_button(studio_btn, 16)
+	UITheme.style_primary_tile_button(studio_btn, 14)
 	studio_btn.pressed.connect(func():
 		AudioManager.play_sfx("ui_click")
 		if on_open_control_editor.is_valid():
 			on_open_control_editor.call()
 	)
-	right_col.add_child(studio_btn)
+	touch_top_row.add_child(studio_btn)
+
+	right_col.add_child(_build_section_header("LAYOUT PRESET", true))
 
 	var preset_row := HBoxContainer.new()
 	preset_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	preset_row.add_theme_constant_override("separation", 8)
+	preset_row.add_theme_constant_override("separation", 10)
 	right_col.add_child(preset_row)
 
-	for pr in [["standard", "STANDARD"], ["left_handed", "LEFT-HAND"], ["right_handed", "RIGHT-HAND"]]:
+	for pr in [
+		["standard", "◄ ►   ▲\nSTANDARD"],
+		["left_handed", "▲   ◄ ►\nLEFT-HAND"],
+		["right_handed", "◄ ► ▲\nRIGHT-HAND"]
+	]:
 		var pbtn := Button.new()
 		pbtn.text = pr[1]
+		pbtn.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		pbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pbtn.custom_minimum_size = Vector2(0, 42)
+		pbtn.custom_minimum_size = Vector2(0, 74)
 		var is_act: bool = (SettingsManager.control_layout == pr[0])
 		if is_act:
-			UITheme.style_state_button(pbtn, UITheme.ACCENT_YELLOW, UITheme.ACCENT_YELLOW_HOVER, UITheme.BG_DARKEST, UITheme.BG_DARKEST, 2, 12, 900, 8, 2)
+			UITheme.style_state_button(pbtn, UITheme.ACCENT_YELLOW, UITheme.ACCENT_YELLOW_HOVER, UITheme.TEXT_INK, UITheme.BG_DARKEST, 3, 13, 900, 5, 4)
 		else:
-			UITheme.style_state_button(pbtn, UITheme.BG_SECONDARY, UITheme.SURFACE_HOVER, UITheme.TEXT_SECONDARY, UITheme.HAIRLINE_LIGHT, 2, 12, 800, 8, 0)
+			UITheme.style_state_button(pbtn, UITheme.BG_DARKEST, UITheme.SURFACE_HOVER, UITheme.TEXT_SECONDARY, UITheme.HAIRLINE_LIGHT, 2, 13, 800, 5, 2)
 		var cap_pr: String = pr[0]
 		pbtn.pressed.connect(func():
 			SettingsManager.apply_preset(cap_pr, true)
@@ -177,7 +199,7 @@ static func build_settings_content(
 		)
 		preset_row.add_child(pbtn)
 
-	# Isolated Danger Zone or Done action anchored cleanly in right column
+	# Isolated Compact Danger Zone (Lobby Settings only; In-Game DONE lives in top-right header)
 	if allow_reset_progress:
 		var danger_wrap := VBoxContainer.new()
 		danger_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -189,15 +211,10 @@ static func build_settings_content(
 		div_d.color = Color(UITheme.DANGER.r, UITheme.DANGER.g, UITheme.DANGER.b, 0.38)
 		danger_wrap.add_child(div_d)
 
-		var dz_lbl := Label.new()
-		dz_lbl.text = "DANGER ZONE"
-		UITheme.apply_label(dz_lbl, 11, UITheme.DANGER, 900, 2)
-		danger_wrap.add_child(dz_lbl)
-
 		if confirming_reset:
 			var conf_panel := PanelContainer.new()
 			conf_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			UITheme.style_panel(conf_panel, Color("#261319"), UITheme.DANGER, 2, 14, 12, 10)
+			UITheme.style_panel(conf_panel, Color("#261319"), UITheme.DANGER, 2, 12, 10, 6)
 			danger_wrap.add_child(conf_panel)
 
 			var conf_v := VBoxContainer.new()
@@ -205,10 +222,10 @@ static func build_settings_content(
 			conf_panel.add_child(conf_v)
 
 			var warn_lbl := Label.new()
-			warn_lbl.text = "Reset all 20 levels & best times back to Level 01?"
+			warn_lbl.text = "Reset all 20 levels & best times?"
 			warn_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			warn_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			UITheme.apply_label(warn_lbl, 13, UITheme.TEXT_MAIN, 700, 0)
+			UITheme.apply_label(warn_lbl, 13, UITheme.TEXT_MAIN, 800, 0)
 			conf_v.add_child(warn_lbl)
 
 			var btn_row := HBoxContainer.new()
@@ -218,17 +235,17 @@ static func build_settings_content(
 
 			var yes_btn := Button.new()
 			yes_btn.text = "YES, RESET"
-			yes_btn.custom_minimum_size = Vector2(0, 42)
+			yes_btn.custom_minimum_size = Vector2(0, 48)
 			yes_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			UITheme.style_danger_button(yes_btn, true, 13)
+			UITheme.style_danger_button(yes_btn, true, 14)
 			yes_btn.pressed.connect(on_reset_tap)
 			btn_row.add_child(yes_btn)
 
 			var cancel_btn := Button.new()
 			cancel_btn.text = "CANCEL"
-			cancel_btn.custom_minimum_size = Vector2(0, 42)
+			cancel_btn.custom_minimum_size = Vector2(0, 48)
 			cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			UITheme.style_ghost_button(cancel_btn, 13)
+			UITheme.style_ghost_button(cancel_btn, 14)
 			cancel_btn.pressed.connect(func():
 				AudioManager.play_sfx("ui_back")
 				if on_cancel_reset.is_valid():
@@ -238,54 +255,41 @@ static func build_settings_content(
 			)
 			btn_row.add_child(cancel_btn)
 		else:
+			var dz_row := HBoxContainer.new()
+			dz_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			dz_row.add_theme_constant_override("separation", 12)
+			danger_wrap.add_child(dz_row)
+
+			var dz_lbl := Label.new()
+			dz_lbl.text = "SAVE DATA"
+			dz_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			dz_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			UITheme.apply_label(dz_lbl, 12, UITheme.DANGER, 900, 2)
+			dz_row.add_child(dz_lbl)
+
 			var prog_reset_btn := Button.new()
-			prog_reset_btn.custom_minimum_size = Vector2(0, 46)
-			prog_reset_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			prog_reset_btn.custom_minimum_size = Vector2(188, 48)
 			prog_reset_btn.text = "RESET PROGRESS"
 			UITheme.style_danger_button(prog_reset_btn, false, 14)
 			prog_reset_btn.pressed.connect(on_reset_tap)
-			danger_wrap.add_child(prog_reset_btn)
-	elif on_save_close.is_valid():
-		var spacer_r := Control.new()
-		spacer_r.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		right_col.add_child(spacer_r)
-
-		var div_done := ColorRect.new()
-		div_done.custom_minimum_size = Vector2(0, 1)
-		div_done.color = UITheme.HAIRLINE
-		right_col.add_child(div_done)
-
-		var done_btn := Button.new()
-		done_btn.text = "DONE"
-		done_btn.custom_minimum_size = Vector2(0, 46)
-		done_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		UITheme.style_secondary_button(done_btn, 15, UITheme.HAIRLINE_LIGHT)
-		done_btn.pressed.connect(func():
-			SettingsManager.apply_settings(SettingsManager.to_dictionary(), true)
-			AudioManager.play_sfx("ui_click")
-			on_save_close.call()
-		)
-		right_col.add_child(done_btn)
+			dz_row.add_child(prog_reset_btn)
 
 static func _build_section_header(title: String, with_divider: bool) -> VBoxContainer:
 	var wrap := VBoxContainer.new()
 	wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	wrap.add_theme_constant_override("separation", 6)
+	wrap.add_theme_constant_override("separation", 5)
 	if with_divider:
-		var spacer := Control.new()
-		spacer.custom_minimum_size = Vector2(0, 2)
-		wrap.add_child(spacer)
 		var div := ColorRect.new()
-		div.custom_minimum_size = Vector2(0, 1)
-		div.color = UITheme.HAIRLINE
+		div.custom_minimum_size = Vector2(0, 2)
+		div.color = UITheme.BG_DARKEST
 		wrap.add_child(div)
 	var lbl := Label.new()
 	lbl.text = title
-	UITheme.apply_label(lbl, 11, UITheme.ACCENT_YELLOW, 900, 2)
+	UITheme.apply_label(lbl, 12, UITheme.ACCENT_YELLOW, 900, 2)
 	wrap.add_child(lbl)
 	return wrap
 
-static func _build_audio_toggle_row(
+static func _build_audio_slider_card(
 	title_txt: String,
 	is_enabled: bool,
 	vol_val: float,
@@ -294,20 +298,20 @@ static func _build_audio_toggle_row(
 ) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.custom_minimum_size = Vector2(0, 50)
-	card.add_theme_stylebox_override("panel", UITheme.make_stylebox(UITheme.BG_SECONDARY, UITheme.HAIRLINE, 2, 14, 8, 10, 0))
+	card.custom_minimum_size = Vector2(0, 66)
+	card.add_theme_stylebox_override("panel", UITheme.make_stylebox(UITheme.BG_SECONDARY, UITheme.BG_DARKEST, 3, 14, 8, 5, 3))
 
 	var row := HBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.add_theme_constant_override("separation", 10)
+	row.add_theme_constant_override("separation", 12)
 	card.add_child(row)
 
 	var name_lbl := Label.new()
 	name_lbl.text = title_txt
-	name_lbl.custom_minimum_size = Vector2(96, 0)
+	name_lbl.custom_minimum_size = Vector2(68, 0)
 	name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	UITheme.apply_label(name_lbl, 14, UITheme.TEXT_MAIN, 800, 1)
+	UITheme.apply_label(name_lbl, 15, UITheme.TEXT_MAIN, 900, 1)
 	row.add_child(name_lbl)
 
 	var slider := HSlider.new()
@@ -317,57 +321,52 @@ static func _build_audio_toggle_row(
 	slider.value = roundf(vol_val * 100.0) if is_enabled else 0.0
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	slider.custom_minimum_size = Vector2(64, 28)
+	slider.custom_minimum_size = Vector2(96, 40)
 	UITheme.style_slider(slider)
 	row.add_child(slider)
 
-	var toggle_btn := Button.new()
-	toggle_btn.custom_minimum_size = Vector2(68, 34)
-	toggle_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	toggle_btn.text = "ON" if is_enabled else "OFF"
-	UITheme.style_toggle_button(toggle_btn, is_enabled, 12, true)
-	toggle_btn.pressed.connect(func():
+	var mute_btn := Button.new()
+	mute_btn.custom_minimum_size = Vector2(54, 48)
+	mute_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	mute_btn.text = ""
+	mute_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	mute_btn.expand_icon = false
+	_apply_audio_mute_btn_style(mute_btn, is_enabled)
+	mute_btn.pressed.connect(func():
 		on_toggle.call(not is_enabled)
 	)
-	row.add_child(toggle_btn)
+	row.add_child(mute_btn)
 
 	slider.value_changed.connect(func(v: float):
 		var on_now: bool = v > 0.5
-		toggle_btn.text = "ON" if on_now else "OFF"
-		UITheme.style_toggle_button(toggle_btn, on_now, 12, true)
+		_apply_audio_mute_btn_style(mute_btn, on_now)
 		on_vol_changed.call(clampf(v / 100.0, 0.0, 1.0))
 	)
 	return card
 
-static func _build_toggle_row(
+static func _apply_audio_mute_btn_style(btn: Button, is_on: bool) -> void:
+	btn.tooltip_text = "Mute" if is_on else "Unmute"
+	btn.icon = UITheme.get_button_icon("sound_on" if is_on else "sound_off", 22, UITheme.TEXT_INK if is_on else UITheme.TEXT_SECONDARY)
+	UITheme.style_toggle_button(btn, is_on, 13, true)
+	btn.add_theme_color_override("icon_normal_color", UITheme.TEXT_INK if is_on else UITheme.TEXT_SECONDARY)
+	btn.add_theme_color_override("icon_hover_color", UITheme.TEXT_INK if is_on else UITheme.TEXT_MAIN)
+	btn.add_theme_color_override("icon_pressed_color", UITheme.TEXT_INK if is_on else UITheme.TEXT_MAIN)
+
+static func _build_toggle_tile(
 	title_txt: String,
 	active: bool,
+	min_h: float,
 	on_pressed: Callable
-) -> PanelContainer:
-	var card := PanelContainer.new()
-	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	card.custom_minimum_size = Vector2(0, 50)
-	card.add_theme_stylebox_override("panel", UITheme.make_stylebox(UITheme.BG_SECONDARY, UITheme.HAIRLINE, 2, 14, 8, 10, 0))
-
-	var row := HBoxContainer.new()
-	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	row.add_theme_constant_override("separation", 10)
-	card.add_child(row)
-
-	var t_lbl := Label.new()
-	t_lbl.text = title_txt
-	t_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	t_lbl.clip_text = true
-	t_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	UITheme.apply_label(t_lbl, 14, UITheme.TEXT_MAIN, 800, 1)
-	row.add_child(t_lbl)
-
+) -> Button:
 	var btn := Button.new()
-	btn.custom_minimum_size = Vector2(68, 34)
-	btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	btn.text = "ON" if active else "OFF"
-	UITheme.style_toggle_button(btn, active, 12, true)
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn.custom_minimum_size = Vector2(0, min_h)
+	btn.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var state_badge: String = "● ON" if active else "○ OFF"
+	btn.text = "%s\n%s" % [title_txt, state_badge]
+	if active:
+		UITheme.style_state_button(btn, UITheme.ACCENT_YELLOW, UITheme.ACCENT_YELLOW_HOVER, UITheme.TEXT_INK, UITheme.BG_DARKEST, 3, 14, 900, 5, 4)
+	else:
+		UITheme.style_state_button(btn, UITheme.BG_DARKEST, UITheme.SURFACE_HOVER, UITheme.TEXT_SECONDARY, UITheme.HAIRLINE_LIGHT, 2, 14, 800, 5, 2)
 	btn.pressed.connect(on_pressed)
-	row.add_child(btn)
-	return card
+	return btn

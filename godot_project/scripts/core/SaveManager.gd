@@ -29,6 +29,17 @@ const VALID_BUTTON_SIZES: Array[String] = [
 const VALID_BUTTON_SHAPES: Array[String] = [
 	"circle", "rounded_square", "pill"
 ]
+const DEFAULT_DASH_FX_COLOR: String = "#F4B829"
+const DEFAULT_JUMP_FX_COLOR: String = "#DF4A3E"
+const VALID_TRAIL_FX_COLORS: Array[Dictionary] = [
+	{"id": "amber", "label": "Amber", "hex": "#F4B829"},
+	{"id": "crimson", "label": "Crimson", "hex": "#DF4A3E"},
+	{"id": "cyan", "label": "Cyan", "hex": "#38BDF8"},
+	{"id": "mint", "label": "Mint", "hex": "#22C55E"},
+	{"id": "flare", "label": "Flare", "hex": "#FB923C"},
+	{"id": "cream", "label": "Cream", "hex": "#FBF8F0"},
+	{"id": "ink", "label": "Ink", "hex": "#16141A"}
+]
 
 var valid_level_ids: Array[String] = []
 var _current_data: Dictionary = {}
@@ -87,7 +98,9 @@ func get_default_settings() -> Dictionary:
 		"custom_left_pos": [0.072, 0.862],
 		"custom_right_pos": [0.172, 0.862],
 		"custom_jump_pos": [0.916, 0.855],
-		"controls": get_default_controls_map()
+		"controls": get_default_controls_map(),
+		"dash_fx_color": DEFAULT_DASH_FX_COLOR,
+		"jump_fx_color": DEFAULT_JUMP_FX_COLOR
 	}
 
 func get_default_save() -> Dictionary:
@@ -112,6 +125,25 @@ func _sanitize_norm_pos(raw_val: Variant, fallback: Array) -> Array:
 				clampf(float(arr[1]), 0.16, 0.95)
 			]
 	return [float(fallback[0]), float(fallback[1])]
+
+func is_zero_purple_color(c: Color) -> bool:
+	return not (c.r > 0.25 and c.b > 0.25 and c.g < minf(c.r, c.b) * 0.72)
+
+func sanitize_trail_color(raw_val: Variant, fallback: String) -> String:
+	if typeof(raw_val) != TYPE_STRING:
+		return fallback
+	var s: String = str(raw_val).strip_edges().to_upper()
+	if s.length() == 6 and not s.begins_with("#"):
+		s = "#" + s
+	if s.length() != 7 or not s.begins_with("#"):
+		return fallback
+	var hex_part: String = s.substr(1)
+	if not hex_part.is_valid_hex_number(false):
+		return fallback
+	var c := Color(s)
+	if not is_zero_purple_color(c):
+		return fallback
+	return s
 
 func _size_to_scale(sz: String) -> float:
 	match sz:
@@ -243,7 +275,9 @@ func validate_and_sanitize(raw: Variant) -> Dictionary:
 			"custom_left_pos": clean_ctrls["left"]["pos"].duplicate(),
 			"custom_right_pos": clean_ctrls["right"]["pos"].duplicate(),
 			"custom_jump_pos": clean_ctrls["jump"]["pos"].duplicate(),
-			"controls": clean_ctrls
+			"controls": clean_ctrls,
+			"dash_fx_color": sanitize_trail_color(s.get("dash_fx_color", DEFAULT_DASH_FX_COLOR), DEFAULT_DASH_FX_COLOR),
+			"jump_fx_color": sanitize_trail_color(s.get("jump_fx_color", DEFAULT_JUMP_FX_COLOR), DEFAULT_JUMP_FX_COLOR)
 		}
 
 	return clean

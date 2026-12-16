@@ -1,0 +1,100 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>08 — Pause (Level Devil) — UNSTABLE</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'ld-bg': '#E6DEC8',
+            'ld-ink': '#16141A',
+            'ld-panel': '#232029',
+            'ld-crimson': '#DF4A3E',
+            'ld-amber': '#F4B829',
+            'ld-cream': '#FBF8F0',
+            'ld-muted': '#B4AC96'
+          },
+          fontFamily: {
+            'pixel': ['"Silkscreen"', 'monospace'],
+            'sans': ['"Instrument Sans"', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;700&amp;family=Silkscreen:wght@400;700&amp;display=swap" rel="stylesheet">
+  <style>
+    .ld-btn {
+      border: 3px solid #16141A;
+      box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25), 0 4px 0 #16141A;
+      transition: transform 80ms ease-out, box-shadow 80ms ease-out;
+    }
+    .ld-btn:active {
+      transform: translateY(3px);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15), 0 1px 0 #16141A;
+    }
+    .ld-modal {
+      border: 3px solid #16141A;
+      box-shadow: 0 8px 0 #16141A;
+    }
+  </style>
+</head>
+<body class="bg-ld-ink text-ld-cream font-sans antialiased min-h-[1024px] flex items-center justify-center select-none" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <!-- 844x390 Mobile Landscape Stage -->
+  <div class="w-full max-w-[844px] h-[390px] bg-ld-bg relative overflow-hidden flex items-center justify-center border-y-4 border-ld-ink">
+
+    <!-- Background Gameplay Chamber -->
+    <svg viewBox="0 0 844 390" class="absolute inset-0 w-full h-full" preserveAspectRatio="none" shape-rendering="crispEdges" aria-hidden="true">
+      <rect x="0" y="0" width="844" height="390" fill="#E6DEC8"></rect>
+      <rect x="460" y="0" width="48" height="190" fill="#16141A"></rect>
+      <rect x="0" y="316" width="844" height="74" fill="#16141A"></rect>
+      <rect x="576" y="236" width="110" height="22" fill="#16141A"></rect>
+      <polygon points="290,316 306,288 322,316" fill="#DF4A3E"></polygon>
+      <polygon points="322,316 338,288 354,316" fill="#DF4A3E"></polygon>
+      <polygon points="354,316 370,288 386,316" fill="#DF4A3E"></polygon>
+      <polygon points="386,316 402,288 418,316" fill="#DF4A3E"></polygon>
+      <rect x="746" y="246" width="42" height="70" fill="#16141A"></rect>
+      <rect x="752" y="252" width="30" height="64" fill="#F4B829"></rect>
+    </svg>
+
+    <!-- Flat Obsidian Scrim -->
+    <div class="absolute inset-0 bg-ld-ink/75 z-10"></div>
+
+    <!-- Centered Pause Modal -->
+    <section class="ld-modal relative z-20 w-full max-w-[400px] bg-ld-panel rounded-sm p-5 flex flex-col gap-3.5">
+      <div class="flex items-center justify-between border-b-2 border-ld-ink pb-2.5">
+        <div>
+          <h1 class="font-pixel text-2xl font-bold text-ld-cream leading-none">PAUSED</h1>
+          <p class="font-pixel text-[11px] text-ld-amber mt-1">LVL 07 · FALSE FLOOR</p>
+        </div>
+        <span class="px-2.5 py-1 bg-ld-crimson text-ld-cream border-2 border-ld-ink font-pixel text-xs">
+          DEATHS 03
+        </span>
+      </div>
+
+      <!-- Primary Resume -->
+      <button type="button" class="ld-btn w-full h-12 bg-ld-crimson text-ld-cream rounded-sm font-pixel text-base font-bold tracking-wide">
+        RESUME
+      </button>
+
+      <!-- Secondary 2-Col Actions -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <button type="button" class="ld-btn h-11 bg-ld-amber text-ld-ink rounded-sm font-pixel text-xs font-bold">
+          RESTART
+        </button>
+        <button type="button" class="ld-btn h-11 bg-ld-cream text-ld-ink rounded-sm font-pixel text-xs font-bold">
+          SETTINGS
+        </button>
+      </div>
+
+      <!-- Exit Only Inside Pause -->
+      <button type="button" class="ld-btn w-full h-10 bg-ld-muted text-ld-ink rounded-sm font-pixel text-xs font-bold">
+        EXIT TO LOBBY
+      </button>
+    </section>
+  </div>
+
+
+</body></html>

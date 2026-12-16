@@ -82,6 +82,7 @@ var shake_timer: float = 0.0
 var shake_mag: float = 0.0
 var pre_land_svy: float = 0.0
 var spike_spark_timer: float = 0.0
+var _dash_trail_timer: float = 0.0
 var _auto_advance_pending: bool = false
 var _auto_advance_timer: float = 0.0
 var _auto_advance_next_id: String = ""
@@ -136,6 +137,7 @@ var _sb_stage_badge: StyleBoxFlat = null
 var _sb_toast: StyleBoxFlat = null
 var _control_editor: ControlEditor = null
 var _control_editor_return_to: String = "pause" # "pause" | "settings"
+var _confirming_pause_exit: bool = false
 
 # Overlay UI
 @onready var overlay_layer: CanvasLayer = $OverlayLayer
@@ -223,44 +225,61 @@ func _notification(what: int) -> void:
 				_set_paused(not is_paused_room)
 
 func _style_overlays() -> void:
-	# Elevated Neo-Retro Arcade Console Modal Cards floating cleanly over the sunlit chamber
-	UITheme.style_panel(pause_panel, UITheme.BG_PRIMARY, UITheme.ACCENT_YELLOW, 2, 22, 18, 14)
-	UITheme.style_panel(settings_panel, UITheme.BG_PRIMARY, UITheme.ACCENT_YELLOW, 2, 22, 18, 14)
-	UITheme.style_panel(clear_panel, UITheme.BG_PRIMARY, UITheme.ACCENT_YELLOW, 2, 24, 20, 14)
+	# Elevated Level Devil Dark Charcoal Modal Cards with 3px Deep Ink borders
+	UITheme.style_panel(pause_panel, UITheme.BG_PRIMARY, UITheme.BG_DARKEST, 3, 22, 18, 4)
+	UITheme.style_panel(settings_panel, UITheme.BG_PRIMARY, UITheme.BG_DARKEST, 3, 22, 18, 4)
+	UITheme.style_panel(clear_panel, UITheme.BG_PRIMARY, UITheme.BG_DARKEST, 3, 24, 20, 4)
 	if gameover_panel != null:
-		UITheme.style_panel(gameover_panel, UITheme.BG_PRIMARY, UITheme.DANGER, 2, 24, 20, 14)
+		UITheme.style_panel(gameover_panel, UITheme.BG_PRIMARY, UITheme.DANGER, 3, 24, 20, 4)
 
-	UITheme.style_square_back_button(settings_back_btn, 44.0)
+	UITheme.style_square_back_button(settings_back_btn, 52.0)
+
+	var settings_done_btn: Button = settings_panel.get_node_or_null("VBox/Header/DoneButton")
+	if settings_done_btn != null:
+		settings_done_btn.custom_minimum_size = Vector2(116, 52)
+		UITheme.style_state_button(settings_done_btn, UITheme.ACCENT_YELLOW, UITheme.ACCENT_YELLOW_HOVER, UITheme.TEXT_INK, UITheme.BG_DARKEST, 3, 16, 900, 4, 4)
 
 	var settings_title: Label = settings_panel.get_node_or_null("VBox/Header/TitleLabel")
 	if settings_title != null:
-		UITheme.apply_label(settings_title, 26, UITheme.TEXT_MAIN, 900, 3)
+		UITheme.apply_label(settings_title, 28, UITheme.TEXT_MAIN, 900, 3)
 
 	var pause_title: Label = pause_panel.get_node_or_null("VBox/TitleLabel")
 	if pause_title != null:
-		UITheme.apply_label(pause_title, 26, UITheme.ACCENT_YELLOW, 900, 3)
-	UITheme.apply_label(pause_subtitle, 14, UITheme.TEXT_SECONDARY, 700, 1)
+		UITheme.apply_label(pause_title, 28, UITheme.ACCENT_YELLOW, 900, 3)
+	UITheme.apply_label(pause_subtitle, 15, UITheme.TEXT_SECONDARY, 700, 1)
 
 	var resume_btn: Button = pause_panel.get_node_or_null("VBox/ResumeButton")
-	var restart_btn: Button = pause_panel.get_node_or_null("VBox/RestartButton")
-	var p_edit_ctrl_btn: Button = pause_panel.get_node_or_null("VBox/EditControlsButton")
-	var p_settings_btn: Button = pause_panel.get_node_or_null("VBox/SettingsButton")
-	var p_menu_btn: Button = pause_panel.get_node_or_null("VBox/MenuButton")
+	var restart_btn: Button = pause_panel.get_node_or_null("VBox/ActionGrid/RestartButton")
+	var p_edit_ctrl_btn: Button = pause_panel.get_node_or_null("VBox/ActionGrid/EditControlsButton")
+	var p_settings_btn: Button = pause_panel.get_node_or_null("VBox/ActionGrid/SettingsButton")
+	var p_menu_btn: Button = pause_panel.get_node_or_null("VBox/ActionGrid/MenuButton")
 	var p_exit_btn: Button = pause_panel.get_node_or_null("VBox/ExitButton")
+	var p_confirm_exit_btn: Button = pause_panel.get_node_or_null("VBox/ConfirmExitRow/ConfirmExitButton")
+	var p_cancel_exit_btn: Button = pause_panel.get_node_or_null("VBox/ConfirmExitRow/CancelExitButton")
 	if resume_btn != null:
-		UITheme.style_primary_button(resume_btn, 19)
+		UITheme.style_primary_button(resume_btn, 22)
+		resume_btn.icon = UITheme.get_button_icon("play", 22, UITheme.TEXT_MAIN)
+		resume_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if restart_btn != null:
-		UITheme.style_secondary_button(restart_btn, 16, UITheme.HAIRLINE_LIGHT)
+		UITheme.style_tile_button(restart_btn, 15, true)
+		restart_btn.icon = UITheme.get_button_icon("restart", 24, UITheme.TEXT_MAIN)
 	if p_edit_ctrl_btn != null:
-		UITheme.style_secondary_button(p_edit_ctrl_btn, 16, UITheme.ACCENT_YELLOW)
-		p_edit_ctrl_btn.add_theme_color_override("font_color", UITheme.ACCENT_YELLOW)
+		UITheme.style_tile_button(p_edit_ctrl_btn, 15, true, UITheme.ACCENT_YELLOW)
+		p_edit_ctrl_btn.icon = UITheme.get_button_icon("controls", 24, UITheme.ACCENT_YELLOW)
 	if p_settings_btn != null:
-		UITheme.style_secondary_button(p_settings_btn, 16, UITheme.HAIRLINE_LIGHT)
-		p_settings_btn.add_theme_color_override("font_color", UITheme.TEXT_MAIN)
+		UITheme.style_tile_button(p_settings_btn, 15, true)
+		p_settings_btn.icon = UITheme.get_button_icon("gear", 24, UITheme.TEXT_MAIN)
 	if p_menu_btn != null:
-		UITheme.style_state_button(p_menu_btn, UITheme.BG_SECONDARY, UITheme.SURFACE_HOVER, UITheme.TEXT_MAIN, UITheme.HAIRLINE_LIGHT, 2, 16, 700, 8, 2)
+		UITheme.style_tile_button(p_menu_btn, 15, true)
+		p_menu_btn.icon = UITheme.get_button_icon("menu", 24, UITheme.TEXT_MAIN)
 	if p_exit_btn != null:
-		UITheme.style_danger_button(p_exit_btn, false, 15)
+		UITheme.style_danger_button(p_exit_btn, false, 16)
+		p_exit_btn.icon = UITheme.get_button_icon("exit", 20, Color("#FCA5A5"))
+		p_exit_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if p_confirm_exit_btn != null:
+		UITheme.style_danger_button(p_confirm_exit_btn, true, 16)
+	if p_cancel_exit_btn != null:
+		UITheme.style_ghost_button(p_cancel_exit_btn, 16)
 
 	UITheme.apply_label(clear_title, 28, UITheme.ACCENT_YELLOW, 900, 2)
 	UITheme.apply_label(clear_subtitle, 16, UITheme.TEXT_SECONDARY, 800, 1)
@@ -271,7 +290,7 @@ func _style_overlays() -> void:
 	if c_replay_btn != null:
 		UITheme.style_secondary_button(c_replay_btn, 16, UITheme.HAIRLINE_LIGHT)
 	if c_menu_btn != null:
-		UITheme.style_state_button(c_menu_btn, UITheme.BG_SECONDARY, UITheme.SURFACE_HOVER, UITheme.TEXT_MAIN, UITheme.HAIRLINE_LIGHT, 2, 16, 700, 8, 2)
+		UITheme.style_state_button(c_menu_btn, UITheme.BG_SECONDARY, UITheme.SURFACE_HOVER, UITheme.TEXT_MAIN, UITheme.HAIRLINE_LIGHT, 2, 16, 800, 4, 2)
 
 	if gameover_panel != null:
 		UITheme.apply_label(gameover_title, 26, UITheme.DANGER, 900, 2)
@@ -283,10 +302,10 @@ func _style_overlays() -> void:
 		if g_menu_btn != null:
 			UITheme.style_secondary_button(g_menu_btn, 17, UITheme.HAIRLINE_LIGHT)
 
-	# Crisp Obsidian-Slate + Gold HUD micro-badge & Pause button styles
-	_sb_pause_idle = UITheme.make_stylebox(Color(0.067, 0.082, 0.114, 0.90), UITheme.HAIRLINE_LIGHT, 2, 0, 0, 10, 2)
-	_sb_pause_active = UITheme.make_stylebox(UITheme.ACCENT_YELLOW, UITheme.BG_DARKEST, 2, 0, 0, 10, 0)
-	_sb_stage_badge = UITheme.make_stylebox(Color(0.067, 0.082, 0.114, 0.90), UITheme.ACCENT_YELLOW, 2, 0, 0, 10, 2)
+	# Level Devil Minimal HUD styles: Deep Ink + Signal Amber badge, Warm Cream Pause square
+	_sb_pause_idle = UITheme.make_stylebox(UITheme.ESPRESSO_BTN, UITheme.BG_DARKEST, 3, 0, 0, 4, 3)
+	_sb_pause_active = UITheme.make_stylebox(UITheme.ACCENT_YELLOW, UITheme.BG_DARKEST, 3, 0, 0, 4, 1)
+	_sb_stage_badge = UITheme.make_stylebox(UITheme.BG_DARKEST, UITheme.BG_DARKEST, 3, 0, 0, 4, 3)
 	_sb_toast = null
 
 func _get_viewport_size() -> Vector2:
@@ -331,12 +350,21 @@ func _compact_dialog_buttons(panel: PanelContainer, btn_h: float, sep: int, pad_
 		for ch in vb.get_children():
 			if ch is Button:
 				var b := ch as Button
-				b.custom_minimum_size = Vector2(minf(b.custom_minimum_size.x, 220.0), btn_h)
+				var is_resume: bool = (b.name == "ResumeButton")
+				b.custom_minimum_size = Vector2(minf(b.custom_minimum_size.x, 220.0), (btn_h + 10.0) if is_resume else btn_h)
+			elif ch is GridContainer:
+				var gr := ch as GridContainer
+				gr.add_theme_constant_override("h_separation", sep)
+				gr.add_theme_constant_override("v_separation", sep)
+				for sub in gr.get_children():
+					if sub is Button:
+						var gb := sub as Button
+						gb.custom_minimum_size = Vector2(120.0, btn_h + 18.0)
 			elif ch is HBoxContainer:
 				for sub in (ch as HBoxContainer).get_children():
 					if sub is Button:
 						var sb_btn := sub as Button
-						sb_btn.custom_minimum_size = Vector2(minf(sb_btn.custom_minimum_size.x, 120.0), maxf(34.0, btn_h - 6.0))
+						sb_btn.custom_minimum_size = Vector2(minf(sb_btn.custom_minimum_size.x, 120.0), maxf(40.0, btn_h))
 
 func _apply_safe_area_controls() -> void:
 	var vp: Vector2 = _get_viewport_size()
@@ -355,7 +383,7 @@ func _apply_safe_area_controls() -> void:
 	touch_opacities = touch_rects.get("opacities", {"left": SettingsManager.button_opacity, "right": SettingsManager.button_opacity, "jump": SettingsManager.button_opacity})
 
 	# Minimal Gameplay HUD (PDF Sec 11): ONLY current level number badge (top-left) and Pause button (top-right)
-	var hud_h: float = clampf(56.0 * v_ratio, 42.0, 62.0)
+	var hud_h: float = clampf(58.0 * v_ratio, 44.0, 64.0)
 	var hud_gap: float = clampf(12.0 * v_ratio, 8.0, 16.0)
 	rect_pause = Rect2(vp.x - pad_r - hud_h, pad_t, hud_h, hud_h)
 	rect_restart = Rect2(0.0, 0.0, 0.0, 0.0)
@@ -364,23 +392,26 @@ func _apply_safe_area_controls() -> void:
 	var max_badge_w: float = maxf(116.0, rect_pause.position.x - pad_l - hud_gap)
 	stage_badge_size = Vector2(minf(maxf(120.0, 152.0 * v_ratio), max_badge_w), hud_h)
 
-	# Compact dialog button heights & padding on 800x480 screens, full-size on 1080p+
+	# Thumb-friendly chunky dialog heights & padding on both compact and 1080p+ Android screens
 	var compact_ui: bool = vp.y < 600.0
-	var dlg_btn_h: float = 34.0 if compact_ui else clampf(44.0 * maxf(0.85, v_ratio), 40.0, 48.0)
-	var dlg_sep: int = 6 if compact_ui else 10
-	var dlg_pad_x: int = 16 if compact_ui else 24
-	var dlg_pad_y: int = 12 if compact_ui else 18
+	var dlg_btn_h: float = 42.0 if compact_ui else clampf(54.0 * maxf(0.88, v_ratio), 48.0, 60.0)
+	var dlg_sep: int = 8 if compact_ui else 12
+	var dlg_pad_x: int = 18 if compact_ui else 26
+	var dlg_pad_y: int = 14 if compact_ui else 22
 	_compact_dialog_buttons(pause_panel, dlg_btn_h, dlg_sep, dlg_pad_x, dlg_pad_y)
 	_compact_dialog_buttons(clear_panel, dlg_btn_h + 4.0, dlg_sep + 2, dlg_pad_x, dlg_pad_y)
 	_compact_dialog_buttons(gameover_panel, dlg_btn_h + 4.0, dlg_sep + 2, dlg_pad_x, dlg_pad_y)
 
 	# Clamp and center all modal overlays safely inside viewport safe areas
-	var dialog_w: float = clampf(470.0 * maxf(0.82, v_ratio), 320.0, 510.0)
-	var dialog_h_scale: float = clampf(v_ratio, 0.74, 1.05)
-	_fit_centered_overlay(pause_panel, vp, pad_l, pad_r, pad_t, pad_b, dialog_w, 510.0 * dialog_h_scale)
-	_fit_centered_overlay(settings_panel, vp, pad_l, pad_r, pad_t, pad_b, minf(1140.0, vp.x - pad_l - pad_r), minf(680.0, vp.y - pad_t - pad_b))
-	_fit_centered_overlay(clear_panel, vp, pad_l, pad_r, pad_t, pad_b, dialog_w, 336.0 * dialog_h_scale)
-	_fit_centered_overlay(gameover_panel, vp, pad_l, pad_r, pad_t, pad_b, dialog_w, 340.0 * dialog_h_scale)
+	var pause_w: float = clampf(560.0 * maxf(0.84, v_ratio), 380.0, 620.0)
+	var dialog_w: float = clampf(500.0 * maxf(0.84, v_ratio), 340.0, 560.0)
+	var dialog_h_scale: float = clampf(v_ratio, 0.78, 1.08)
+	var settings_w: float = clampf(minf(vp.x * 0.78, 860.0 * maxf(0.84, v_ratio)), 560.0, 920.0)
+	var settings_h: float = clampf(minf(vp.y * 0.76, 445.0 * maxf(0.84, v_ratio)), 355.0, 500.0)
+	_fit_centered_overlay(pause_panel, vp, pad_l, pad_r, pad_t, pad_b, pause_w, 480.0 * dialog_h_scale)
+	_fit_centered_overlay(settings_panel, vp, pad_l, pad_r, pad_t, pad_b, settings_w, settings_h)
+	_fit_centered_overlay(clear_panel, vp, pad_l, pad_r, pad_t, pad_b, dialog_w, 360.0 * dialog_h_scale)
+	_fit_centered_overlay(gameover_panel, vp, pad_l, pad_r, pad_t, pad_b, dialog_w, 360.0 * dialog_h_scale)
 
 func _load_room(level_id: String, keep_checkpoint: bool = false) -> void:
 	ProgressManager.current_level_id = level_id
@@ -900,12 +931,12 @@ func _step_simulation(dt: float) -> void:
 	vis_squash_x = lerpf(vis_squash_x, 1.0, clampf(14.0 * dt, 0.0, 1.0))
 	vis_squash_y = lerpf(vis_squash_y, 1.0, clampf(14.0 * dt, 0.0, 1.0))
 
-	# Update particles
+	# Update particles (supports custom gravity, pixel size, and smooth fade)
 	for i in range(particles.size() - 1, -1, -1):
 		var pt: Dictionary = particles[i]
 		pt["x"] = float(pt["x"]) + float(pt["vx"]) * dt
 		pt["y"] = float(pt["y"]) + float(pt["vy"]) * dt
-		pt["vy"] = float(pt["vy"]) + 380.0 * dt
+		pt["vy"] = float(pt["vy"]) + float(pt.get("grav", 380.0)) * dt
 		pt["life"] = float(pt["life"]) - dt
 		if float(pt["life"]) <= 0.0:
 			particles.remove_at(i)
@@ -1224,14 +1255,19 @@ func _step_simulation(dt: float) -> void:
 		vis_squash_x = 0.84
 		vis_squash_y = 1.18
 		if not SettingsManager.reduced_motion:
-			for di in range(2):
+			var jump_col := Color(SettingsManager.jump_fx_color)
+			for di in range(6):
+				var spread: float = (float(di) - 2.5) * 24.0
 				particles.append({
-					"x": px + pw * 0.5 + (-3.0 if di == 0 else 3.0),
+					"x": px + pw * 0.5 + (float(di) - 2.5) * 2.2,
 					"y": py + ph - 1.0,
-					"vx": -28.0 if di == 0 else 28.0,
-					"vy": -32.0,
-					"life": 0.16,
-					"color": Color("#211710")
+					"vx": spread,
+					"vy": -46.0 - float(di % 3) * 18.0,
+					"life": 0.24,
+					"max_life": 0.24,
+					"size": 3.5 if (di % 2 == 0) else 2.5,
+					"grav": 260.0,
+					"color": UITheme.TEXT_MAIN if (di == 2) else jump_col
 				})
 		AudioManager.play_sfx("jump")
 
@@ -1344,14 +1380,19 @@ func _step_simulation(dt: float) -> void:
 						vis_squash_x = 1.20
 						vis_squash_y = 0.80
 						if not SettingsManager.reduced_motion:
-							for lj in range(3):
+							var land_col := Color(SettingsManager.jump_fx_color)
+							for lj in range(5):
+								var lspread: float = float(lj - 2) * 32.0
 								particles.append({
-									"x": px + pw * 0.5 + float(lj - 1) * 4.0,
+									"x": px + pw * 0.5 + float(lj - 2) * 3.0,
 									"y": py + ph - 1.0,
-									"vx": float(lj - 1) * 34.0,
-									"vy": -26.0 - float(lj % 2) * 14.0,
-									"life": 0.16,
-									"color": Color("#211710")
+									"vx": lspread,
+									"vy": -34.0 - float(lj % 2) * 18.0,
+									"life": 0.22,
+									"max_life": 0.22,
+									"size": 3.0,
+									"grav": 300.0,
+									"color": UITheme.TEXT_MAIN if (lj == 2) else land_col
 								})
 						if pre_land_svy > 180.0:
 							AudioManager.play_sfx("land")
@@ -1402,6 +1443,26 @@ func _step_simulation(dt: float) -> void:
 
 	pvx = float(rx) * svx + float(dx) * svy
 	pvy = float(ry) * svx + float(dy) * svy
+
+	# Custom Dash / Run FX particle trail while sprinting or reversing direction
+	if not SettingsManager.reduced_motion and not is_dead and not is_entering_door:
+		_dash_trail_timer -= dt
+		if (absf(svx) > 85.0 or is_reversing) and _dash_trail_timer <= 0.0:
+			_dash_trail_timer = 0.045
+			var dash_col := Color(SettingsManager.dash_fx_color)
+			var back_x: float = px + (2.0 if facing > 0 else (pw - 2.0))
+			var back_y: float = py + ph * 0.65 + sin(elapsed_time * 24.0) * 3.0
+			particles.append({
+				"x": back_x,
+				"y": back_y,
+				"vx": -float(facing) * 26.0,
+				"vy": -10.0,
+				"life": 0.24,
+				"max_life": 0.24,
+				"size": 3.8 if is_reversing else 3.2,
+				"grav": 20.0,
+				"color": dash_col
+			})
 
 	if py > room_h + 8.0 or py < -36.0:
 		_kill_player("FELL INTO SUDDEN PIT!")
@@ -2034,11 +2095,23 @@ func _complete_level() -> void:
 		_auto_advance_timer = 0.28
 		_auto_advance_next_id = next_id
 
+func _sync_pause_exit_ui() -> void:
+	if pause_panel == null:
+		return
+	var p_exit_btn: Button = pause_panel.get_node_or_null("VBox/ExitButton")
+	var p_conf_row: HBoxContainer = pause_panel.get_node_or_null("VBox/ConfirmExitRow")
+	if p_exit_btn != null:
+		p_exit_btn.visible = not _confirming_pause_exit
+	if p_conf_row != null:
+		p_conf_row.visible = _confirming_pause_exit
+
 func _set_paused(p: bool) -> void:
 	if is_level_cleared or is_entering_door:
 		return
 	is_paused_room = p
 	is_settings_open = false
+	_confirming_pause_exit = false
+	_sync_pause_exit_ui()
 	settings_panel.visible = false
 	pause_panel.visible = p
 	modal_dimmer.visible = p
@@ -2073,6 +2146,8 @@ func _rebuild_pause_settings() -> void:
 func _on_pause_edit_controls_pressed() -> void:
 	AudioManager.play_sfx("ui_click")
 	_clear_touches()
+	_confirming_pause_exit = false
+	_sync_pause_exit_ui()
 	if _control_editor != null:
 		_control_editor_return_to = "pause"
 		is_settings_open = false
@@ -2084,6 +2159,8 @@ func _on_pause_edit_controls_pressed() -> void:
 
 func _on_pause_settings_pressed() -> void:
 	AudioManager.play_sfx("ui_click")
+	_confirming_pause_exit = false
+	_sync_pause_exit_ui()
 	is_settings_open = true
 	pause_panel.visible = false
 	_rebuild_pause_settings()
@@ -2092,7 +2169,10 @@ func _on_pause_settings_pressed() -> void:
 	AudioManager.set_screen_context("settings", true)
 
 func _on_close_pause_settings_pressed() -> void:
+	SettingsManager.apply_settings(SettingsManager.to_dictionary(), true)
 	AudioManager.play_sfx("ui_back")
+	_confirming_pause_exit = false
+	_sync_pause_exit_ui()
 	is_settings_open = false
 	settings_panel.visible = false
 	pause_panel.visible = true
@@ -2115,6 +2195,16 @@ func _on_menu_pressed() -> void:
 	_go_main_menu()
 
 func _on_pause_exit_pressed() -> void:
+	AudioManager.play_sfx("ui_click")
+	_confirming_pause_exit = true
+	_sync_pause_exit_ui()
+
+func _on_pause_exit_cancelled() -> void:
+	AudioManager.play_sfx("ui_back")
+	_confirming_pause_exit = false
+	_sync_pause_exit_ui()
+
+func _on_pause_exit_confirmed() -> void:
 	AudioManager.play_sfx("ui_back")
 	_clear_touches()
 	ProgressManager._commit_to_save()
@@ -2131,9 +2221,9 @@ func _on_next_level_pressed() -> void:
 
 func _draw() -> void:
 	var vp: Vector2 = _get_viewport_size()
-	var tile_fill := Color("#1A1E26")
-	var tile_border := Color("#0B0D11")
-	var cap_top_col := Color("#364052")
+	var tile_fill := UITheme.BG_DARKEST
+	var tile_border := UITheme.BG_DARKEST
+	var cap_top_col := Color("#2C2733")
 
 	# 1. Refined Sun-Baked Sandstone Chamber Backdrop (subtle grid, crisp contrast, ZERO purple)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -2388,13 +2478,17 @@ func _draw() -> void:
 					on_ground
 				)
 
-	# Particles
+	# Particles (with custom pixel size & smooth fadeout)
 	for pt in particles:
-		draw_rect(Rect2(float(pt["x"]) - 1.5, float(pt["y"]) - 1.5, 3.0, 3.0), pt["color"])
+		var psz: float = float(pt.get("size", 3.0))
+		var max_l: float = maxf(0.05, float(pt.get("max_life", 0.20)))
+		var alpha_p: float = clampf(float(pt["life"]) / max_l, 0.0, 1.0)
+		var pcol: Color = pt["color"]
+		draw_rect(Rect2(float(pt["x"]) - psz * 0.5, float(pt["y"]) - psz * 0.5, psz, psz), Color(pcol.r, pcol.g, pcol.b, pcol.a * alpha_p))
 
-	# 3. Viewport Screen Space — Framed Neo-Retro Slate Aspect Bezels BEFORE HUD & Touch Controls
+	# 3. Viewport Screen Space — Framed Level Devil Deep Ink Aspect Bezels BEFORE HUD & Touch Controls
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	var bezel_col := Color("#0E1117")
+	var bezel_col := UITheme.BG_DARKEST
 	if room_origin.x > 0.5:
 		draw_rect(Rect2(0.0, 0.0, room_origin.x, vp.y), bezel_col)
 		draw_rect(Rect2(room_origin.x + drawn_w, 0.0, vp.x - (room_origin.x + drawn_w), vp.y), bezel_col)
@@ -2402,7 +2496,7 @@ func _draw() -> void:
 		draw_rect(Rect2(0.0, 0.0, vp.x, room_origin.y), bezel_col)
 		draw_rect(Rect2(0.0, room_origin.y + drawn_h, vp.x, vp.y - (room_origin.y + drawn_h)), bezel_col)
 	if room_origin.x > 0.5 or room_origin.y > 0.5:
-		draw_rect(Rect2(room_origin, Vector2(drawn_w, drawn_h)), Color("#364052"), false, 2.0)
+		draw_rect(Rect2(room_origin, Vector2(drawn_w, drawn_h)), UITheme.BG_DARKEST, false, 3.0)
 
 	if SettingsManager.touch_controls_visible and not is_entering_door:
 		SettingsManager.draw_touch_pad(self, rect_left, "LEFT", str(touch_shapes.get("left", "circle")), touch_left, float(touch_opacities.get("left", SettingsManager.button_opacity)))
@@ -2509,8 +2603,8 @@ func _draw_pause_hud_button(r: Rect2, active: bool) -> void:
 	var sb: StyleBoxFlat = _sb_pause_active if active else _sb_pause_idle
 	if sb != null:
 		draw_style_box(sb, r)
-	var bar_col: Color = UITheme.BG_PRIMARY if active else Color(UITheme.TEXT_MAIN.r, UITheme.TEXT_MAIN.g, UITheme.TEXT_MAIN.b, 0.94)
-	var bar_w: float = maxf(5.0, r.size.x * 0.10)
+	var bar_col: Color = UITheme.TEXT_INK
+	var bar_w: float = maxf(5.0, r.size.x * 0.11)
 	var bar_h: float = r.size.y * 0.36
 	var cy: float = r.position.y + (r.size.y - bar_h) * 0.5
 	var cx: float = r.position.x + r.size.x * 0.5

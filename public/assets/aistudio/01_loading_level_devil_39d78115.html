@@ -1,0 +1,108 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>01 — Loading (Level Devil) — UNSTABLE</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'ld-bg': '#E6DEC8',
+            'ld-ink': '#16141A',
+            'ld-panel': '#232029',
+            'ld-crimson': '#DF4A3E',
+            'ld-amber': '#F4B829',
+            'ld-cream': '#FBF8F0',
+            'ld-muted': '#B4AC96'
+          },
+          fontFamily: {
+            'pixel': ['"Silkscreen"', 'monospace'],
+            'sans': ['"Instrument Sans"', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;700&amp;family=Silkscreen:wght@400;700&amp;display=swap" rel="stylesheet">
+  <style>
+    .ld-card {
+      border: 3px solid #16141A;
+      box-shadow: 0 6px 0 #16141A;
+    }
+  </style>
+</head>
+<body class="bg-ld-ink text-ld-ink font-sans antialiased min-h-[1024px] flex items-center justify-center select-none" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <!-- 844x390 Mobile Landscape Stage -->
+  <div class="w-full max-w-[844px] h-[390px] bg-ld-bg relative overflow-hidden flex flex-col justify-between border-y-4 border-ld-ink">
+
+    <!-- Top Dark Strip -->
+    <header class="w-full h-7 bg-ld-ink text-ld-cream px-5 flex items-center justify-between shrink-0">
+      <span class="font-pixel text-xs tracking-wider text-ld-amber">UNSTABLE</span>
+      <span class="font-pixel text-xs tracking-wider text-ld-muted">BUILD 1.4.2</span>
+    </header>
+
+    <!-- Center Brand & Segmented Loader -->
+    <main class="flex-1 px-8 flex flex-col items-center justify-center gap-5 relative">
+      <!-- Subtle Corner Floor & Spike Silhouette -->
+      <svg class="absolute bottom-0 left-0 w-full h-14 pointer-events-none" viewBox="0 0 844 56" preserveAspectRatio="none" shape-rendering="crispEdges" aria-hidden="true">
+        <rect x="0" y="34" width="844" height="22" fill="#16141A"></rect>
+        <polygon points="108,34 118,16 128,34" fill="#DF4A3E"></polygon>
+        <polygon points="128,34 138,16 148,34" fill="#DF4A3E"></polygon>
+        <polygon points="696,34 706,16 716,34" fill="#DF4A3E"></polygon>
+        <polygon points="716,34 726,16 736,34" fill="#DF4A3E"></polygon>
+      </svg>
+
+      <!-- Logo Lockup -->
+      <div class="flex items-center gap-4 z-10">
+        <!-- Fractured Portal Mark -->
+        <svg width="52" height="60" viewBox="0 0 38 44" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="2" y="2" width="34" height="40" fill="#16141A"></rect>
+          <rect x="6" y="6" width="26" height="36" fill="#DF4A3E"></rect>
+          <rect x="11" y="11" width="16" height="31" fill="#16141A"></rect>
+          <rect x="26" y="2" width="10" height="10" fill="#E6DEC8"></rect>
+          <rect x="28" y="4" width="6" height="6" fill="#16141A"></rect>
+        </svg>
+        <div>
+          <h1 class="font-pixel text-4xl leading-none font-bold text-ld-ink tracking-tight">UNSTABLE</h1>
+          <p class="font-pixel text-xs text-ld-panel mt-1.5 tracking-widest">A ROOM THAT LIES</p>
+        </div>
+      </div>
+
+      <!-- Segmented 16-Block Loading Bar -->
+      <div class="w-full max-w-[440px] flex flex-col gap-2 z-10">
+        <div class="flex items-center justify-between px-0.5">
+          <span class="font-pixel text-xs text-ld-ink">CALIBRATING TRAPS...</span>
+          <span class="font-pixel text-xs text-ld-crimson font-bold tabular-nums">75%</span>
+        </div>
+
+        <div class="ld-card w-full h-8 bg-ld-panel rounded-sm p-1.5 grid grid-cols-16 gap-1" style="grid-template-columns: repeat(16, minmax(0, 1fr));">
+          <div class="bg-ld-amber h-full"></div>
+          <div class="bg-ld-amber h-full"></div>
+          <div class="bg-ld-amber h-full"></div>
+          <div class="bg-ld-amber h-full"></div>
+          <div class="bg-ld-amber h-full"></div>
+          <div class="bg-ld-amber h-full"></div>
+          <div class="bg-ld-amber h-full"></div>
+          <div class="bg-ld-amber h-full"></div>
+          <div class="bg-ld-amber h-full"></div>
+          <div class="bg-ld-amber h-full"></div>
+          <div class="bg-ld-amber h-full"></div>
+          <div class="bg-ld-crimson h-full"></div>
+          <div class="bg-ld-ink/60 h-full"></div>
+          <div class="bg-ld-ink/60 h-full"></div>
+          <div class="bg-ld-ink/60 h-full"></div>
+          <div class="bg-ld-ink/60 h-full"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Dark Strip -->
+    <footer class="w-full h-7 bg-ld-ink text-ld-cream px-5 flex items-center justify-between shrink-0">
+      <span class="font-pixel text-xs text-ld-muted">TIP: WATCH THE CEILING</span>
+      <span class="font-pixel text-xs text-ld-amber">CLOUD SYNC READY</span>
+    </footer>
+  </div>
+
+
+</body></html>

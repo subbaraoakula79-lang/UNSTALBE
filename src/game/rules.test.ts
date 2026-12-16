@@ -5,12 +5,17 @@ import path from 'node:path';
 import {
   clampTouchButtonCenter,
   createDefaultSaveData,
+  DEFAULT_DASH_FX_COLOR,
+  DEFAULT_JUMP_FX_COLOR,
   getCurrentRecommendedLevelId,
   getPresetNormalizedPositions,
+  isZeroPurpleHex,
   recordLevelCompletionPure,
   resolveFloatingTouchLayout,
+  sanitizeTrailFxColor,
   SAVE_VERSION,
   TOTAL_LEVELS,
+  TRAIL_FX_COLOR_PRESETS,
   validateAndSanitizeSaveData,
   VALID_LEVEL_IDS,
 } from './saveSystem';
@@ -28,6 +33,9 @@ import {
   resolveAudioScreenContext,
   shouldLobbyMusicPlay,
   soundEngine,
+  SUPPLIED_BUTTON_TAP_SFX_URL,
+  SUPPLIED_DEATH_SFX_URL,
+  SUPPLIED_JUMP_SFX_URL,
   SUPPLIED_LOBBY_MUSIC_URL,
 } from './soundEngine';
 
@@ -886,5 +894,103 @@ test('Stage 3 Floating Touch Controls: deterministic collision-free layout, safe
   assert.equal(reloaded.settings.controls.jump.scale, 1.35);
   assert.equal(reloaded.settings.music_volume, 0.25);
   assert.equal(reloaded.settings.vibration_enabled, false);
+});
+
+test('Custom Particle Trail FX: defaults, 7 zero-purple presets, persistence, and purple/invalid hex rejection', () => {
+  const def = createDefaultSaveData();
+  assert.equal(def.settings.dash_fx_color, DEFAULT_DASH_FX_COLOR);
+  assert.equal(def.settings.jump_fx_color, DEFAULT_JUMP_FX_COLOR);
+  assert.equal(TRAIL_FX_COLOR_PRESETS.length, 7);
+
+  for (const preset of TRAIL_FX_COLOR_PRESETS) {
+    assert.equal(
+      isZeroPurpleHex(preset.hex),
+      true,
+      `Preset ${preset.id} (${preset.hex}) must satisfy zero-purple policy`
+    );
+    assert.equal(sanitizeTrailFxColor(preset.hex, DEFAULT_DASH_FX_COLOR), preset.hex);
+  }
+
+  // Persist custom Cyan dash FX and Mint jump FX cleanly
+  const customized = validateAndSanitizeSaveData({
+    ...def,
+    settings: {
+      ...def.settings,
+      dash_fx_color: '#38bdf8',
+      jump_fx_color: '#22c55e',
+    },
+  });
+  assert.equal(customized.settings.dash_fx_color, '#38BDF8');
+  assert.equal(customized.settings.jump_fx_color, '#22C55E');
+
+  // Reject purple and malformed colors strictly back to safe fallbacks
+  assert.equal(isZeroPurpleHex('#A855F7'), false);
+  assert.equal(isZeroPurpleHex('#9333EA'), false);
+  assert.equal(sanitizeTrailFxColor('#A855F7', DEFAULT_DASH_FX_COLOR), DEFAULT_DASH_FX_COLOR);
+  assert.equal(sanitizeTrailFxColor('not-a-hex', DEFAULT_JUMP_FX_COLOR), DEFAULT_JUMP_FX_COLOR);
+
+  const sanitizedBad = validateAndSanitizeSaveData({
+    ...def,
+    settings: {
+      ...def.settings,
+      dash_fx_color: '#A855F7',
+      jump_fx_color: '#7E22CE',
+    },
+  });
+  assert.equal(sanitizedBad.settings.dash_fx_color, DEFAULT_DASH_FX_COLOR);
+  assert.equal(sanitizedBad.settings.jump_fx_color, DEFAULT_JUMP_FX_COLOR);
+});
+
+test('Custom Jump SFX: jump_sfx.wav installed for Web & Godot with valid RIFF/WAVE header and configured URL', () => {
+  assert.equal(soundEngine.getJumpSfxUrl(), SUPPLIED_JUMP_SFX_URL);
+  const webJumpPath = path.resolve(process.cwd(), 'public/assets/audio/jump_sfx.wav');
+  const godotJumpPath = path.resolve(process.cwd(), 'godot_project/assets/audio/jump_sfx.wav');
+
+  for (const [label, filePath] of [
+    ['Web', webJumpPath],
+    ['Godot', godotJumpPath],
+  ] as const) {
+    assert.ok(fs.existsSync(filePath), `${label} jump_sfx.wav must exist`);
+    const buf = fs.readFileSync(filePath);
+    assert.ok(buf.length > 4096, `${label} jump_sfx.wav must be non-empty PCM audio`);
+    assert.equal(buf.subarray(0, 4).toString('ascii'), 'RIFF', `${label} jump_sfx.wav must have RIFF header`);
+    assert.equal(buf.subarray(8, 12).toString('ascii'), 'WAVE', `${label} jump_sfx.wav must have WAVE header`);
+  }
+});
+
+test('Custom Death SFX: death_sfx.mp3 installed for Web & Godot with valid MP3 header and configured URL', () => {
+  assert.equal(soundEngine.getDeathSfxUrl(), SUPPLIED_DEATH_SFX_URL);
+  const webDeathPath = path.resolve(process.cwd(), 'public/assets/audio/death_sfx.mp3');
+  const godotDeathPath = path.resolve(process.cwd(), 'godot_project/assets/audio/death_sfx.mp3');
+
+  for (const [label, filePath] of [
+    ['Web', webDeathPath],
+    ['Godot', godotDeathPath],
+  ] as const) {
+    assert.ok(fs.existsSync(filePath), `${label} death_sfx.mp3 must exist`);
+    const buf = fs.readFileSync(filePath);
+    assert.ok(buf.length > 4096, `${label} death_sfx.mp3 must be non-empty MP3 audio`);
+    const isId3 = buf.subarray(0, 3).toString('ascii') === 'ID3';
+    const isMpegSync = buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0;
+    assert.ok(isId3 || isMpegSync, `${label} death_sfx.mp3 must have a valid ID3 or MPEG sync header`);
+  }
+});
+
+test('Custom Button Tap SFX: button_tap.mp3 installed for Web & Godot with valid MP3 header and configured URL', () => {
+  assert.equal(soundEngine.getButtonTapSfxUrl(), SUPPLIED_BUTTON_TAP_SFX_URL);
+  const webTapPath = path.resolve(process.cwd(), 'public/assets/audio/button_tap.mp3');
+  const godotTapPath = path.resolve(process.cwd(), 'godot_project/assets/audio/button_tap.mp3');
+
+  for (const [label, filePath] of [
+    ['Web', webTapPath],
+    ['Godot', godotTapPath],
+  ] as const) {
+    assert.ok(fs.existsSync(filePath), `${label} button_tap.mp3 must exist`);
+    const buf = fs.readFileSync(filePath);
+    assert.ok(buf.length > 4096, `${label} button_tap.mp3 must be non-empty MP3 audio`);
+    const isId3 = buf.subarray(0, 3).toString('ascii') === 'ID3';
+    const isMpegSync = buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0;
+    assert.ok(isId3 || isMpegSync, `${label} button_tap.mp3 must have a valid ID3 or MPEG sync header`);
+  }
 });
 

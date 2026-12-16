@@ -75,6 +75,13 @@ func _run_suite() -> void:
 				errors.append("MISSING_SFX: " + sfx_name)
 		if am._streams.has("key_collect"):
 			errors.append("LEGACY_KEY_COLLECT_SFX_STILL_PRESENT")
+		# Verify custom jump & death SFX assets are loaded cleanly
+		if not bool(am.custom_jump_sfx_ready) or not str(am.custom_jump_sfx_path).ends_with("jump_sfx.wav"):
+			errors.append("CUSTOM_JUMP_SFX_NOT_LOADED: " + str(am.custom_jump_sfx_path))
+		if not bool(am.custom_death_sfx_ready) or not str(am.custom_death_sfx_path).ends_with("death_sfx.mp3"):
+			errors.append("CUSTOM_DEATH_SFX_NOT_LOADED: " + str(am.custom_death_sfx_path))
+		if not bool(am.custom_button_tap_sfx_ready) or not str(am.custom_button_tap_sfx_path).ends_with("button_tap.mp3"):
+			errors.append("CUSTOM_BUTTON_TAP_SFX_NOT_LOADED: " + str(am.custom_button_tap_sfx_path))
 		# Verify supplied Lobby music asset is loaded and plays ONLY in Lobby
 		if not bool(am.lobby_music_asset_ready) or am._music_stream == null:
 			errors.append("SUPPLIED_LOBBY_MUSIC_ASSET_NOT_LOADED")
@@ -114,20 +121,39 @@ func _run_suite() -> void:
 
 	var mm: Control = (load("res://scenes/ui/MainMenu.tscn") as PackedScene).instantiate()
 	root.add_child(mm)
-	if mm.get_node_or_null("SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/ExitButton") != null:
+	if mm.find_child("ExitButton", true, false) != null:
 		errors.append("LOBBY_MUST_NOT_CONTAIN_EXIT_BUTTON")
-	if mm.get_node_or_null("SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/RoadMapButton") == null or mm.get_node_or_null("SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/CharactersButton") == null or mm.get_node_or_null("SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/SettingsButton") == null:
-		errors.append("LOBBY_VERTICAL_4BUTTON_STACK_MISSING")
+	if mm.get_node_or_null("SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/PlayButton") == null or mm.get_node_or_null("SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/SecondaryTilesRow/RoadMapButton") == null or mm.get_node_or_null("SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/SecondaryTilesRow/CharactersButton") == null or mm.get_node_or_null("SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/SecondaryTilesRow/SettingsButton") == null:
+		errors.append("LOBBY_HERO_PLAY_AND_3_TILE_ROW_MISSING")
 	mm.call("_on_roadmap_pressed")
 	mm.call("_on_characters_pressed")
 	mm.call("_on_settings_pressed")
 	mm.call("_on_close_modal_pressed")
 	mm.queue_free()
 
+	# Verify custom particle trail color settings persistence + zero-purple sanitization
+	stm.call("set_trail_fx_colors", "#38BDF8", "#22C55E", true)
+	var reloaded_fx: Dictionary = sm.call("load_save")
+	var fx_set: Dictionary = reloaded_fx.get("settings", {})
+	if str(fx_set.get("dash_fx_color", "")) != "#38BDF8" or str(fx_set.get("jump_fx_color", "")) != "#22C55E":
+		errors.append("PARTICLE_TRAIL_FX_PERSIST_FAIL: %s / %s" % [str(fx_set.get("dash_fx_color", "")), str(fx_set.get("jump_fx_color", ""))])
+	var purple_reject: String = str(sm.call("sanitize_trail_color", "#A855F7", "#F4B829"))
+	if purple_reject != "#F4B829":
+		errors.append("PARTICLE_TRAIL_PURPLE_NOT_REJECTED: " + purple_reject)
+	stm.call("set_trail_fx_colors", "#F4B829", "#DF4A3E", true)
+
 	var gr: Node2D = (load("res://scenes/levels/GameRoom.tscn") as PackedScene).instantiate()
 	root.add_child(gr)
-	if gr.get_node_or_null("OverlayLayer/PauseOverlay/VBox/ExitButton") == null:
-		errors.append("PAUSE_EXIT_BUTTON_MISSING")
+	if gr.get_node_or_null("OverlayLayer/PauseOverlay/VBox/ExitButton") == null or gr.get_node_or_null("OverlayLayer/PauseOverlay/VBox/ConfirmExitRow/ConfirmExitButton") == null:
+		errors.append("PAUSE_TWO_TAP_EXIT_MISSING")
+	if gr.get_node_or_null("OverlayLayer/PauseOverlay/VBox/ActionGrid/RestartButton") == null or gr.get_node_or_null("OverlayLayer/PauseOverlay/VBox/ActionGrid/EditControlsButton") == null or gr.get_node_or_null("OverlayLayer/PauseOverlay/VBox/ActionGrid/SettingsButton") == null or gr.get_node_or_null("OverlayLayer/PauseOverlay/VBox/ActionGrid/MenuButton") == null:
+		errors.append("PAUSE_2X2_ACTION_GRID_MISSING")
+	gr.call("_on_pause_exit_pressed")
+	if not bool(gr._confirming_pause_exit):
+		errors.append("PAUSE_EXIT_FIRST_TAP_CONFIRM_FAIL")
+	gr.call("_on_pause_exit_cancelled")
+	if bool(gr._confirming_pause_exit):
+		errors.append("PAUSE_EXIT_CANCEL_FAIL")
 	var set_back_b: Button = gr.get_node_or_null("OverlayLayer/SettingsOverlay/VBox/Header/BackButton")
 	if set_back_b == null or absf(set_back_b.custom_minimum_size.x - set_back_b.custom_minimum_size.y) > 2.0:
 		errors.append("SETTINGS_BACK_BUTTON_NOT_COMPACT_SQUARE")
@@ -230,6 +256,28 @@ func _run_suite() -> void:
 		gr._control_editor.call("set_button_normalized_pos", "jump", Vector2(0.84, 0.68))
 		gr._control_editor.call("set_button_shape", "left", "pill")
 		gr._control_editor.call("set_button_custom_scale", "left", 1.18)
+		# Verify Android native _input() screen touch & drag relocates a touch pad smoothly
+		var pre_drag_rects: Dictionary = gr._control_editor.call("get_live_rects")
+		var left_start_center: Vector2 = (pre_drag_rects["left"] as Rect2).get_center()
+		var drag_down := InputEventScreenTouch.new()
+		drag_down.index = 0
+		drag_down.pressed = true
+		drag_down.position = left_start_center
+		gr._control_editor.call("_input", drag_down)
+		var drag_move := InputEventScreenDrag.new()
+		drag_move.index = 0
+		drag_move.position = left_start_center + Vector2(60.0, -45.0)
+		gr._control_editor.call("_input", drag_move)
+		var drag_up := InputEventScreenTouch.new()
+		drag_up.index = 0
+		drag_up.pressed = false
+		drag_up.position = drag_move.position
+		gr._control_editor.call("_input", drag_up)
+		var post_drag_rects: Dictionary = gr._control_editor.call("get_live_rects")
+		if (post_drag_rects["left"] as Rect2).get_center().distance_to(left_start_center) < 35.0:
+			errors.append("ANDROID_TOUCH_DRAG_RELOCATE_FAIL")
+		# Restore exact parity coords for parity test below
+		gr._control_editor.call("set_button_normalized_pos", "left", Vector2(0.14, 0.72))
 		var ed_parity_rects: Dictionary = gr._control_editor.call("get_live_rects")
 		gr._control_editor.call("save_and_close")
 		gr.call("_apply_safe_area_controls")

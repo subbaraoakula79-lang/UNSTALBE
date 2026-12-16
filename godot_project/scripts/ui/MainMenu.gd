@@ -15,10 +15,11 @@ static var _boot_shown: bool = false
 @onready var left_column: VBoxContainer = $SafeAreaMargin/RootVBox/CenterHBox/LeftColumn
 @onready var logo_canvas: Control = $SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/LogoCanvas
 @onready var menu_buttons: VBoxContainer = $SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons
+@onready var secondary_tiles_row: HBoxContainer = $SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/SecondaryTilesRow
 @onready var play_button: Button = $SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/PlayButton
-@onready var roadmap_button: Button = $SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/RoadMapButton
-@onready var characters_button: Button = $SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/CharactersButton
-@onready var settings_button: Button = $SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/SettingsButton
+@onready var roadmap_button: Button = $SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/SecondaryTilesRow/RoadMapButton
+@onready var characters_button: Button = $SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/SecondaryTilesRow/CharactersButton
+@onready var settings_button: Button = $SafeAreaMargin/RootVBox/CenterHBox/LeftColumn/MenuButtons/SecondaryTilesRow/SettingsButton
 @onready var showcase_column: VBoxContainer = $SafeAreaMargin/RootVBox/CenterHBox/ShowcaseColumn
 @onready var runner_preview: Control = $SafeAreaMargin/RootVBox/CenterHBox/ShowcaseColumn/RunnerPreview
 @onready var world_status_label: Label = $SafeAreaMargin/RootVBox/CenterHBox/ShowcaseColumn/WorldStatusLabel
@@ -156,57 +157,54 @@ func _draw_boot_overlay() -> void:
 	if vp.x <= 1.0 or vp.y <= 1.0:
 		return
 	var s: float = clampf(minf(vp.x / 1280.0, vp.y / 720.0), 0.56, 1.35)
-	var top_bar_h: float = maxf(18.0, 24.0 * s)
-	var bot_bar_h: float = maxf(30.0, 38.0 * s)
+	var top_bar_h: float = maxf(18.0, 22.0 * s)
+	var bot_bar_h: float = maxf(30.0, 36.0 * s)
 
-	# 1. Golden Blueprint Grid + Top & Bottom Espresso Vault Frame Bars
+	# 1. Level Devil Warm Parchment Stage + Deep Ink Top/Bottom Chrome Strips
 	UITheme.draw_golden_blueprint_backdrop(_boot_overlay, Rect2(Vector2.ZERO, vp), top_bar_h, bot_bar_h)
 
 	var cx: float = vp.x * 0.5
 	var usable_h: float = vp.y - top_bar_h - bot_bar_h
-	var cy: float = top_bar_h + usable_h * 0.34
+	var cy: float = top_bar_h + usable_h * 0.25
 
-	# 2. Framed Dark Espresso Vault Doors parting cleanly to reveal the broken-corner portal
-	var frame_w: float = clampf(240.0 * s, 152.0, vp.x * 0.28)
-	var frame_h: float = clampf(156.0 * s, 102.0, usable_h * 0.34)
-	var frame_r := Rect2(cx - frame_w * 0.5, cy - frame_h * 0.55, frame_w, frame_h)
-	var open_t: float = smoothstep(0.06, 0.94, _boot_progress)
+	# 2. Level Devil Fractured Portal Mark
+	var portal_sz: float = clampf(96.0 * s, 64.0, usable_h * 0.24)
+	UITheme.draw_broken_corner_portal(_boot_overlay, Rect2(cx - portal_sz * 0.5, cy - portal_sz * 0.5, portal_sz, portal_sz), _bg_time, UITheme.ACCENT_CRIMSON)
 
-	if _sb_boot_frame == null:
-		_sb_boot_frame = UITheme.make_stylebox(UITheme.ESPRESSO_FRAME, UITheme.BG_DARKEST, 3, 0, 0, 8, 8)
-	_boot_overlay.draw_style_box(_sb_boot_frame, frame_r)
-	UITheme.draw_cyan_corner_accents(_boot_overlay, frame_r.grow(5.0), UITheme.ESPRESSO_FRAME, 14.0 * s, 2.5)
-	var pr_w: float = frame_h * 0.48
-	var pr_h: float = frame_h * 0.66
-	UITheme.draw_broken_corner_portal(_boot_overlay, Rect2(cx - pr_w * 0.5, frame_r.position.y + (frame_h - pr_h) * 0.5, pr_w, pr_h), _bg_time, UITheme.ACCENT_YELLOW)
+	# 3. Bold Fractured UNSTABLE + A ROOM THAT LIES
+	var logo_w: float = clampf(390.0 * s, 250.0, vp.x * 0.60)
+	var logo_h: float = clampf(128.0 * s, 84.0, usable_h * 0.30)
+	var logo_y: float = cy + portal_sz * 0.5 + 10.0 * s
+	UITheme.draw_architectural_logo(_boot_overlay, Rect2(cx - logo_w * 0.5, logo_y, logo_w, logo_h), _bg_time)
 
-	# Sliding vault leaves
-	var leaf_max_w: float = frame_w * 0.5 - 6.0
-	var leaf_w: float = maxf(0.0, leaf_max_w * (1.0 - open_t * 0.92))
-	if leaf_w > 2.0:
-		var l_rect := Rect2(frame_r.position.x + 6.0, frame_r.position.y + 6.0, leaf_w, frame_h - 12.0)
-		var r_rect := Rect2(frame_r.end.x - 6.0 - leaf_w, frame_r.position.y + 6.0, leaf_w, frame_h - 12.0)
-		_boot_overlay.draw_rect(l_rect, UITheme.BG_SECONDARY)
-		_boot_overlay.draw_rect(r_rect, UITheme.BG_SECONDARY)
-		_boot_overlay.draw_rect(Rect2(l_rect.end.x - 3.0, l_rect.position.y + 10.0 * s, 3.0, l_rect.size.y - 20.0 * s), UITheme.ACCENT_YELLOW)
-		_boot_overlay.draw_rect(Rect2(r_rect.position.x, r_rect.position.y + 10.0 * s, 3.0, r_rect.size.y - 20.0 * s), UITheme.ACCENT_YELLOW)
-
-	# 3. Bold Fractured UNSTABLE + A ROOM THAT LIES directly on Golden Blueprint canvas
-	var logo_w: float = clampf(380.0 * s, 240.0, vp.x * 0.58)
-	var logo_h: float = clampf(124.0 * s, 82.0, usable_h * 0.30)
-	UITheme.draw_architectural_logo(_boot_overlay, Rect2(cx - logo_w * 0.5, frame_r.end.y + 12.0 * s, logo_w, logo_h), _bg_time)
-
-	# 4. 20-Segment Golden Vault Loading Bar
+	# 4. 16-Segment Level Devil Loading Bar
 	var pb_w: float = clampf(340.0 * s, 196.0, vp.x * 0.44)
-	var pb_h: float = maxf(14.0, 18.0 * s)
+	var pb_h: float = maxf(16.0, 20.0 * s)
 	var pb_x: float = cx - pb_w * 0.5
-	var pb_y: float = frame_r.end.y + logo_h + 22.0 * s
-	var seg_filled: int = clampi(int(roundf(_boot_progress * 20.0)), 1, 20)
-	UITheme.draw_segmented_progress_bar(_boot_overlay, Rect2(pb_x, pb_y, pb_w, pb_h), seg_filled, 20)
+	var pb_y: float = logo_y + logo_h + 16.0 * s
+	var seg_filled: int = clampi(int(roundf(_boot_progress * 16.0)), 1, 16)
+	UITheme.draw_segmented_progress_bar(_boot_overlay, Rect2(pb_x, pb_y, pb_w, pb_h), seg_filled, 16)
+
+	# 5. Solid Deep Ink Floor Silhouette + Crimson Hazard Spikes right above bottom strip
+	var sil_h: float = maxf(14.0, 18.0 * s)
+	var sil_y: float = vp.y - bot_bar_h - sil_h
+	_boot_overlay.draw_rect(Rect2(0.0, sil_y, vp.x * 0.38, sil_h), UITheme.BG_DARKEST)
+	_boot_overlay.draw_rect(Rect2(vp.x * 0.62, sil_y, vp.x * 0.38, sil_h), UITheme.BG_DARKEST)
+	var pit_x0: float = vp.x * 0.38
+	var pit_w: float = vp.x * 0.24
+	var sp_n: int = 8
+	var sp_w: float = pit_w / float(sp_n)
+	for si in range(sp_n):
+		var sx0: float = pit_x0 + float(si) * sp_w
+		_boot_overlay.draw_colored_polygon(PackedVector2Array([
+			Vector2(sx0, vp.y - bot_bar_h),
+			Vector2(sx0 + sp_w * 0.5, sil_y + 2.0),
+			Vector2(sx0 + sp_w, vp.y - bot_bar_h)
+		]), UITheme.ACCENT_CRIMSON)
 
 	var bot_fs: int = maxi(10, int(roundf(12.0 * s)))
 	var by_text: float = vp.y - (bot_bar_h - float(bot_fs) * 0.72) * 0.5
-	_boot_overlay.draw_string(UITheme.get_font(800, 2), Vector2(0.0, by_text), "CALIBRATING VAULT ROOMS...", HORIZONTAL_ALIGNMENT_CENTER, vp.x, bot_fs, UITheme.TEXT_SECONDARY)
+	_boot_overlay.draw_string(UITheme.get_font(800, 2), Vector2(0.0, by_text), "CALIBRATING ROOMS...", HORIZONTAL_ALIGNMENT_CENTER, vp.x, bot_fs, UITheme.ACCENT_YELLOW)
 
 func _setup_control_editor() -> void:
 	_control_editor = ControlEditor.new()
@@ -273,33 +271,30 @@ func _process(delta: float) -> void:
 
 func _apply_theme() -> void:
 	play_button.text = "PLAY"
-	UITheme.style_primary_button(play_button, 21)
-	play_button.icon = UITheme.get_button_icon("play", 20, UITheme.BG_DARKEST)
-	play_button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	UITheme.style_primary_button(play_button, 24)
+	play_button.icon = UITheme.get_button_icon("play", 24, UITheme.TEXT_MAIN)
+	play_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 	roadmap_button.text = "LEVELS"
-	UITheme.style_secondary_button(roadmap_button, 17, UITheme.BG_DARKEST)
-	roadmap_button.icon = UITheme.get_button_icon("map", 20, UITheme.TEXT_MAIN)
-	roadmap_button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	UITheme.style_tile_button(roadmap_button, 14, false)
+	roadmap_button.icon = UITheme.get_button_icon("map", 26, UITheme.TEXT_INK)
 
-	characters_button.text = "CHARACTERS"
-	UITheme.style_secondary_button(characters_button, 17, UITheme.BG_DARKEST)
-	characters_button.icon = UITheme.get_button_icon("runner", 20, UITheme.TEXT_MAIN)
-	characters_button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	characters_button.text = "RUNNERS"
+	UITheme.style_tile_button(characters_button, 14, false)
+	characters_button.icon = UITheme.get_button_icon("runner", 26, UITheme.TEXT_INK)
 
 	settings_button.text = "SETTINGS"
-	UITheme.style_secondary_button(settings_button, 17, UITheme.BG_DARKEST)
-	settings_button.icon = UITheme.get_button_icon("gear", 20, UITheme.TEXT_MAIN)
-	settings_button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	UITheme.style_tile_button(settings_button, 14, false)
+	settings_button.icon = UITheme.get_button_icon("gear", 26, UITheme.TEXT_INK)
 
-	UITheme.apply_label(world_status_label, 16, UITheme.TEXT_MAIN, 900, 2)
-	UITheme.apply_label(character_chip, 13, UITheme.TEXT_SECONDARY, 800, 1)
+	UITheme.apply_label(world_status_label, 16, UITheme.TEXT_INK, 900, 2)
+	UITheme.apply_label(character_chip, 13, Color("#4A4452"), 800, 1)
 
 func _apply_android_safe_area() -> void:
 	var vp: Vector2 = get_viewport_rect().size
 	if vp.x <= 1.0 or vp.y <= 1.0:
 		return
-	var s: float = clampf(minf(vp.x / 1280.0, vp.y / 720.0), 0.56, 1.35)
+	var s: float = clampf(minf(vp.x / 1280.0, vp.y / 720.0), 0.56, 1.45)
 	var top_bar_h: float = maxf(18.0, 24.0 * s)
 	var bot_bar_h: float = maxf(34.0, 42.0 * s)
 
@@ -321,27 +316,40 @@ func _apply_android_safe_area() -> void:
 	safe_margin.add_theme_constant_override("margin_top", int(roundf(pad_t)))
 	safe_margin.add_theme_constant_override("margin_bottom", int(roundf(pad_b)))
 
-	center_hbox.add_theme_constant_override("separation", int(roundf(maxf(24.0, 48.0 * s))))
-	left_column.custom_minimum_size = Vector2(clampf(390.0 * s, 250.0, 460.0), 0.0)
-	left_column.add_theme_constant_override("separation", int(roundf(maxf(10.0, 16.0 * s))))
-	logo_canvas.custom_minimum_size = Vector2(clampf(360.0 * s, 240.0, 440.0), clampf(132.0 * s, 82.0, 152.0))
-	menu_buttons.add_theme_constant_override("separation", int(roundf(maxf(8.0, 11.0 * s))))
+	center_hbox.add_theme_constant_override("separation", int(roundf(maxf(24.0, 46.0 * s))))
+	var left_w: float = clampf(470.0 * s, 320.0, minf(560.0, (vp.x - pad_l - pad_r) * 0.48))
+	left_column.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	left_column.custom_minimum_size = Vector2(left_w, 0.0)
+	left_column.add_theme_constant_override("separation", int(roundf(maxf(12.0, 18.0 * s))))
+	logo_canvas.custom_minimum_size = Vector2(left_w, clampf(138.0 * s, 88.0, 168.0))
+	menu_buttons.add_theme_constant_override("separation", int(roundf(maxf(10.0, 14.0 * s))))
+	secondary_tiles_row.add_theme_constant_override("separation", int(roundf(maxf(8.0, 12.0 * s))))
 
 	play_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var p_btn_h: float = clampf(54.0 * s, 38.0, 62.0)
-	var s_btn_h: float = clampf(48.0 * s, 34.0, 56.0)
-	var btn_fs_p: int = maxi(15, int(roundf(21.0 * s)))
-	var btn_fs_s: int = maxi(13, int(roundf(17.0 * s)))
+	var p_btn_h: float = clampf(72.0 * s, 54.0, 88.0)
+	var tile_h: float = clampf(78.0 * s, 60.0, 96.0)
+	var btn_fs_p: int = maxi(18, int(roundf(25.0 * s)))
+	var btn_fs_t: int = maxi(11, int(roundf(14.0 * s)))
+	var ico_p: int = maxi(18, int(roundf(24.0 * s)))
+	var ico_t: int = maxi(20, int(roundf(28.0 * s)))
 	play_button.custom_minimum_size = Vector2(0.0, p_btn_h)
 	UITheme.style_primary_button(play_button, btn_fs_p)
-	for sec_b in [roadmap_button, characters_button, settings_button]:
-		sec_b.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		sec_b.custom_minimum_size = Vector2(0.0, s_btn_h)
-		UITheme.style_secondary_button(sec_b, btn_fs_s, UITheme.BG_DARKEST)
+	play_button.icon = UITheme.get_button_icon("play", ico_p, UITheme.TEXT_MAIN)
 
-	runner_preview.custom_minimum_size = Vector2(clampf(460.0 * s, 260.0, 620.0), clampf(290.0 * s, 168.0, 380.0))
-	UITheme.apply_label(world_status_label, maxi(12, int(roundf(16.0 * s))), UITheme.TEXT_MAIN, 900, 2)
-	UITheme.apply_label(character_chip, maxi(10, int(roundf(13.0 * s))), UITheme.TEXT_SECONDARY, 800, 1)
+	var tile_specs: Array = [
+		[roadmap_button, "map"],
+		[characters_button, "runner"],
+		[settings_button, "gear"]
+	]
+	for ts in tile_specs:
+		var tb: Button = ts[0]
+		tb.custom_minimum_size = Vector2(0.0, tile_h)
+		UITheme.style_tile_button(tb, btn_fs_t, false)
+		tb.icon = UITheme.get_button_icon(str(ts[1]), ico_t, UITheme.TEXT_INK)
+
+	runner_preview.custom_minimum_size = Vector2(clampf(480.0 * s, 280.0, 680.0), clampf(300.0 * s, 180.0, 410.0))
+	UITheme.apply_label(world_status_label, maxi(13, int(roundf(17.0 * s))), UITheme.TEXT_INK, 900, 2)
+	UITheme.apply_label(character_chip, maxi(11, int(roundf(14.0 * s))), Color("#4A4452"), 800, 1)
 
 	var m_pad_x: int = int(roundf(maxf(18.0, 32.0 * s)))
 	var m_pad_t: int = int(roundf(top_bar_h + maxf(10.0, 14.0 * s)))
@@ -417,31 +425,27 @@ func _draw_stage_preview_card() -> void:
 	if sz.x <= 12.0 or sz.y <= 12.0:
 		return
 	var s: float = clampf(minf(sz.x / 460.0, sz.y / 290.0), 0.55, 1.35)
-	var outer := Rect2(2.0, 2.0, sz.x - 4.0, sz.y - 4.0)
+	var outer := Rect2(2.0, 2.0, sz.x - 4.0, sz.y - 8.0)
 
-	# 1. Neo-Retro Arcade Console Monitor Frame (Matte Obsidian Chassis + Crisp Gold Corner Brackets)
-	runner_preview.draw_rect(outer, Color("#0E1118"))
-	var inner_pad: float = maxf(5.0, 7.0 * s)
+	# 1. Level Devil Tactile Shadow + Deep Ink Frame
+	runner_preview.draw_rect(Rect2(outer.position + Vector2(0.0, 6.0), outer.size), UITheme.BG_DARKEST)
+	runner_preview.draw_rect(outer, UITheme.BG_DARKEST)
+	var inner_pad: float = maxf(4.0, 5.0 * s)
 	var inner := outer.grow(-inner_pad)
-	runner_preview.draw_rect(outer, UITheme.HAIRLINE_LIGHT, false, 2.0)
-	UITheme.draw_cyan_corner_accents(runner_preview, outer, UITheme.ACCENT_YELLOW, maxf(14.0, 20.0 * s), 2.5)
 
-	# 2. Console Monitor Header Strip ("STAGE PREVIEW" + Live Emerald Indicator Dot)
-	var hdr_h: float = clampf(30.0 * s, 22.0, 36.0)
+	# 2. Deep Ink Header Strip ("STAGE PREVIEW")
+	var hdr_h: float = clampf(28.0 * s, 22.0, 34.0)
 	var hdr_r := Rect2(inner.position.x, inner.position.y, inner.size.x, hdr_h)
-	runner_preview.draw_rect(hdr_r, Color("#141821"))
-	runner_preview.draw_line(Vector2(hdr_r.position.x, hdr_r.end.y), Vector2(hdr_r.end.x, hdr_r.end.y), UITheme.HAIRLINE, 1.5)
-	var led_pulse: float = 0.65 + 0.35 * sin(_bg_time * 3.8)
-	runner_preview.draw_circle(Vector2(hdr_r.position.x + 14.0 * s, hdr_r.position.y + hdr_h * 0.5), maxf(3.0, 4.0 * s), Color(UITheme.ACCENT_LIME.r, UITheme.ACCENT_LIME.g, UITheme.ACCENT_LIME.b, led_pulse))
-	var hdr_fs: int = maxi(11, int(roundf(13.5 * s)))
-	runner_preview.draw_string(UITheme.get_font(900, 2), Vector2(hdr_r.position.x, hdr_r.position.y + hdr_h * 0.72), "STAGE PREVIEW", HORIZONTAL_ALIGNMENT_CENTER, hdr_r.size.x, hdr_fs, UITheme.TEXT_MAIN)
+	runner_preview.draw_rect(hdr_r, UITheme.BG_DARKEST)
+	var hdr_fs: int = maxi(11, int(roundf(13.0 * s)))
+	runner_preview.draw_string(UITheme.get_font(900, 2), Vector2(hdr_r.position.x, hdr_r.position.y + hdr_h * 0.72), "STAGE PREVIEW", HORIZONTAL_ALIGNMENT_CENTER, hdr_r.size.x, hdr_fs, UITheme.ACCENT_YELLOW)
 
-	# 3. Sunlit Sandstone Chamber Interior (warm contrast against dark console chassis)
+	# 3. Flat Level Devil Warm Parchment Chamber Interior
 	var stage_r := Rect2(inner.position.x, hdr_r.end.y, inner.size.x, inner.size.y - hdr_h)
 	UITheme.draw_chamber_amber_backdrop(runner_preview, stage_r, 1)
 
-	# 4. Crisp Obsidian-Charcoal Masonry Ledges + Center Spike Pit
-	var floor_y: float = stage_r.position.y + stage_r.size.y * 0.64
+	# 4. Crisp Solid Deep Ink Ledges + Center Spike Pit
+	var floor_y: float = stage_r.position.y + stage_r.size.y * 0.65
 	var floor_h: float = stage_r.end.y - floor_y
 	var pit_x0: float = stage_r.position.x + stage_r.size.x * 0.41
 	var pit_x1: float = stage_r.position.x + stage_r.size.x * 0.65
@@ -450,25 +454,11 @@ func _draw_stage_preview_card() -> void:
 	var left_ledge := Rect2(stage_r.position.x, floor_y, pit_x0 - stage_r.position.x, floor_h)
 	var right_ledge := Rect2(pit_x1, floor_y, stage_r.end.x - pit_x1, floor_h)
 	var pit_base := Rect2(pit_x0, pit_floor_y, pit_x1 - pit_x0, stage_r.end.y - pit_floor_y)
-	var pit_void := Rect2(pit_x0, floor_y, pit_x1 - pit_x0, pit_floor_y - floor_y)
-	runner_preview.draw_rect(pit_void, Color("#0D1017"))
-	runner_preview.draw_rect(left_ledge, Color("#1E2430"))
-	runner_preview.draw_rect(right_ledge, Color("#1E2430"))
-	runner_preview.draw_rect(pit_base, Color("#1A1E26"))
+	runner_preview.draw_rect(left_ledge, UITheme.BG_DARKEST)
+	runner_preview.draw_rect(right_ledge, UITheme.BG_DARKEST)
+	runner_preview.draw_rect(pit_base, UITheme.BG_DARKEST)
 
-	# Crisp masonry stone joints + cool slate bevel cap
-	var brick_w: float = maxf(18.0, 28.0 * s)
-	for ledge in [left_ledge, right_ledge]:
-		var lr: Rect2 = ledge
-		runner_preview.draw_rect(Rect2(lr.position.x, lr.position.y, lr.size.x, 3.0 * s), Color("#3B4559"))
-		runner_preview.draw_rect(Rect2(lr.position.x, lr.position.y, lr.size.x, 1.5), UITheme.BG_DARKEST)
-		var bx: float = lr.position.x + brick_w
-		while bx < lr.end.x - 4.0:
-			runner_preview.draw_line(Vector2(bx, lr.position.y), Vector2(bx, lr.end.y), UITheme.BG_DARKEST, 1.5)
-			bx += brick_w
-		runner_preview.draw_line(Vector2(lr.position.x, lr.position.y + lr.size.y * 0.5), Vector2(lr.end.x, lr.position.y + lr.size.y * 0.5), UITheme.BG_DARKEST, 1.5)
-
-	# Crimson & Ivory Hazard Spikes inside the center pit
+	# Signal Crimson Hazard Spikes inside the center pit
 	var spike_count: int = 6
 	var sp_w: float = (pit_x1 - pit_x0 - 8.0 * s) / float(spike_count)
 	var sp_h: float = maxf(10.0, 15.0 * s)
@@ -476,32 +466,33 @@ func _draw_stage_preview_card() -> void:
 		var tx0: float = pit_x0 + 4.0 * s + float(ti) * sp_w
 		var apex_x: float = tx0 + sp_w * 0.5
 		runner_preview.draw_colored_polygon(PackedVector2Array([Vector2(tx0, pit_floor_y), Vector2(apex_x, pit_floor_y - sp_h), Vector2(tx0 + sp_w, pit_floor_y)]), UITheme.BG_DARKEST)
-		runner_preview.draw_colored_polygon(PackedVector2Array([Vector2(tx0 + 1.5, pit_floor_y), Vector2(apex_x, pit_floor_y - sp_h + 2.0), Vector2(tx0 + sp_w - 1.5, pit_floor_y)]), UITheme.DANGER)
-		runner_preview.draw_colored_polygon(PackedVector2Array([Vector2(apex_x - sp_w * 0.16, pit_floor_y - sp_h * 0.58), Vector2(apex_x, pit_floor_y - sp_h + 2.0), Vector2(apex_x + sp_w * 0.16, pit_floor_y - sp_h * 0.58)]), UITheme.TEXT_MAIN)
+		runner_preview.draw_colored_polygon(PackedVector2Array([Vector2(tx0 + 1.5, pit_floor_y), Vector2(apex_x, pit_floor_y - sp_h + 2.0), Vector2(tx0 + sp_w - 1.5, pit_floor_y)]), UITheme.ACCENT_CRIMSON)
 
-	# 5. Glowing Golden Vault Exit Door on the Right Ledge
-	var pulse: float = 0.5 + 0.5 * sin(_bg_time * 2.8)
-	var door_w: float = clampf(46.0 * s, 32.0, 56.0)
-	var door_h: float = clampf(68.0 * s, 46.0, 82.0)
+	# 5. Signal Amber Exit Door on Right Ledge
+	var door_w: float = clampf(44.0 * s, 32.0, 54.0)
+	var door_h: float = clampf(66.0 * s, 46.0, 80.0)
 	var door_x: float = pit_x1 + (stage_r.end.x - pit_x1 - door_w) * 0.54
 	var door_y: float = floor_y - door_h
 	var door_r := Rect2(door_x, door_y, door_w, door_h)
-	runner_preview.draw_circle(door_r.get_center(), door_h * 0.62, Color(UITheme.ACCENT_YELLOW.r, UITheme.ACCENT_YELLOW.g, UITheme.ACCENT_YELLOW.b, 0.26 + 0.08 * pulse))
-	var d_sb := UITheme.make_stylebox(UITheme.BG_DARKEST, UITheme.ACCENT_YELLOW, 3, 0, 0, int(roundf(10.0 * s)), 0)
-	d_sb.corner_radius_bottom_left = 0
-	d_sb.corner_radius_bottom_right = 0
-	runner_preview.draw_style_box(d_sb, door_r)
+	runner_preview.draw_rect(door_r, UITheme.ACCENT_YELLOW)
+	runner_preview.draw_rect(door_r, UITheme.BG_DARKEST, false, 3.0)
+	runner_preview.draw_rect(Rect2(door_x + door_w * 0.72, door_y + door_h * 0.50, 5.0 * s, 5.0 * s), UITheme.BG_DARKEST)
 
-	# 6. Active Pixel Runner standing/striding on the Left Ledge
+	# 6. Active Pixel Runner with live Dash FX Trail preview on the Left Ledge
 	var char_sc: float = clampf(2.4 * s, 1.5, 3.2)
-	var bob: float = absf(sin(_bg_time * 4.5)) * 2.0 * s if not SettingsManager.reduced_motion else 0.0
+	var bob: float = absf(sin(_bg_time * 4.5)) * 2.5 * s if not SettingsManager.reduced_motion else 0.0
 	var cx: float = stage_r.position.x + (pit_x0 - stage_r.position.x) * 0.55 - 8.0 * char_sc
 	var cy: float = floor_y - 22.0 * char_sc - bob
+	var dash_col := Color(SettingsManager.dash_fx_color)
+	for di in range(3):
+		var dt_off: float = fposmod(_bg_time * 2.2 + float(di) * 0.33, 1.0)
+		var px_t: float = cx - (6.0 + dt_off * 26.0) * s
+		var py_t: float = floor_y - (8.0 + float(di) * 5.0) * s
+		var psz: float = maxf(3.0, (6.0 - dt_off * 3.5) * s)
+		runner_preview.draw_rect(Rect2(px_t, py_t, psz, psz), Color(dash_col.r, dash_col.g, dash_col.b, 1.0 - dt_off * 0.75))
 	runner_preview.draw_set_transform(Vector2(cx, cy), 0.0, Vector2(char_sc, char_sc))
 	CharacterSpriteDrawer.draw_character(runner_preview, ProgressManager.selected_character_id, 0.0, 0.0, 16.0, 22.0, 1, _bg_time, true, true)
 	runner_preview.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-	# Crisp inner screen outline over stage interior
 	runner_preview.draw_rect(inner, UITheme.BG_DARKEST, false, 2.0)
 
 func _on_preview_card_input(ev: InputEvent) -> void:
@@ -627,7 +618,7 @@ func _clear_modal_content() -> void:
 
 func _make_back_button(s: float) -> Button:
 	var btn := Button.new()
-	UITheme.style_square_back_button(btn, maxf(40.0, 46.0 * s))
+	UITheme.style_square_back_button(btn, maxf(46.0, 54.0 * s))
 	btn.pressed.connect(_on_close_modal_pressed)
 	return btn
 
@@ -661,7 +652,7 @@ func _build_roadmap_ui() -> void:
 	star_btn.text = "%02d / %d" % [total_done, ProgressManager.TOTAL_LEVELS]
 	star_btn.icon = UITheme.get_button_icon("star", maxi(15, int(roundf(18.0 * s))), UITheme.ACCENT_YELLOW)
 	star_btn.custom_minimum_size = Vector2(maxf(98.0, 118.0 * s), maxf(40.0, 46.0 * s))
-	UITheme.style_state_button(star_btn, UITheme.ESPRESSO_BTN, UITheme.SURFACE_HOVER, UITheme.TEXT_MAIN, UITheme.BG_DARKEST, 2, maxi(13, int(roundf(15.0 * s))), 800, 8, 3)
+	UITheme.style_state_button(star_btn, UITheme.BG_DARKEST, UITheme.BG_PRIMARY, UITheme.ACCENT_YELLOW, UITheme.BG_DARKEST, 3, maxi(13, int(roundf(15.0 * s))), 900, 4, 3)
 	star_btn.pressed.connect(_on_progress_pressed)
 	top_row.add_child(star_btn)
 
@@ -724,59 +715,63 @@ func _draw_level_tile(ctrl: Control, level_num: int, lv_title: String, is_unlock
 	if sz.x <= 8.0 or sz.y <= 8.0:
 		return
 	var s: float = clampf(minf(sz.x / 188.0, sz.y / 98.0), 0.56, 1.25)
-	var r := Rect2(0.0, 0.0, sz.x, sz.y - 3.0)
+	var r := Rect2(0.0, 0.0, sz.x, sz.y - 4.0)
 	var num_str := "%02d" % level_num
 
 	if _sb_tile == null:
 		_sb_tile = StyleBoxFlat.new()
-		_sb_tile.set_corner_radius_all(12)
-		_sb_tile.shadow_offset = Vector2(0, 3)
+		_sb_tile.set_corner_radius_all(4)
+		_sb_tile.shadow_offset = Vector2(0, 4)
+		_sb_tile.shadow_size = 1
 
 	if is_active:
-		_sb_tile.bg_color = UITheme.ACCENT_YELLOW
-		_sb_tile.border_color = Color(1.0, 0.94, 0.65, 0.8)
-		_sb_tile.set_border_width_all(2)
-		_sb_tile.shadow_color = Color(0, 0, 0, 0.35)
-		_sb_tile.shadow_size = 6
+		# Level Devil Active Target Room: Signal Crimson (#DF4A3E) + Warm Cream ink + Deep Ink 3px border
+		_sb_tile.bg_color = UITheme.ACCENT_CRIMSON
+		_sb_tile.border_color = UITheme.BG_DARKEST
+		_sb_tile.set_border_width_all(3)
+		_sb_tile.border_width_bottom = 5
+		_sb_tile.shadow_color = UITheme.BG_DARKEST
 		ctrl.draw_style_box(_sb_tile, r)
-		UITheme.draw_vault_door_emblem(ctrl, Vector2(r.end.x - 22.0 * s, 26.0 * s), 24.0 * s, UITheme.BG_DARKEST, UITheme.BG_SECONDARY, UITheme.ACCENT_YELLOW)
-		ctrl.draw_string(UITheme.font_display(), Vector2(12.0 * s, 33.0 * s), num_str, HORIZONTAL_ALIGNMENT_LEFT, 60.0 * s, maxi(18, int(roundf(25.0 * s))), UITheme.BG_DARKEST)
-		ctrl.draw_string(UITheme.get_font(900, 1), Vector2(12.0 * s, r.end.y - 13.0 * s), lv_title, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24.0 * s, maxi(10, int(roundf(11.5 * s))), UITheme.BG_DARKEST)
+		ctrl.draw_string(UITheme.font_display(), Vector2(12.0 * s, 34.0 * s), num_str, HORIZONTAL_ALIGNMENT_LEFT, 60.0 * s, maxi(18, int(roundf(25.0 * s))), UITheme.TEXT_MAIN)
+		ctrl.draw_string(UITheme.get_font(900, 1), Vector2(0.0, 26.0 * s), "PLAY ▶", HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0 * s, maxi(9, int(roundf(10.5 * s))), UITheme.ACCENT_YELLOW)
+		ctrl.draw_string(UITheme.get_font(800, 1), Vector2(12.0 * s, r.end.y - 12.0 * s), lv_title, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24.0 * s, maxi(10, int(roundf(11.0 * s))), UITheme.TEXT_MAIN)
 	elif is_cleared:
-		_sb_tile.bg_color = UITheme.BG_SECONDARY
-		_sb_tile.border_color = Color(0.133, 0.773, 0.369, 0.72)
-		_sb_tile.set_border_width_all(1)
-		_sb_tile.shadow_color = Color(0, 0, 0, 0.3)
-		_sb_tile.shadow_size = 4
+		# Level Devil Cleared Room: Signal Amber (#F4B829) + Deep Ink text + ✓ badge
+		_sb_tile.bg_color = UITheme.ACCENT_YELLOW
+		_sb_tile.border_color = UITheme.BG_DARKEST
+		_sb_tile.set_border_width_all(3)
+		_sb_tile.border_width_bottom = 5
+		_sb_tile.shadow_color = UITheme.BG_DARKEST
 		ctrl.draw_style_box(_sb_tile, r)
-		UITheme.draw_vault_door_emblem(ctrl, Vector2(r.position.x + 22.0 * s, 25.0 * s), 20.0 * s, UITheme.ACCENT_LIME, UITheme.BG_DARKEST, UITheme.ACCENT_LIME)
-		ctrl.draw_string(UITheme.font_display(), Vector2(36.0 * s, 32.0 * s), num_str, HORIZONTAL_ALIGNMENT_LEFT, 54.0 * s, maxi(17, int(roundf(23.0 * s))), UITheme.TEXT_MAIN)
+		ctrl.draw_string(UITheme.font_display(), Vector2(12.0 * s, 34.0 * s), num_str, HORIZONTAL_ALIGNMENT_LEFT, 60.0 * s, maxi(18, int(roundf(24.0 * s))), UITheme.TEXT_INK)
 		var chk_txt: String = ("✓ %.1fs" % (float(best_ms) / 1000.0)) if best_ms > 0 else "✓ CLEAR"
-		ctrl.draw_string(UITheme.get_font(900, 1), Vector2(0.0, 25.0 * s), chk_txt, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0 * s, maxi(9, int(roundf(10.5 * s))), UITheme.ACCENT_LIME)
-		ctrl.draw_string(UITheme.get_font(700, 0), Vector2(12.0 * s, r.end.y - 13.0 * s), lv_title, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24.0 * s, maxi(10, int(roundf(11.0 * s))), UITheme.TEXT_SECONDARY)
+		ctrl.draw_string(UITheme.get_font(900, 1), Vector2(0.0, 26.0 * s), chk_txt, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0 * s, maxi(9, int(roundf(10.5 * s))), UITheme.TEXT_INK)
+		ctrl.draw_string(UITheme.get_font(800, 0), Vector2(12.0 * s, r.end.y - 12.0 * s), lv_title, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24.0 * s, maxi(10, int(roundf(11.0 * s))), UITheme.TEXT_INK)
 	elif is_unlocked:
-		_sb_tile.bg_color = UITheme.BG_SECONDARY
-		_sb_tile.border_color = UITheme.HAIRLINE_LIGHT
-		_sb_tile.set_border_width_all(1)
-		_sb_tile.shadow_color = Color(0, 0, 0, 0.3)
-		_sb_tile.shadow_size = 4
+		# Level Devil Open Room: Warm Cream (#FBF8F0) + Deep Ink text
+		_sb_tile.bg_color = UITheme.ESPRESSO_BTN
+		_sb_tile.border_color = UITheme.BG_DARKEST
+		_sb_tile.set_border_width_all(3)
+		_sb_tile.border_width_bottom = 5
+		_sb_tile.shadow_color = UITheme.BG_DARKEST
 		ctrl.draw_style_box(_sb_tile, r)
-		UITheme.draw_vault_door_emblem(ctrl, Vector2(r.position.x + 22.0 * s, 25.0 * s), 20.0 * s, UITheme.ACCENT_YELLOW, UITheme.BG_DARKEST, UITheme.ACCENT_YELLOW)
-		ctrl.draw_string(UITheme.font_display(), Vector2(36.0 * s, 32.0 * s), num_str, HORIZONTAL_ALIGNMENT_LEFT, 54.0 * s, maxi(17, int(roundf(23.0 * s))), UITheme.TEXT_MAIN)
-		ctrl.draw_string(UITheme.get_font(900, 1), Vector2(0.0, 25.0 * s), "OPEN", HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0 * s, maxi(9, int(roundf(10.5 * s))), UITheme.ACCENT_YELLOW)
-		ctrl.draw_string(UITheme.get_font(700, 0), Vector2(12.0 * s, r.end.y - 13.0 * s), lv_title, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24.0 * s, maxi(10, int(roundf(11.0 * s))), UITheme.TEXT_SECONDARY)
+		ctrl.draw_string(UITheme.font_display(), Vector2(12.0 * s, 34.0 * s), num_str, HORIZONTAL_ALIGNMENT_LEFT, 60.0 * s, maxi(18, int(roundf(24.0 * s))), UITheme.TEXT_INK)
+		ctrl.draw_string(UITheme.get_font(900, 1), Vector2(0.0, 26.0 * s), "OPEN", HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0 * s, maxi(9, int(roundf(10.5 * s))), UITheme.ACCENT_CRIMSON)
+		ctrl.draw_string(UITheme.get_font(700, 0), Vector2(12.0 * s, r.end.y - 12.0 * s), lv_title, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24.0 * s, maxi(10, int(roundf(11.0 * s))), Color("#4A4452"))
 	else:
+		# Level Devil Locked Room: Warm Muted Stone (#B4AC96) + Padlock
 		_sb_tile.bg_color = UITheme.LOCKED_BG
-		_sb_tile.border_color = UITheme.LOCKED_BORDER
-		_sb_tile.set_border_width_all(1)
-		_sb_tile.shadow_size = 0
+		_sb_tile.border_color = UITheme.BG_DARKEST
+		_sb_tile.set_border_width_all(3)
+		_sb_tile.border_width_bottom = 4
+		_sb_tile.shadow_color = Color(0.086, 0.078, 0.102, 0.45)
 		ctrl.draw_style_box(_sb_tile, r)
-		ctrl.draw_string(UITheme.font_display(), Vector2(12.0 * s, 32.0 * s), num_str, HORIZONTAL_ALIGNMENT_LEFT, 56.0 * s, maxi(17, int(roundf(22.0 * s))), Color(UITheme.LOCKED.r, UITheme.LOCKED.g, UITheme.LOCKED.b, 0.72))
-		UITheme.draw_padlock_icon(ctrl, Vector2(r.end.x - 20.0 * s, 22.0 * s), 17.0 * s, Color(UITheme.LOCKED.r, UITheme.LOCKED.g, UITheme.LOCKED.b, 0.72))
-		ctrl.draw_string(UITheme.get_font(600, 0), Vector2(12.0 * s, r.end.y - 13.0 * s), lv_title, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24.0 * s, maxi(10, int(roundf(11.0 * s))), Color(UITheme.LOCKED.r, UITheme.LOCKED.g, UITheme.LOCKED.b, 0.55))
+		ctrl.draw_string(UITheme.font_display(), Vector2(12.0 * s, 34.0 * s), num_str, HORIZONTAL_ALIGNMENT_LEFT, 56.0 * s, maxi(17, int(roundf(22.0 * s))), Color(0.086, 0.078, 0.102, 0.60))
+		UITheme.draw_padlock_icon(ctrl, Vector2(r.end.x - 20.0 * s, 23.0 * s), 17.0 * s, Color(0.086, 0.078, 0.102, 0.72))
+		ctrl.draw_string(UITheme.get_font(700, 0), Vector2(12.0 * s, r.end.y - 12.0 * s), lv_title, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 24.0 * s, maxi(10, int(roundf(10.5 * s))), Color(0.086, 0.078, 0.102, 0.56))
 
 # ==============================================================================
-# CHARACTERS — 5 Illuminated Pedestals (One-Tap Equip for Unlocked Runners)
+# CHARACTERS — Level Devil Split Runner Roster (All 5 Unlocked) + Particle Trail Customizer
 # ==============================================================================
 func _build_characters_ui() -> void:
 	_clear_modal_content()
@@ -792,28 +787,37 @@ func _build_characters_ui() -> void:
 	hdr.add_child(_make_back_button(s))
 
 	var title_lbl := Label.new()
-	title_lbl.text = "CHARACTERS"
+	title_lbl.text = "SELECT RUNNER"
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	UITheme.apply_label(title_lbl, maxi(20, int(roundf(28.0 * s))), UITheme.TEXT_INK, 900, 3)
+	UITheme.apply_label(title_lbl, maxi(20, int(roundf(26.0 * s))), UITheme.TEXT_INK, 900, 3)
 	hdr.add_child(title_lbl)
 
+	var count_badge := PanelContainer.new()
+	count_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	count_badge.add_theme_stylebox_override("panel", UITheme.make_stylebox(UITheme.BG_DARKEST, UITheme.BG_DARKEST, 2, int(roundf(12.0 * s)), int(roundf(6.0 * s)), 4, 2))
 	var count_lbl := Label.new()
-	count_lbl.text = "5 / 5 UNLOCKED"
-	count_lbl.custom_minimum_size = Vector2(maxf(112.0, 146.0 * s), 0.0)
-	count_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	count_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	UITheme.apply_label(count_lbl, maxi(12, int(roundf(14.0 * s))), UITheme.TEXT_INK, 900, 1)
-	hdr.add_child(count_lbl)
+	count_lbl.text = "05 / 05 UNLOCKED"
+	UITheme.apply_label(count_lbl, maxi(11, int(roundf(13.0 * s))), UITheme.ACCENT_YELLOW, 900, 1)
+	count_badge.add_child(count_lbl)
+	hdr.add_child(count_badge)
 
-	# 2. 5 Illuminated Pedestals Row (All 5 original characters unlocked from the start)
-	var cards_row := HBoxContainer.new()
-	cards_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	cards_row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	cards_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	cards_row.add_theme_constant_override("separation", int(roundf(maxf(10.0, 16.0 * s))))
-	modal_content.add_child(cards_row)
+	# 2. Split 2-Column Landscape Stage: Left = 5 Unlocked Runners, Right = Dark Charcoal Inspector + Dash/Jump FX Customizer
+	var split := HBoxContainer.new()
+	split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	split.add_theme_constant_override("separation", int(roundf(maxf(14.0, 22.0 * s))))
+	modal_content.add_child(split)
+
+	var left_grid := GridContainer.new()
+	left_grid.columns = 2
+	left_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left_grid.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	left_grid.size_flags_stretch_ratio = 1.15
+	left_grid.add_theme_constant_override("h_separation", int(roundf(maxf(10.0, 14.0 * s))))
+	left_grid.add_theme_constant_override("v_separation", int(roundf(maxf(10.0, 12.0 * s))))
+	split.add_child(left_grid)
 
 	var preview_char_data: Dictionary = LevelDatabase.get_character_by_id(_preview_character_id)
 
@@ -830,69 +834,57 @@ func _build_characters_ui() -> void:
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		card.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		if equipped:
-			UITheme.style_panel(card, UITheme.BG_SECONDARY, UITheme.ACCENT_YELLOW, 2, int(roundf(12.0 * s)), int(roundf(14.0 * s)), 16)
-		elif focused:
-			UITheme.style_panel(card, UITheme.BG_SECONDARY, UITheme.HAIRLINE_LIGHT, 2, int(roundf(12.0 * s)), int(roundf(14.0 * s)), 16)
-		else:
-			UITheme.style_panel(card, UITheme.BG_PRIMARY, UITheme.HAIRLINE, 1, int(roundf(12.0 * s)), int(roundf(14.0 * s)), 16)
+		var card_bg: Color = UITheme.ACCENT_YELLOW if equipped else UITheme.ESPRESSO_BTN
+		UITheme.style_panel(card, card_bg, UITheme.BG_DARKEST, 3, int(roundf(12.0 * s)), int(roundf(10.0 * s)), 4)
 
-		var cv := VBoxContainer.new()
-		cv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cv.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		cv.alignment = BoxContainer.ALIGNMENT_CENTER
-		cv.add_theme_constant_override("separation", int(roundf(maxf(6.0, 10.0 * s))))
-		card.add_child(cv)
+		var row := HBoxContainer.new()
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		row.add_theme_constant_override("separation", int(roundf(maxf(10.0, 14.0 * s))))
+		card.add_child(row)
 
-		# Pedestal Status Badge
-		var tag := Label.new()
-		tag.text = "● EQUIPPED" if equipped else "READY"
-		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		var tag_col: Color = UITheme.ACCENT_YELLOW if equipped else UITheme.ACCENT_LIME
-		UITheme.apply_label(tag, maxi(10, int(roundf(12.0 * s))), tag_col, 900, 2)
-		cv.add_child(tag)
-
-		# Illuminated Frameless Pedestal Stage
 		var spr := Control.new()
-		spr.custom_minimum_size = Vector2(maxf(88.0, 130.0 * s), maxf(104.0, 158.0 * s))
-		spr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		spr.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		var spr_dim: float = maxf(64.0, 78.0 * s)
+		spr.custom_minimum_size = Vector2(spr_dim, spr_dim)
+		spr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		var cap_cid: String = cid
 		var cap_eq: bool = equipped
-		var cap_foc: bool = focused
 		spr.draw.connect(func():
 			var r_s := Rect2(Vector2.ZERO, spr.size)
-			var cx_p: float = r_s.size.x * 0.5
-			var floor_p: float = r_s.size.y * 0.86
-			if cap_eq or cap_foc:
-				spr.draw_circle(Vector2(cx_p, r_s.size.y * 0.50), minf(r_s.size.x, r_s.size.y) * 0.42, Color(UITheme.ACCENT_YELLOW.r, UITheme.ACCENT_YELLOW.g, UITheme.ACCENT_YELLOW.b, 0.12 if cap_eq else 0.06))
-			# Sleek pedestal sill line
-			var beam_col: Color = UITheme.ACCENT_YELLOW if cap_eq else UITheme.HAIRLINE_LIGHT
-			spr.draw_rect(Rect2(r_s.size.x * 0.18, floor_p, r_s.size.x * 0.64, 3.0), beam_col)
-
-			var psc: float = clampf(minf(r_s.size.x / 18.0, r_s.size.y / 24.5), 2.5, 4.8)
-			var hop: float = -absf(sin(_bg_time * 4.5)) * 4.0 * s if (cap_eq and not SettingsManager.reduced_motion) else 0.0
+			spr.draw_rect(r_s, UITheme.BG_PARCHMENT)
+			spr.draw_rect(r_s, UITheme.BG_DARKEST, false, 2.0)
+			var psc: float = clampf(minf(r_s.size.x / 20.0, r_s.size.y / 26.0), 1.8, 3.0)
+			var hop: float = -absf(sin(_bg_time * 4.5)) * 2.5 * s if (cap_eq and not SettingsManager.reduced_motion) else 0.0
 			var px0: float = (r_s.size.x - 16.0 * psc) * 0.5
-			var py0: float = floor_p - 22.0 * psc + hop
+			var py0: float = (r_s.size.y - 22.0 * psc) * 0.58 + hop
 			spr.draw_set_transform(Vector2(px0, py0), 0.0, Vector2(psc, psc))
-			CharacterSpriteDrawer.draw_character(spr, cap_cid, 0.0, 0.0, 16.0, 22.0, 1, _bg_time, cap_eq or cap_foc, true)
+			CharacterSpriteDrawer.draw_character(spr, cap_cid, 0.0, 0.0, 16.0, 22.0, 1, _bg_time, cap_eq, true)
 			spr.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		)
 		_character_portraits.append(spr)
-		cv.add_child(spr)
+		row.add_child(spr)
+
+		var meta_v := VBoxContainer.new()
+		meta_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		meta_v.alignment = BoxContainer.ALIGNMENT_CENTER
+		meta_v.add_theme_constant_override("separation", 4)
+		row.add_child(meta_v)
 
 		var name_l := Label.new()
 		name_l.text = cname
-		name_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		UITheme.apply_label(name_l, maxi(15, int(roundf(20.0 * s))), UITheme.TEXT_MAIN, 900, 2)
-		cv.add_child(name_l)
+		UITheme.apply_label(name_l, maxi(15, int(roundf(19.0 * s))), UITheme.TEXT_INK, 900, 2)
+		meta_v.add_child(name_l)
 
 		var sub_l := Label.new()
 		sub_l.text = crole
-		sub_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		sub_l.clip_text = true
-		UITheme.apply_label(sub_l, maxi(10, int(roundf(12.0 * s))), UITheme.ACCENT_YELLOW if equipped else UITheme.TEXT_SECONDARY, 700, 0)
-		cv.add_child(sub_l)
+		UITheme.apply_label(sub_l, maxi(10, int(roundf(11.5 * s))), Color("#4A4452") if not equipped else UITheme.TEXT_INK, 700, 0)
+		meta_v.add_child(sub_l)
+
+		var tag_l := Label.new()
+		tag_l.text = "● EQUIPPED" if equipped else "UNLOCKED"
+		UITheme.apply_label(tag_l, maxi(9, int(roundf(11.0 * s))), UITheme.ACCENT_CRIMSON if equipped else Color("#5C5566"), 900, 1)
+		meta_v.add_child(tag_l)
 
 		card.gui_input.connect(func(ev: InputEvent):
 			if (ev is InputEventScreenTouch and (ev as InputEventScreenTouch).pressed) or (ev is InputEventMouseButton and (ev as InputEventMouseButton).pressed and (ev as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT):
@@ -902,55 +894,157 @@ func _build_characters_ui() -> void:
 				_refresh_labels()
 				_build_characters_ui()
 		)
-		cards_row.add_child(card)
+		left_grid.add_child(card)
 
-	# 3. Bottom Runner Info & Action Spotlight Bar
-	var bar := PanelContainer.new()
-	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UITheme.style_panel(bar, UITheme.BG_PRIMARY, UITheme.HAIRLINE_LIGHT, 1, int(roundf(18.0 * s)), int(roundf(12.0 * s)), 14)
-	modal_content.add_child(bar)
+	# Right Column: Dark Charcoal Inspector + Live Animated FX Preview + Dash/Jump FX Color Pickers
+	var inspector := PanelContainer.new()
+	inspector.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inspector.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	inspector.size_flags_stretch_ratio = 0.95
+	UITheme.style_panel(inspector, UITheme.BG_PRIMARY, UITheme.BG_DARKEST, 3, int(roundf(16.0 * s)), int(roundf(14.0 * s)), 4)
+	split.add_child(inspector)
 
-	var bh := HBoxContainer.new()
-	bh.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bh.add_theme_constant_override("separation", int(roundf(16.0 * s)))
-	bar.add_child(bh)
+	var insp_v := VBoxContainer.new()
+	insp_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	insp_v.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	insp_v.add_theme_constant_override("separation", int(roundf(maxf(8.0, 10.0 * s))))
+	inspector.add_child(insp_v)
 
 	var p_cid: String = str(preview_char_data.get("id", "char_niko"))
-	var p_eq: bool = (p_cid == ProgressManager.selected_character_id)
+	var p_name: String = str(preview_char_data.get("name", "Niko")).to_upper()
 
-	var info_v := VBoxContainer.new()
-	info_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	info_v.alignment = BoxContainer.ALIGNMENT_CENTER
-	info_v.add_theme_constant_override("separation", 3)
-	bh.add_child(info_v)
+	var top_info := HBoxContainer.new()
+	top_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_info.add_theme_constant_override("separation", 10)
+	insp_v.add_child(top_info)
+
+	var text_v := VBoxContainer.new()
+	text_v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text_v.add_theme_constant_override("separation", 2)
+	top_info.add_child(text_v)
 
 	var p_title := Label.new()
-	p_title.text = "%s  ·  %s" % [str(preview_char_data.get("name", "Niko")).to_upper(), str(preview_char_data.get("role", "Balanced Runner")).to_upper()]
-	UITheme.apply_label(p_title, maxi(14, int(roundf(18.0 * s))), UITheme.ACCENT_YELLOW, 900, 1)
-	info_v.add_child(p_title)
+	p_title.text = p_name
+	UITheme.apply_label(p_title, maxi(18, int(roundf(22.0 * s))), UITheme.ACCENT_YELLOW, 900, 2)
+	text_v.add_child(p_title)
 
 	var p_desc := Label.new()
 	p_desc.text = str(preview_char_data.get("abilityDesc", "Agile vault runner."))
 	p_desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	UITheme.apply_label(p_desc, maxi(12, int(roundf(14.0 * s))), UITheme.TEXT_MAIN, 600, 0)
-	info_v.add_child(p_desc)
+	UITheme.apply_label(p_desc, maxi(11, int(roundf(12.5 * s))), UITheme.TEXT_SECONDARY, 600, 0)
+	text_v.add_child(p_desc)
 
+	# Live Animated Runner + Particle Trail FX Preview Stage
+	var fx_stage := Control.new()
+	fx_stage.custom_minimum_size = Vector2(0.0, maxf(76.0, 96.0 * s))
+	fx_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fx_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var cap_prev_cid: String = p_cid
+	fx_stage.draw.connect(func():
+		var rs := Rect2(Vector2.ZERO, fx_stage.size)
+		fx_stage.draw_rect(rs, UITheme.BG_PARCHMENT)
+		var fl_y: float = rs.size.y * 0.78
+		fx_stage.draw_rect(Rect2(0.0, fl_y, rs.size.x, rs.size.y - fl_y), UITheme.BG_DARKEST)
+		var cyc: float = fposmod(_bg_time * 1.15, 2.0)
+		var is_jumping_demo: bool = cyc >= 1.15
+		var jump_t: float = clampf((cyc - 1.15) / 0.75, 0.0, 1.0) if is_jumping_demo else 0.0
+		var hop_y: float = sin(jump_t * PI) * (rs.size.y * 0.34) if (is_jumping_demo and not SettingsManager.reduced_motion) else 0.0
+		var rx_c: float = rs.size.x * 0.62
+		var psc: float = clampf(rs.size.y / 38.0, 1.8, 3.0)
+		var dash_c := Color(SettingsManager.dash_fx_color)
+		var jump_c := Color(SettingsManager.jump_fx_color)
+		# Live Dash / Run FX trailing pixels behind runner
+		for di in range(5):
+			var phase: float = fposmod(_bg_time * 3.0 + float(di) * 0.20, 1.0)
+			var dx_p: float = rx_c - (12.0 + phase * rs.size.x * 0.42)
+			var dy_p: float = (fl_y - 10.0 * psc - hop_y * 0.5) + sin(float(di) * 2.1 + _bg_time * 6.0) * 5.0
+			var sz_p: float = maxf(3.0, (7.5 - phase * 4.5) * s)
+			fx_stage.draw_rect(Rect2(dx_p, dy_p, sz_p, sz_p), Color(dash_c.r, dash_c.g, dash_c.b, 1.0 - phase * 0.78))
+		# Live Jump FX burst particles near launch/landing
+		var burst_t: float = fposmod(cyc - 1.15, 2.0) if is_jumping_demo else (cyc + 0.85)
+		if burst_t >= 0.0 and burst_t <= 0.55:
+			var bt: float = burst_t / 0.55
+			for ji in range(6):
+				var ang: float = -PI * 0.15 - float(ji) * (PI * 0.70 / 5.0)
+				var dist: float = (8.0 + bt * 34.0) * s
+				var jx: float = rx_c + cos(ang) * dist
+				var jy: float = fl_y - 4.0 + sin(ang) * dist * 0.75
+				var jsz: float = maxf(3.0, (7.0 - bt * 4.0) * s)
+				var jc: Color = UITheme.TEXT_MAIN if (ji % 3 == 0) else jump_c
+				fx_stage.draw_rect(Rect2(jx - jsz * 0.5, jy - jsz * 0.5, jsz, jsz), Color(jc.r, jc.g, jc.b, 1.0 - bt * 0.85))
+		var rx0: float = rx_c - 8.0 * psc
+		var ry0: float = fl_y - 22.0 * psc - hop_y
+		fx_stage.draw_set_transform(Vector2(rx0, ry0), 0.0, Vector2(psc, psc))
+		CharacterSpriteDrawer.draw_character(fx_stage, cap_prev_cid, 0.0, 0.0, 16.0, 22.0, 1, _bg_time, true, not is_jumping_demo)
+		fx_stage.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		fx_stage.draw_rect(rs, UITheme.BG_DARKEST, false, 3.0)
+	)
+	_character_portraits.append(fx_stage)
+	insp_v.add_child(fx_stage)
+
+	# Particle Trail Customizer: DASH / RUN FX + JUMP FX color swatch rows
+	insp_v.add_child(_build_trail_fx_picker_row("DASH / RUN FX", SettingsManager.dash_fx_color, s, func(hex_col: String):
+		AudioManager.play_sfx("ui_click")
+		SettingsManager.set_trail_fx_colors(hex_col, SettingsManager.jump_fx_color, true)
+		_build_characters_ui()
+	))
+	insp_v.add_child(_build_trail_fx_picker_row("JUMP FX", SettingsManager.jump_fx_color, s, func(hex_col: String):
+		AudioManager.play_sfx("ui_click")
+		SettingsManager.set_trail_fx_colors(SettingsManager.dash_fx_color, hex_col, true)
+		_build_characters_ui()
+	))
+
+	# Bottom Signal Crimson CTA: PLAY AS <NAME>
 	var act_btn := Button.new()
-	act_btn.custom_minimum_size = Vector2(maxf(158.0, 210.0 * s), maxf(44.0, 50.0 * s))
-	act_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	if p_eq:
-		act_btn.text = "✓  ACTIVE"
-		UITheme.style_state_button(act_btn, UITheme.ACCENT_LIME, UITheme.ACCENT_LIME, UITheme.BG_DARKEST, UITheme.ACCENT_LIME, 1, maxi(14, int(roundf(16.0 * s))), 900, 10, 0)
-	else:
-		act_btn.text = "EQUIP RUNNER"
-		UITheme.style_primary_button(act_btn, maxi(14, int(roundf(16.0 * s))))
-		act_btn.pressed.connect(func():
-			if ProgressManager.select_character(p_cid):
-				AudioManager.play_sfx("ui_click")
-				_refresh_labels()
-				_build_characters_ui()
+	act_btn.text = "PLAY AS %s" % p_name
+	act_btn.custom_minimum_size = Vector2(0.0, maxf(50.0, 58.0 * s))
+	act_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UITheme.style_primary_button(act_btn, maxi(15, int(roundf(18.0 * s))))
+	act_btn.pressed.connect(func():
+		ProgressManager.select_character(p_cid)
+		_refresh_labels()
+		_on_play_pressed()
+	)
+	insp_v.add_child(act_btn)
+
+func _build_trail_fx_picker_row(label_txt: String, active_hex: String, s: float, on_pick: Callable) -> VBoxContainer:
+	var wrap := VBoxContainer.new()
+	wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	wrap.add_theme_constant_override("separation", 6)
+
+	var lbl := Label.new()
+	lbl.text = label_txt
+	UITheme.apply_label(lbl, maxi(11, int(roundf(12.5 * s))), UITheme.TEXT_MAIN, 900, 1)
+	wrap.add_child(lbl)
+
+	var sw_row := HBoxContainer.new()
+	sw_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sw_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	sw_row.add_theme_constant_override("separation", int(roundf(maxf(8.0, 10.0 * s))))
+	wrap.add_child(sw_row)
+
+	var clean_active: String = active_hex.strip_edges().to_upper()
+	var sw_dim: float = clampf(44.0 * s, 36.0, 52.0)
+	for preset in SaveManagerSingleton.VALID_TRAIL_FX_COLORS:
+		var hex_val: String = str(preset["hex"]).to_upper()
+		var is_sel: bool = (hex_val == clean_active)
+		var sw_btn := Button.new()
+		sw_btn.custom_minimum_size = Vector2(sw_dim, sw_dim)
+		sw_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		sw_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		sw_btn.tooltip_text = str(preset["label"])
+		sw_btn.text = "✓" if is_sel else ""
+		var col := Color(hex_val)
+		var check_fg: Color = UITheme.TEXT_INK if (col.get_luminance() > 0.55) else UITheme.TEXT_MAIN
+		var is_dark_swatch: bool = col.get_luminance() < 0.08
+		var border_c: Color = UITheme.TEXT_MAIN if is_sel else (Color("#5A5463") if is_dark_swatch else UITheme.BG_DARKEST)
+		UITheme.style_state_button(sw_btn, col, col.lightened(0.08), check_fg, border_c, 3 if is_sel else 2, maxi(13, int(roundf(16.0 * s))), 900, 5, 3)
+		var cap_hex: String = hex_val
+		sw_btn.pressed.connect(func():
+			on_pick.call(cap_hex)
 		)
-	bh.add_child(act_btn)
+		sw_row.add_child(sw_btn)
+	return wrap
 
 # ==============================================================================
 # PROGRESS / STATS DASHBOARD
@@ -1058,21 +1152,21 @@ func _build_progress_ui() -> void:
 
 	var cont_btn := Button.new()
 	cont_btn.text = "CONTINUE LEVEL %02d · %s  ▶" % [rec_num, rec_title]
-	cont_btn.custom_minimum_size = Vector2(maxf(280.0, 380.0 * s), maxf(48.0, 58.0 * s))
+	cont_btn.custom_minimum_size = Vector2(maxf(320.0, 420.0 * s), maxf(54.0, 64.0 * s))
 	cont_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	UITheme.style_primary_button(cont_btn, maxi(14, int(roundf(18.0 * s))))
+	UITheme.style_primary_button(cont_btn, maxi(16, int(roundf(20.0 * s))))
 	cont_btn.pressed.connect(func():
 		_transition_to_level(rec_id)
 	)
 	body_v.add_child(cont_btn)
 
 # ==============================================================================
-# SETTINGS MODAL
+# SETTINGS MODAL (Full-Width Thumb-Friendly Landscape Cards)
 # ==============================================================================
 func _build_settings_ui() -> void:
 	_clear_modal_content()
 	var vp: Vector2 = get_viewport_rect().size
-	var s: float = clampf(minf(vp.x / 1280.0, vp.y / 720.0), 0.56, 1.35)
+	var s: float = clampf(minf(vp.x / 1280.0, vp.y / 720.0), 0.56, 1.45)
 
 	var hdr := HBoxContainer.new()
 	hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1084,13 +1178,13 @@ func _build_settings_ui() -> void:
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	UITheme.apply_label(title_lbl, maxi(20, int(roundf(28.0 * s))), UITheme.TEXT_INK, 900, 3)
+	UITheme.apply_label(title_lbl, maxi(22, int(roundf(30.0 * s))), UITheme.TEXT_INK, 900, 3)
 	hdr.add_child(title_lbl)
 
 	var stats_btn := Button.new()
 	stats_btn.text = "STATS"
-	stats_btn.custom_minimum_size = Vector2(maxf(84.0, 106.0 * s), maxf(40.0, 46.0 * s))
-	UITheme.style_secondary_button(stats_btn, maxi(13, int(roundf(14.5 * s))), UITheme.BG_DARKEST)
+	stats_btn.custom_minimum_size = Vector2(maxf(104.0, 126.0 * s), maxf(46.0, 54.0 * s))
+	UITheme.style_secondary_button(stats_btn, maxi(14, int(roundf(16.0 * s))), UITheme.BG_DARKEST)
 	stats_btn.pressed.connect(_on_progress_pressed)
 	hdr.add_child(stats_btn)
 
@@ -1106,8 +1200,9 @@ func _build_settings_ui() -> void:
 	scroll.add_child(center)
 
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(clampf(960.0 * s, 540.0, vp.x - 56.0), 0.0)
-	UITheme.style_panel(card, UITheme.BG_PRIMARY, UITheme.ACCENT_YELLOW, 2, int(roundf(22.0 * s)), int(roundf(18.0 * s)), 14)
+	card.custom_minimum_size = Vector2(clampf(minf(vp.x * 0.78, 880.0 * maxf(0.86, s)), 560.0, minf(900.0, vp.x - 44.0)), 0.0)
+	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	UITheme.style_panel(card, UITheme.BG_PRIMARY, UITheme.BG_DARKEST, 3, int(roundf(22.0 * s)), int(roundf(18.0 * s)), 6)
 	center.add_child(card)
 
 	var box := VBoxContainer.new()

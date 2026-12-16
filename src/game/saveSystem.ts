@@ -62,6 +62,45 @@ export const VALID_CHARACTER_IDS: readonly CharacterId[] = [
   'char_echo',
 ];
 
+export interface TrailFxColorPreset {
+  id: string;
+  label: string;
+  hex: string;
+}
+
+export const DEFAULT_DASH_FX_COLOR = '#F4B829';
+export const DEFAULT_JUMP_FX_COLOR = '#DF4A3E';
+
+export const TRAIL_FX_COLOR_PRESETS: readonly TrailFxColorPreset[] = [
+  { id: 'amber', label: 'Amber', hex: '#F4B829' },
+  { id: 'crimson', label: 'Crimson', hex: '#DF4A3E' },
+  { id: 'cyan', label: 'Cyan', hex: '#38BDF8' },
+  { id: 'mint', label: 'Mint', hex: '#22C55E' },
+  { id: 'flare', label: 'Flare', hex: '#FB923C' },
+  { id: 'cream', label: 'Cream', hex: '#FBF8F0' },
+  { id: 'ink', label: 'Ink', hex: '#16141A' },
+];
+
+export function isZeroPurpleHex(hex: string): boolean {
+  const m = /^#([0-9A-F]{6})$/i.exec(hex.trim());
+  if (!m) return false;
+  const r = parseInt(m[1].slice(0, 2), 16) / 255;
+  const g = parseInt(m[1].slice(2, 4), 16) / 255;
+  const b = parseInt(m[1].slice(4, 6), 16) / 255;
+  return !(r > 0.25 && b > 0.25 && g < Math.min(r, b) * 0.72);
+}
+
+export function sanitizeTrailFxColor(raw: unknown, fallback: string): string {
+  if (typeof raw !== 'string') return fallback;
+  let normalized = raw.trim().toUpperCase();
+  if (/^[0-9A-F]{6}$/.test(normalized)) {
+    normalized = `#${normalized}`;
+  }
+  if (!/^#[0-9A-F]{6}$/.test(normalized)) return fallback;
+  if (!isZeroPurpleHex(normalized)) return fallback;
+  return normalized;
+}
+
 export const VALID_WORLD_IDS: readonly WorldId[] = [
   'world_01',
   'world_02',
@@ -444,6 +483,8 @@ export function createDefaultSettings(): GameSettings {
     button_opacity: 0.8,
     swap_controls: false,
     controls: createDefaultControlsMap('standard', 1.0, 0.8),
+    dash_fx_color: DEFAULT_DASH_FX_COLOR,
+    jump_fx_color: DEFAULT_JUMP_FX_COLOR,
   };
 }
 
@@ -720,6 +761,14 @@ export function validateAndSanitizeSaveData(raw: unknown): SaveDataV1 {
     button_opacity: buttonOpacity,
     swap_controls: controlLayout === 'left_handed' ? true : swapControls,
     controls,
+    dash_fx_color: sanitizeTrailFxColor(
+      rawSettings.dash_fx_color,
+      DEFAULT_DASH_FX_COLOR
+    ),
+    jump_fx_color: sanitizeTrailFxColor(
+      rawSettings.jump_fx_color,
+      DEFAULT_JUMP_FX_COLOR
+    ),
   };
 
   return {

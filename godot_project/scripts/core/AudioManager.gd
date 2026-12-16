@@ -26,6 +26,24 @@ const LOBBY_MUSIC_CANDIDATE_PATHS: Array[String] = [
 	"res://assets/audio/lobby_music.wav"
 ]
 
+const JUMP_SFX_CANDIDATE_PATHS: Array[String] = [
+	"res://assets/audio/jump_sfx.ogg",
+	"res://assets/audio/jump_sfx.mp3",
+	"res://assets/audio/jump_sfx.wav"
+]
+
+const DEATH_SFX_CANDIDATE_PATHS: Array[String] = [
+	"res://assets/audio/death_sfx.ogg",
+	"res://assets/audio/death_sfx.mp3",
+	"res://assets/audio/death_sfx.wav"
+]
+
+const BUTTON_TAP_SFX_CANDIDATE_PATHS: Array[String] = [
+	"res://assets/audio/button_tap.ogg",
+	"res://assets/audio/button_tap.mp3",
+	"res://assets/audio/button_tap.wav"
+]
+
 var _players: Array[AudioStreamPlayer] = []
 var _music_player: AudioStreamPlayer = null
 var _streams: Dictionary = {}
@@ -35,6 +53,12 @@ var _cursor: int = 0
 var current_screen_context: String = "loading"
 var lobby_music_asset_ready: bool = false
 var lobby_music_asset_path: String = ""
+var custom_jump_sfx_ready: bool = false
+var custom_jump_sfx_path: String = ""
+var custom_death_sfx_ready: bool = false
+var custom_death_sfx_path: String = ""
+var custom_button_tap_sfx_ready: bool = false
+var custom_button_tap_sfx_path: String = ""
 var _app_audio_paused: bool = false
 var _music_fade_tween: Tween = null
 
@@ -55,11 +79,99 @@ func _ready() -> void:
 	add_child(_music_player)
 
 	_build_procedural_sfx()
+	load_custom_jump_sfx()
+	load_custom_death_sfx()
+	load_custom_button_tap_sfx()
 	reload_supplied_lobby_music()
 
 	if SettingsManager.has_signal("settings_changed"):
 		SettingsManager.settings_changed.connect(_on_settings_changed)
 	_sync_music_state(true)
+
+func _disable_stream_loop(stream: AudioStream) -> void:
+	if stream is AudioStreamWAV:
+		(stream as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_DISABLED
+	elif stream is AudioStreamOggVorbis:
+		(stream as AudioStreamOggVorbis).loop = false
+	elif stream is AudioStreamMP3:
+		(stream as AudioStreamMP3).loop = false
+
+func load_custom_jump_sfx() -> bool:
+	custom_jump_sfx_ready = false
+	custom_jump_sfx_path = ""
+	for path in JUMP_SFX_CANDIDATE_PATHS:
+		if ResourceLoader.exists(path):
+			var loaded: Resource = load(path)
+			if loaded is AudioStream:
+				var stream: AudioStream = loaded as AudioStream
+				_disable_stream_loop(stream)
+				_streams["jump"] = stream
+				custom_jump_sfx_ready = true
+				custom_jump_sfx_path = path
+				return true
+		if FileAccess.file_exists(path) and path.ends_with(".mp3"):
+			var raw_bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
+			if not raw_bytes.is_empty():
+				var mp3_stream := AudioStreamMP3.new()
+				mp3_stream.data = raw_bytes
+				mp3_stream.loop = false
+				_streams["jump"] = mp3_stream
+				custom_jump_sfx_ready = true
+				custom_jump_sfx_path = path
+				return true
+	return false
+
+func load_custom_death_sfx() -> bool:
+	custom_death_sfx_ready = false
+	custom_death_sfx_path = ""
+	for path in DEATH_SFX_CANDIDATE_PATHS:
+		if ResourceLoader.exists(path):
+			var loaded: Resource = load(path)
+			if loaded is AudioStream:
+				var stream: AudioStream = loaded as AudioStream
+				_disable_stream_loop(stream)
+				_streams["player_death"] = stream
+				custom_death_sfx_ready = true
+				custom_death_sfx_path = path
+				return true
+		if FileAccess.file_exists(path) and path.ends_with(".mp3"):
+			var raw_bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
+			if not raw_bytes.is_empty():
+				var mp3_stream := AudioStreamMP3.new()
+				mp3_stream.data = raw_bytes
+				mp3_stream.loop = false
+				_streams["player_death"] = mp3_stream
+				custom_death_sfx_ready = true
+				custom_death_sfx_path = path
+				return true
+	return false
+
+func load_custom_button_tap_sfx() -> bool:
+	custom_button_tap_sfx_ready = false
+	custom_button_tap_sfx_path = ""
+	for path in BUTTON_TAP_SFX_CANDIDATE_PATHS:
+		if ResourceLoader.exists(path):
+			var loaded: Resource = load(path)
+			if loaded is AudioStream:
+				var stream: AudioStream = loaded as AudioStream
+				_disable_stream_loop(stream)
+				_streams["ui_click"] = stream
+				_streams["ui_back"] = stream
+				custom_button_tap_sfx_ready = true
+				custom_button_tap_sfx_path = path
+				return true
+		if FileAccess.file_exists(path) and path.ends_with(".mp3"):
+			var raw_bytes: PackedByteArray = FileAccess.get_file_as_bytes(path)
+			if not raw_bytes.is_empty():
+				var mp3_stream := AudioStreamMP3.new()
+				mp3_stream.data = raw_bytes
+				mp3_stream.loop = false
+				_streams["ui_click"] = mp3_stream
+				_streams["ui_back"] = mp3_stream
+				custom_button_tap_sfx_ready = true
+				custom_button_tap_sfx_path = path
+				return true
+	return false
 
 func reload_supplied_lobby_music() -> bool:
 	_music_stream = null
@@ -213,7 +325,7 @@ func _sync_music_state(immediate: bool = false) -> void:
 func _build_procedural_sfx() -> void:
 	_streams["ui_click"] = _make_mechanical_click(920.0, 480.0, 0.032, 0.20, 0.10)
 	_streams["ui_back"] = _make_mechanical_click(620.0, 310.0, 0.042, 0.20, 0.08)
-	_streams["jump"] = _make_sweep(280.0, 580.0, 0.075, 0.24, 0.18, 9.0)
+	_streams["jump"] = _make_sweep(220.0, 860.0, 0.22, 0.28, 0.08, 4.5)
 	_streams["land"] = _make_sub_thud(155.0, 62.0, 0.038, 0.16, 0.12)
 	_streams["switch"] = _make_mechanical_clack(540.0, 860.0, 0.085, 0.22)
 	_streams["checkpoint"] = _make_vault_chime(523.25, 783.99, 0.16, 0.24)
@@ -419,6 +531,7 @@ func play_sfx(event_name: String) -> void:
 		var p: AudioStreamPlayer = _players[_cursor]
 		_cursor = (_cursor + 1) % _players.size()
 		p.stream = _streams[event_name]
+		p.pitch_scale = 0.94 if event_name == "ui_back" else 1.0
 		p.volume_db = linear_to_db(clampf(eff_sfx, 0.05, 1.0))
 		p.play()
 

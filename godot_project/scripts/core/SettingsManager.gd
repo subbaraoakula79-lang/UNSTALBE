@@ -34,6 +34,8 @@ var custom_left_pos: Array = [0.072, 0.862]
 var custom_right_pos: Array = [0.172, 0.862]
 var custom_jump_pos: Array = [0.916, 0.855]
 var controls: Dictionary = {}
+var dash_fx_color: String = SaveManagerSingleton.DEFAULT_DASH_FX_COLOR
+var jump_fx_color: String = SaveManagerSingleton.DEFAULT_JUMP_FX_COLOR
 var _sb_pad_ring: StyleBoxFlat = null
 var _sb_pad_body: StyleBoxFlat = null
 var _sb_pad_shadow: StyleBoxFlat = null
@@ -149,6 +151,10 @@ func apply_settings(s: Dictionary, persist: bool = true) -> void:
 	vibration_enabled = bool(s.get("vibration_enabled", vibration_enabled))
 	reduced_motion = bool(s.get("reduced_motion", reduced_motion))
 	touch_controls_visible = bool(s.get("touch_controls_visible", touch_controls_visible))
+	if s.has("dash_fx_color"):
+		dash_fx_color = SaveManager.sanitize_trail_color(s.get("dash_fx_color"), SaveManagerSingleton.DEFAULT_DASH_FX_COLOR)
+	if s.has("jump_fx_color"):
+		jump_fx_color = SaveManager.sanitize_trail_color(s.get("jump_fx_color"), SaveManagerSingleton.DEFAULT_JUMP_FX_COLOR)
 
 	var layout_changed_to_preset: bool = false
 	if s.has("control_layout"):
@@ -271,6 +277,13 @@ func reset_touch_controls(persist: bool = true) -> void:
 	s["custom_right_pos"] = defaults["custom_right_pos"].duplicate()
 	s["custom_jump_pos"] = defaults["custom_jump_pos"].duplicate()
 	s["controls"] = defaults["controls"].duplicate(true)
+	apply_settings(s, persist)
+
+
+func set_trail_fx_colors(new_dash_hex: String, new_jump_hex: String, persist: bool = true) -> void:
+	var s: Dictionary = to_dictionary()
+	s["dash_fx_color"] = SaveManager.sanitize_trail_color(new_dash_hex, dash_fx_color)
+	s["jump_fx_color"] = SaveManager.sanitize_trail_color(new_jump_hex, jump_fx_color)
 	apply_settings(s, persist)
 
 
@@ -484,7 +497,7 @@ func hit_test_touch_pad(pos: Vector2, rect: Rect2, shape: String, slop: float = 
 	return true
 
 
-## High-Visibility Espresso & Golden Vault Floating Touch Pad Renderer matching Web 1:1
+## Level Devil Flat-Tactile Floating Touch Pad Renderer matching Web 1:1
 ## across all 3 shapes: "circle" | "rounded_square" | "pill"
 func draw_touch_pad(
 	canvas: CanvasItem,
@@ -497,57 +510,50 @@ func draw_touch_pad(
 ) -> void:
 	var op: float = 1.0 if active else clampf(opacity, 0.30, 1.0)
 	var is_jump: bool = (kind == "JUMP")
+	var ink_col := Color(0.086, 0.078, 0.102, clampf(op + 0.16, 0.55, 1.0))
 	var bg_col: Color
 	var rim_col: Color
 	var inner_hi: Color
 
 	if active:
-		bg_col = Color(UITheme.ACCENT_YELLOW.r, UITheme.ACCENT_YELLOW.g, UITheme.ACCENT_YELLOW.b, 0.96)
-		rim_col = UITheme.BG_DARKEST
-		inner_hi = Color(1.0, 0.98, 0.85, 0.45)
+		bg_col = Color(0.957, 0.722, 0.161, 0.98) # Signal Amber press flash
+		rim_col = Color(0.086, 0.078, 0.102, 1.0)
+		inner_hi = Color(1.0, 0.98, 0.88, 0.42)
+	elif is_jump:
+		bg_col = Color(0.875, 0.290, 0.243, clampf(0.86 * op + 0.10, 0.40, 0.96)) # Signal Crimson
+		rim_col = Color(0.957, 0.722, 0.161, 1.0) if selected else ink_col
+		inner_hi = Color(1.0, 0.95, 0.92, 0.26 * op)
 	else:
-		# Sleek frosted obsidian-slate arcade pad with unmistakable contrast over sandstone & dark margins
-		bg_col = Color(0.075, 0.090, 0.125, clampf(0.76 * op + 0.10, 0.34, 0.90))
-		if selected:
-			rim_col = UITheme.ACCENT_YELLOW
-			inner_hi = Color(UITheme.ACCENT_YELLOW.r, UITheme.ACCENT_YELLOW.g, UITheme.ACCENT_YELLOW.b, 0.32)
-		elif is_jump:
-			rim_col = Color(UITheme.ACCENT_YELLOW.r, UITheme.ACCENT_YELLOW.g, UITheme.ACCENT_YELLOW.b, clampf(0.88 * op + 0.12, 0.52, 0.98))
-			inner_hi = Color(UITheme.ACCENT_YELLOW.r, UITheme.ACCENT_YELLOW.g, UITheme.ACCENT_YELLOW.b, 0.22 * op)
-		else:
-			rim_col = Color(0.86, 0.90, 0.96, clampf(0.76 * op + 0.14, 0.44, 0.94))
-			inner_hi = Color(0.95, 0.97, 1.0, 0.16 * op)
+		bg_col = Color(0.984, 0.973, 0.941, clampf(0.86 * op + 0.10, 0.40, 0.96)) # Warm Cream
+		rim_col = Color(0.957, 0.722, 0.161, 1.0) if selected else ink_col
+		inner_hi = Color(1.0, 1.0, 1.0, 0.45 * op)
 
-	var draw_r: Rect2 = r.grow(-r.size.x * 0.035) if active else r
-	var rim_w: float = 2.8 if (selected or active) else 2.4
-	var shadow_off: float = 0.0 if active else 3.5
+	var draw_r: Rect2 = Rect2(r.position + Vector2(0.0, 3.0), r.size) if active else r
+	var rim_w: float = 3.2 if (selected or active) else 3.0
+	var shadow_off: float = 1.0 if active else 4.5
 
 	if shape == "circle":
 		var c: Vector2 = draw_r.get_center()
 		var rad: float = minf(draw_r.size.x, draw_r.size.y) * 0.5
-		if shadow_off > 0.0:
-			canvas.draw_circle(c + Vector2(0.0, shadow_off), rad, Color(0.03, 0.04, 0.06, 0.56 * op))
-		if active:
-			canvas.draw_arc(c, rad + 4.0, 0.0, TAU, 36, Color(UITheme.ACCENT_YELLOW.r, UITheme.ACCENT_YELLOW.g, UITheme.ACCENT_YELLOW.b, 0.45), 3.0, true)
-		elif selected:
-			canvas.draw_arc(c, rad + 4.5, 0.0, TAU, 36, Color(UITheme.TEXT_MAIN.r, UITheme.TEXT_MAIN.g, UITheme.TEXT_MAIN.b, 0.94), 2.5, true)
+		canvas.draw_circle(c + Vector2(0.0, shadow_off), rad, Color(0.086, 0.078, 0.102, 0.92 * op))
+		if selected:
+			canvas.draw_arc(c, rad + 4.5, 0.0, TAU, 36, Color(0.957, 0.722, 0.161, 0.98), 3.0, true)
 		canvas.draw_circle(c, rad, bg_col)
-		canvas.draw_arc(c, maxf(2.0, rad - 3.0), PI * 1.15, PI * 1.85, 16, inner_hi, 1.8, true)
+		canvas.draw_arc(c, maxf(2.0, rad - 3.5), PI * 1.15, PI * 1.85, 16, inner_hi, 2.0, true)
 		canvas.draw_arc(c, rad, 0.0, TAU, 36, rim_col, rim_w, true)
 	else:
-		var corner_r: int = int(roundf(minf(draw_r.size.x, draw_r.size.y) * 0.5)) if shape == "pill" else int(roundf(minf(draw_r.size.x, draw_r.size.y) * 0.24))
-		if shadow_off > 0.0:
-			if _sb_pad_shadow == null:
-				_sb_pad_shadow = StyleBoxFlat.new()
-			_sb_pad_shadow.bg_color = Color(0.03, 0.04, 0.06, 0.56 * op)
-			_sb_pad_shadow.set_corner_radius_all(corner_r)
-			canvas.draw_style_box(_sb_pad_shadow, Rect2(draw_r.position + Vector2(0.0, shadow_off), draw_r.size))
-		if active or selected:
+		var corner_r: int = int(roundf(minf(draw_r.size.x, draw_r.size.y) * 0.5)) if shape == "pill" else int(roundf(minf(draw_r.size.x, draw_r.size.y) * 0.20))
+		if _sb_pad_shadow == null:
+			_sb_pad_shadow = StyleBoxFlat.new()
+		_sb_pad_shadow.bg_color = Color(0.086, 0.078, 0.102, 0.92 * op)
+		_sb_pad_shadow.set_corner_radius_all(corner_r)
+		canvas.draw_style_box(_sb_pad_shadow, Rect2(draw_r.position + Vector2(0.0, shadow_off), draw_r.size))
+		if selected:
 			if _sb_pad_ring == null:
 				_sb_pad_ring = StyleBoxFlat.new()
 				_sb_pad_ring.bg_color = Color(0, 0, 0, 0)
-				_sb_pad_ring.set_border_width_all(2)
-			_sb_pad_ring.border_color = Color(UITheme.ACCENT_YELLOW.r, UITheme.ACCENT_YELLOW.g, UITheme.ACCENT_YELLOW.b, 0.45) if active else Color(UITheme.TEXT_MAIN.r, UITheme.TEXT_MAIN.g, UITheme.TEXT_MAIN.b, 0.94)
+				_sb_pad_ring.set_border_width_all(3)
+			_sb_pad_ring.border_color = Color(0.957, 0.722, 0.161, 0.98)
 			_sb_pad_ring.set_corner_radius_all(corner_r + 3)
 			canvas.draw_style_box(_sb_pad_ring, draw_r.grow(3.5))
 		if _sb_pad_body == null:
@@ -561,25 +567,24 @@ func draw_touch_pad(
 		var bevel_inset: float = maxf(6.0, float(corner_r) * 0.55)
 		if draw_r.size.x > bevel_inset * 2.0 + 4.0:
 			canvas.draw_line(
-				Vector2(draw_r.position.x + bevel_inset, draw_r.position.y + 3.5),
-				Vector2(draw_r.end.x - bevel_inset, draw_r.position.y + 3.5),
+				Vector2(draw_r.position.x + bevel_inset, draw_r.position.y + 4.0),
+				Vector2(draw_r.end.x - bevel_inset, draw_r.position.y + 4.0),
 				inner_hi,
-				1.8
+				2.0
 			)
 
-	# Unmistakable bold directional arrow polygons (◀, ▶, ▲) — zero '+' ambiguity!
+	# Bold directional arrow polygons (◀, ▶, ▲) with Level Devil high contrast
 	var icon_col: Color
 	if active:
-		icon_col = UITheme.BG_DARKEST
+		icon_col = Color(0.086, 0.078, 0.102, 1.0)
 	elif is_jump:
-		icon_col = Color(UITheme.ACCENT_YELLOW.r, UITheme.ACCENT_YELLOW.g, UITheme.ACCENT_YELLOW.b, clampf(op + 0.25, 0.72, 1.0))
+		icon_col = Color(0.984, 0.973, 0.941, clampf(op + 0.25, 0.82, 1.0))
 	else:
-		icon_col = Color(UITheme.TEXT_MAIN.r, UITheme.TEXT_MAIN.g, UITheme.TEXT_MAIN.b, clampf(op + 0.25, 0.72, 1.0))
+		icon_col = Color(0.086, 0.078, 0.102, clampf(op + 0.25, 0.82, 1.0))
 
 	var c_ic: Vector2 = draw_r.get_center()
 	var g: float = minf(draw_r.size.x, draw_r.size.y) * (0.24 if is_jump else 0.22)
 	if kind == "LEFT":
-		# Crisp solid left-pointing directional arrow (◀)
 		var poly_l := PackedVector2Array([
 			Vector2(c_ic.x - g * 1.05, c_ic.y),
 			Vector2(c_ic.x + g * 0.65, c_ic.y - g * 1.02),
@@ -587,7 +592,6 @@ func draw_touch_pad(
 		])
 		canvas.draw_colored_polygon(poly_l, icon_col)
 	elif kind == "RIGHT":
-		# Crisp solid right-pointing directional arrow (▶)
 		var poly_r := PackedVector2Array([
 			Vector2(c_ic.x + g * 1.05, c_ic.y),
 			Vector2(c_ic.x - g * 0.65, c_ic.y - g * 1.02),
@@ -595,7 +599,6 @@ func draw_touch_pad(
 		])
 		canvas.draw_colored_polygon(poly_r, icon_col)
 	else:
-		# Crisp solid upward jump arrow (▲) with sleek thrust bar underneath
 		var poly_u := PackedVector2Array([
 			Vector2(c_ic.x, c_ic.y - g * 1.05),
 			Vector2(c_ic.x + g * 1.05, c_ic.y + g * 0.42),
@@ -634,5 +637,7 @@ func to_dictionary() -> Dictionary:
 		"custom_left_pos": custom_left_pos.duplicate(),
 		"custom_right_pos": custom_right_pos.duplicate(),
 		"custom_jump_pos": custom_jump_pos.duplicate(),
-		"controls": controls.duplicate(true)
+		"controls": controls.duplicate(true),
+		"dash_fx_color": dash_fx_color,
+		"jump_fx_color": jump_fx_color
 	}

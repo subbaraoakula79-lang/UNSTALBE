@@ -43,6 +43,30 @@ export const LOBBY_MUSIC_CANDIDATE_URLS: readonly string[] = [
   '/assets/audio/lobby_music.wav',
 ];
 
+export const SUPPLIED_JUMP_SFX_URL = '/assets/audio/jump_sfx.wav';
+
+export const JUMP_SFX_CANDIDATE_URLS: readonly string[] = [
+  SUPPLIED_JUMP_SFX_URL,
+  '/assets/audio/jump_sfx.mp3',
+  '/assets/audio/jump_sfx.ogg',
+];
+
+export const SUPPLIED_DEATH_SFX_URL = '/assets/audio/death_sfx.mp3';
+
+export const DEATH_SFX_CANDIDATE_URLS: readonly string[] = [
+  SUPPLIED_DEATH_SFX_URL,
+  '/assets/audio/death_sfx.ogg',
+  '/assets/audio/death_sfx.wav',
+];
+
+export const SUPPLIED_BUTTON_TAP_SFX_URL = '/assets/audio/button_tap.mp3';
+
+export const BUTTON_TAP_SFX_CANDIDATE_URLS: readonly string[] = [
+  SUPPLIED_BUTTON_TAP_SFX_URL,
+  '/assets/audio/button_tap.ogg',
+  '/assets/audio/button_tap.wav',
+];
+
 export function shouldLobbyMusicPlay(state: LobbyMusicDecisionInput): boolean {
   if (state.appPaused || state.isMuted) return false;
   if (state.screenContext !== 'lobby') return false;
@@ -97,6 +121,48 @@ class SoundEngine {
   private lobbyAudio: HTMLAudioElement | null = null;
   private fadeRafId: number | null = null;
   private pendingGestureUnlock = false;
+  private jumpAudioBuffer: AudioBuffer | null = null;
+  private jumpAudioLoading = false;
+  private jumpAudioUrl: string = SUPPLIED_JUMP_SFX_URL;
+  private deathAudioBuffer: AudioBuffer | null = null;
+  private deathAudioLoading = false;
+  private deathAudioUrl: string = SUPPLIED_DEATH_SFX_URL;
+  private buttonTapAudioBuffer: AudioBuffer | null = null;
+  private buttonTapAudioLoading = false;
+  private buttonTapRawBytes: ArrayBuffer | null = null;
+  private buttonTapAudioUrl: string = SUPPLIED_BUTTON_TAP_SFX_URL;
+
+  private playHtmlAudioOneShot(url: string, volume: number): void {
+    if (typeof Audio === 'undefined') return;
+    try {
+      const el = new Audio(url);
+      el.volume = Math.max(0, Math.min(1, volume));
+      el.preload = 'auto';
+      const p = el.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {});
+      }
+    } catch {
+      // Ignore in headless/non-audio environments
+    }
+  }
+
+  public prefetchSfxAssets(): void {
+    if (typeof fetch !== 'function') return;
+    if (!this.buttonTapRawBytes && !this.buttonTapAudioBuffer) {
+      fetch(this.buttonTapAudioUrl)
+        .then((res) => (res.ok ? res.arrayBuffer() : null))
+        .then((buf) => {
+          if (buf) {
+            this.buttonTapRawBytes = buf;
+            if (this.ctx) {
+              this.preloadButtonTapSfx(this.ctx);
+            }
+          }
+        })
+        .catch(() => {});
+    }
+  }
 
   private ensureContext(): AudioContext | null {
     if (typeof window === 'undefined') return null;
@@ -207,7 +273,12 @@ class SoundEngine {
   }
 
   public notifyUserGesture(): void {
-    this.ensureContext();
+    const ctx = this.ensureContext();
+    if (ctx) {
+      this.preloadJumpSfx(ctx);
+      this.preloadDeathSfx(ctx);
+      this.preloadButtonTapSfx(ctx);
+    }
     if (
       this.shouldPlayLobbyMusicNow() &&
       (this.pendingGestureUnlock || (this.lobbyAudio && this.lobbyAudio.paused))
@@ -215,6 +286,90 @@ class SoundEngine {
       this.pendingGestureUnlock = false;
       this.syncLobbyMusicState(false);
     }
+  }
+
+  public getJumpSfxUrl(): string {
+    return this.jumpAudioUrl;
+  }
+
+  public getDeathSfxUrl(): string {
+    return this.deathAudioUrl;
+  }
+
+  public getButtonTapSfxUrl(): string {
+    return this.buttonTapAudioUrl;
+  }
+
+  private preloadJumpSfx(ctx: AudioContext): void {
+    if (this.jumpAudioBuffer || this.jumpAudioLoading || typeof fetch !== 'function') {
+      return;
+    }
+    this.jumpAudioLoading = true;
+    fetch(this.jumpAudioUrl)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((buf) => (buf ? ctx.decodeAudioData(buf.slice(0)) : null))
+      .then((decoded) => {
+        if (decoded) {
+          this.jumpAudioBuffer = decoded;
+        }
+      })
+      .catch(() => {
+        // Gracefully use bouncy Web Audio fallback if decode fails
+      })
+      .finally(() => {
+        this.jumpAudioLoading = false;
+      });
+  }
+
+  private preloadDeathSfx(ctx: AudioContext): void {
+    if (this.deathAudioBuffer || this.deathAudioLoading || typeof fetch !== 'function') {
+      return;
+    }
+    this.deathAudioLoading = true;
+    fetch(this.deathAudioUrl)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((buf) => (buf ? ctx.decodeAudioData(buf.slice(0)) : null))
+      .then((decoded) => {
+        if (decoded) {
+          this.deathAudioBuffer = decoded;
+        }
+      })
+      .catch(() => {
+        // Gracefully fall back to mechanical impact synth if decode fails
+      })
+      .finally(() => {
+        this.deathAudioLoading = false;
+      });
+  }
+
+  private preloadButtonTapSfx(ctx: AudioContext): void {
+    if (this.buttonTapAudioBuffer || this.buttonTapAudioLoading) {
+      return;
+    }
+    this.buttonTapAudioLoading = true;
+    const rawPromise = this.buttonTapRawBytes
+      ? Promise.resolve(this.buttonTapRawBytes)
+      : typeof fetch === 'function'
+      ? fetch(this.buttonTapAudioUrl).then((res) => (res.ok ? res.arrayBuffer() : null))
+      : Promise.resolve(null);
+
+    rawPromise
+      .then((buf) => {
+        if (!buf) return null;
+        this.buttonTapRawBytes = buf;
+        return ctx.decodeAudioData(buf.slice(0));
+      })
+      .then((decoded) => {
+        if (decoded) {
+          this.buttonTapAudioBuffer = decoded;
+        }
+      })
+      .catch(() => {
+        // Gracefully fall back if decode fails
+      })
+      .finally(() => {
+        this.buttonTapAudioLoading = false;
+      });
   }
 
   private cancelFade(): void {
@@ -350,16 +505,52 @@ class SoundEngine {
 
     switch (eventName) {
       case 'ui_click': {
-        this.tone(ctx, 'triangle', 920, 480, 0.032, vol * 0.55, now);
+        if (this.buttonTapAudioBuffer && ctx.state === 'running') {
+          const src = ctx.createBufferSource();
+          src.buffer = this.buttonTapAudioBuffer;
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(Math.max(0.0001, this.sfxVolume * 0.9), now);
+          src.connect(gain);
+          gain.connect(ctx.destination);
+          src.start(now);
+        } else {
+          this.preloadButtonTapSfx(ctx);
+          this.playHtmlAudioOneShot(this.buttonTapAudioUrl, this.sfxVolume * 0.9);
+        }
         break;
       }
       case 'ui_back': {
-        this.tone(ctx, 'triangle', 620, 310, 0.042, vol * 0.52, now);
+        if (this.buttonTapAudioBuffer && ctx.state === 'running') {
+          const src = ctx.createBufferSource();
+          src.buffer = this.buttonTapAudioBuffer;
+          src.playbackRate.setValueAtTime(0.94, now);
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(Math.max(0.0001, this.sfxVolume * 0.85), now);
+          src.connect(gain);
+          gain.connect(ctx.destination);
+          src.start(now);
+        } else {
+          this.preloadButtonTapSfx(ctx);
+          this.playHtmlAudioOneShot(this.buttonTapAudioUrl, this.sfxVolume * 0.85);
+        }
         break;
       }
       case 'jump': {
-        this.tone(ctx, 'sine', 280 * pitchJitter, 580 * pitchJitter, 0.075, vol * 0.65, now);
-        this.noiseBurst(ctx, 0.045, vol * 0.16, now, 1100);
+        if (this.jumpAudioBuffer) {
+          const src = ctx.createBufferSource();
+          src.buffer = this.jumpAudioBuffer;
+          src.playbackRate.setValueAtTime(1 + (Math.random() * 0.06 - 0.03), now);
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(Math.max(0.001, this.sfxVolume * 0.65), now);
+          src.connect(gain);
+          gain.connect(ctx.destination);
+          src.start(now);
+        } else {
+          this.preloadJumpSfx(ctx);
+          // Matching bouncy upward jump fallback while WAV decodes
+          this.tone(ctx, 'sine', 220 * pitchJitter, 860 * pitchJitter, 0.21, vol * 1.15, now);
+          this.tone(ctx, 'triangle', 440 * pitchJitter, 1120 * pitchJitter, 0.14, vol * 0.35, now + 0.02);
+        }
         break;
       }
       case 'land': {
@@ -474,9 +665,20 @@ class SoundEngine {
         break;
       }
       case 'player_death': {
-        this.tone(ctx, 'sawtooth', 210, 58, 0.135, vol * 1.1, now);
-        this.tone(ctx, 'triangle', 120, 42, 0.15, vol * 0.95, now + 0.03);
-        this.noiseBurst(ctx, 0.12, vol * 0.65, now, 650);
+        if (this.deathAudioBuffer) {
+          const src = ctx.createBufferSource();
+          src.buffer = this.deathAudioBuffer;
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(Math.max(0.0001, this.sfxVolume * 0.85), now);
+          src.connect(gain);
+          gain.connect(ctx.destination);
+          src.start(now);
+        } else {
+          this.preloadDeathSfx(ctx);
+          this.tone(ctx, 'sawtooth', 210, 58, 0.135, vol * 1.1, now);
+          this.tone(ctx, 'triangle', 120, 42, 0.15, vol * 0.95, now + 0.03);
+          this.noiseBurst(ctx, 0.12, vol * 0.65, now, 650);
+        }
         this.vibrate(55);
         break;
       }

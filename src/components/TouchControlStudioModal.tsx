@@ -555,20 +555,20 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
       data-testid="touch-control-studio"
     >
       {/* ====================================================================
-          1. FULL-SCREEN 1:1 GAMEPLAY CHAMBER PREVIEW (Zero Sidebar Clipping)
+          1. FULL-SCREEN 1:1 GAMEPLAY CHAMBER PREVIEW (Level Devil Parchment + Ink)
           ==================================================================== */}
       <div className="pointer-events-none absolute inset-0">
-        {/* Solid Flush Obsidian-Slate Masonry Floor */}
+        {/* Solid Flush Deep Ink Floor */}
         <div
-          className="absolute inset-x-0 bottom-0 border-t-2 border-[#0B0D11] bg-[#1A1E26]"
+          className="absolute inset-x-0 bottom-0 border-t-[3px] border-[#16141A] bg-[#16141A]"
           style={{ height: '24%' }}
         >
-          <div className="h-[3px] w-full bg-[#364052]" />
+          <div className="h-[3px] w-full bg-[#2C2733]" />
         </div>
 
         {/* Clean Elevated Ledge */}
         <div
-          className="absolute border-2 border-[#0B0D11] bg-[#1A1E26]"
+          className="absolute border-2 border-[#16141A] bg-[#16141A]"
           style={{
             left: '40%',
             bottom: '34%',
@@ -576,21 +576,21 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
             height: '18px',
           }}
         >
-          <div className="h-[3px] w-full bg-[#364052]" />
+          <div className="h-[3px] w-full bg-[#2C2733]" />
         </div>
 
-        {/* Glowing Golden Exit Door */}
+        {/* Signal Amber Exit Door */}
         <div
           className="absolute"
           style={{ right: '11%', bottom: '24%' }}
           aria-hidden="true"
         >
           <svg width="42" height="58" viewBox="0 0 28 38" shapeRendering="crispEdges">
-            <rect x="0" y="0" width="28" height="38" fill="#0B0D11" />
-            <rect x="2" y="2" width="24" height="36" fill="#F5C724" />
-            <rect x="5" y="5" width="18" height="33" fill="#0B0D11" />
-            <rect x="7" y="7" width="14" height="31" fill="#1A1E26" />
-            <rect x="17" y="20" width="3" height="3" fill="#F5C724" />
+            <rect x="0" y="0" width="28" height="38" fill="#16141A" />
+            <rect x="2" y="2" width="24" height="36" fill="#F4B829" />
+            <rect x="5" y="5" width="18" height="33" fill="#16141A" />
+            <rect x="7" y="7" width="14" height="31" fill="#232029" />
+            <rect x="17" y="20" width="3" height="3" fill="#F4B829" />
           </svg>
         </div>
 
@@ -605,20 +605,20 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
           aria-hidden="true"
         >
           <svg width="34" height="44" viewBox="0 0 16 22" shapeRendering="crispEdges">
-            <rect x="0" y="9" width="5" height="2" fill="#E63946" />
-            <rect x="4" y="2" width="9" height="8" fill="#141821" />
-            <rect x="4" y="10" width="9" height="7" fill="#141821" />
-            <rect x="3" y="9" width="10" height="2" fill="#E63946" />
+            <rect x="0" y="9" width="5" height="2" fill="#DF4A3E" />
+            <rect x="4" y="2" width="9" height="8" fill="#16141A" />
+            <rect x="4" y="10" width="9" height="7" fill="#16141A" />
+            <rect x="3" y="9" width="10" height="2" fill="#DF4A3E" />
             <rect x="8" y="4" width="2" height="2" fill="#38BDF8" />
             <rect x="11" y="4" width="2" height="2" fill="#38BDF8" />
-            <rect x="4" y="17" width="3" height="5" fill="#141821" />
-            <rect x="10" y="17" width="3" height="5" fill="#141821" />
+            <rect x="4" y="17" width="3" height="5" fill="#16141A" />
+            <rect x="10" y="17" width="3" height="5" fill="#16141A" />
           </svg>
         </div>
 
         {/* Exact Live Minimal HUD Reference (Top-Left LEVEL 01 & Top-Right PAUSE) */}
         <div
-          className="absolute rounded-lg border-2 border-[#F5C724] bg-[#141821]/92 px-3 py-1 font-display text-xs sm:text-sm font-black tracking-[0.14em] text-[#F5C724] shadow-[0_3px_0_rgba(11,13,17,0.8)]"
+          className="absolute rounded-lg border-[3px] border-[#16141A] bg-[#16141A] px-3 py-1 font-display text-xs sm:text-sm font-bold tracking-[0.12em] text-[#F4B829] shadow-[0_4px_0_rgba(22,20,26,0.45)]"
           style={{
             left: `${Math.round(resolvedLayout.pads.left)}px`,
             top: `${Math.round(resolvedLayout.pads.top)}px`,
@@ -627,7 +627,7 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
           LEVEL 01
         </div>
         <div
-          className="absolute flex h-10 w-10 items-center justify-center rounded-lg border-2 border-[#465168] bg-[#141821]/92 text-[#F7F5EE] shadow-[0_3px_0_rgba(11,13,17,0.8)]"
+          className="absolute flex h-10 w-10 items-center justify-center rounded-lg border-[3px] border-[#16141A] bg-[#FBF8F0] text-[#16141A] shadow-[0_4px_0_#16141A]"
           style={{
             right: `${Math.round(resolvedLayout.pads.right)}px`,
             top: `${Math.round(resolvedLayout.pads.top)}px`,
@@ -642,7 +642,7 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
         {/* Safe-Area Usable Touch Boundary Guide */}
         <div
           className={`absolute rounded-xl border-2 border-dashed ${
-            testMode ? 'border-[#22C55E]/55' : 'border-[#0B0D11]/35'
+            testMode ? 'border-[#22C55E]/70' : 'border-[#16141A]/35'
           }`}
           style={{
             left: `${resolvedLayout.safeRect.x}px`,
@@ -654,44 +654,44 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
       </div>
 
       {/* ====================================================================
-          2. COLLAPSIBLE FLOATING INSPECTOR PANEL (Snug, Thumb-Friendly Console Dock)
+          2. COLLAPSIBLE FLOATING INSPECTOR PANEL (Level Devil Dark Charcoal Toolbar)
           ==================================================================== */}
       <div
-        className="pointer-events-auto absolute left-1/2 z-30 -translate-x-1/2 w-[min(94vw,660px)] max-h-[62vh] flex flex-col rounded-xl border-2 border-[#F5C724] bg-[#141821]/96 text-[#F7F5EE] shadow-[0_8px_24px_rgba(11,13,17,0.75)]"
+        className="pointer-events-auto absolute left-1/2 z-30 -translate-x-1/2 w-[min(94vw,680px)] [@media(max-height:460px)]:w-[min(70vw,610px)] max-h-[64vh] flex flex-col rounded-xl border-[3px] border-[#16141A] bg-[#232029] text-[#FBF8F0] shadow-[0_6px_0_#16141A]"
         style={{ top: `${Math.max(8, Math.round(resolvedLayout.pads.top))}px` }}
         onPointerDown={(e) => e.stopPropagation()}
         data-testid="studio-floating-panel"
         data-collapsed={panelCollapsed ? 'true' : 'false'}
       >
-        {/* Always-Visible Compact Floating Action Strip */}
-        <div className="flex items-center justify-between gap-2 px-3 py-2 [@media(max-height:460px)]:py-1.5">
-          <div className="flex items-center gap-2 min-w-0">
+        {/* Always-Visible Thumb-Friendly Floating Action Strip */}
+        <div className="flex items-center justify-between gap-2 px-3.5 py-2.5 [@media(max-height:460px)]:px-3 [@media(max-height:460px)]:py-1.5">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               data-testid="studio-collapse-toggle"
               onClick={() => setPanelCollapsed((c) => !c)}
-              className="h-8 [@media(max-height:460px)]:h-7 shrink-0 rounded-md border border-[#465168] bg-[#1C222E] px-2.5 font-mono text-[10px] sm:text-[11px] font-black text-[#F7F5EE] hover:border-[#F5C724] hover:text-[#F5C724]"
+              className="h-10 [@media(max-height:460px)]:h-8 shrink-0 rounded-lg border-2 border-[#16141A] bg-[#FBF8F0] px-3 font-mono text-[11px] font-black text-[#16141A] hover:bg-[#F4B829]"
             >
               {panelCollapsed ? '▾ EDIT' : '▴ HIDE'}
             </button>
             <span
-              className={`truncate font-mono text-[10px] sm:text-[11px] font-black tracking-wider ${
-                testMode ? 'text-[#22C55E]' : 'text-[#F5C724]'
+              className={`truncate font-mono text-[11px] sm:text-xs font-black tracking-wider ${
+                testMode ? 'text-[#22C55E]' : 'text-[#F4B829]'
               }`}
             >
               {testMode ? '● LIVE TEST' : `EDIT: ${BUTTON_LABELS[selectedId]}`}
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-2 [@media(max-height:460px)]:gap-1.5 shrink-0">
             <button
               type="button"
               onClick={toggleTestMode}
               aria-pressed={testMode}
-              className={`h-8 [@media(max-height:460px)]:h-7 rounded-md border px-2.5 font-mono text-[10px] sm:text-[11px] font-black transition-colors ${
+              className={`h-10 [@media(max-height:460px)]:h-8 rounded-lg border-2 border-[#16141A] px-3 font-mono text-[11px] font-black transition-colors ${
                 testMode
-                  ? 'border-[#22C55E] bg-[#22C55E] text-[#0B0D11]'
-                  : 'border-[#465168] bg-[#1C222E] text-[#F5C724] hover:border-[#F5C724]'
+                  ? 'bg-[#22C55E] text-[#16141A]'
+                  : 'bg-[#2C2733] text-[#F4B829] hover:bg-[#3A3442]'
               }`}
             >
               {testMode ? '● TEST' : 'TEST'}
@@ -700,34 +700,34 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
               type="button"
               onClick={handleUndo}
               disabled={undoStack.length === 0}
-              className="h-8 [@media(max-height:460px)]:h-7 rounded-md border border-[#465168] bg-[#1C222E] px-2.5 font-mono text-[10px] sm:text-[11px] font-black text-[#F7F5EE] hover:border-[#F5C724] disabled:opacity-35 disabled:cursor-not-allowed"
+              className="h-10 [@media(max-height:460px)]:h-8 rounded-lg border-2 border-[#16141A] bg-[#2C2733] px-3 font-mono text-[11px] font-black text-[#FBF8F0] hover:bg-[#3A3442] disabled:opacity-35 disabled:cursor-not-allowed"
             >
               UNDO
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="h-8 [@media(max-height:460px)]:h-7 rounded-md border border-[#465168] bg-[#1C222E] px-2.5 font-mono text-[10px] sm:text-[11px] font-black text-[#A8B3C5] hover:border-[#E63946] hover:text-[#FCA5A5]"
+              className="h-10 [@media(max-height:460px)]:h-8 rounded-lg border-2 border-[#16141A] bg-[#2C2733] px-3 font-mono text-[11px] font-black text-[#B4AC96] hover:text-[#FBF8F0]"
             >
               CANCEL
             </button>
             <button
               type="button"
               onClick={() => onSave(cloneSettings(draft))}
-              className="h-8 [@media(max-height:460px)]:h-7 rounded-md border border-[#0B0D11] bg-[#F5C724] px-3 font-display text-[10px] sm:text-[11px] font-black tracking-wider text-[#0B0D11] hover:bg-[#FDE047]"
+              className="h-10 [@media(max-height:460px)]:h-8 rounded-lg border-2 border-[#16141A] bg-[#DF4A3E] px-4 font-display text-[11px] sm:text-xs font-bold tracking-wider text-[#FBF8F0] hover:bg-[#EC5B4F]"
             >
               SAVE
             </button>
           </div>
         </div>
 
-        {/* Collapsible Inspector Controls (Zero Position Sliders — Drag Directly on Screen) */}
+        {/* Collapsible Inspector Controls */}
         {!panelCollapsed && (
-          <div className="overflow-y-auto border-t border-[#2D3546] px-3 py-2 space-y-2 [@media(max-height:460px)]:py-1.5 [@media(max-height:460px)]:space-y-1.5">
+          <div className="overflow-y-auto border-t-2 border-[#16141A] px-3.5 py-2.5 space-y-2.5 [@media(max-height:460px)]:px-3 [@media(max-height:460px)]:py-1.5 [@media(max-height:460px)]:space-y-1.5">
             {/* Row 1: Button Target & Shape */}
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <div className="font-mono text-[10px] font-black tracking-widest text-[#A8B3C5]">
+                <div className="font-mono text-[10px] font-black tracking-widest text-[#B4AC96]">
                   BUTTON
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -736,10 +736,10 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
                       key={id}
                       type="button"
                       onClick={() => setSelectedId(id)}
-                      className={`h-8 [@media(max-height:460px)]:h-7 rounded-md border font-mono text-[10px] font-black transition-colors ${
+                      className={`h-10 [@media(max-height:460px)]:h-8 rounded-lg border-2 border-[#16141A] font-mono text-[11px] [@media(max-height:460px)]:text-[10px] font-black transition-colors ${
                         selectedId === id
-                          ? 'border-[#F5C724] bg-[#F5C724] text-[#0B0D11]'
-                          : 'border-[#465168] bg-[#1C222E] text-[#F7F5EE] hover:border-[#F5C724]'
+                          ? 'bg-[#F4B829] text-[#16141A]'
+                          : 'bg-[#2C2733] text-[#FBF8F0] hover:bg-[#3A3442]'
                       }`}
                     >
                       {BUTTON_LABELS[id]}
@@ -749,7 +749,7 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
               </div>
 
               <div className="space-y-1">
-                <div className="font-mono text-[10px] font-black tracking-widest text-[#A8B3C5]">
+                <div className="font-mono text-[10px] font-black tracking-widest text-[#B4AC96]">
                   SHAPE
                 </div>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -766,10 +766,10 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
                       onClick={() =>
                         updateSelectedButton({ shape: sh.id as TouchButtonShape }, true)
                       }
-                      className={`h-8 [@media(max-height:460px)]:h-7 rounded-md border font-mono text-[10px] font-black transition-colors ${
+                      className={`h-10 [@media(max-height:460px)]:h-8 rounded-lg border-2 border-[#16141A] font-mono text-[11px] [@media(max-height:460px)]:text-[10px] font-black transition-colors ${
                         selectedCfg.shape === sh.id
-                          ? 'border-[#F5C724] bg-[#F5C724] text-[#0B0D11]'
-                          : 'border-[#465168] bg-[#1C222E] text-[#F7F5EE] hover:border-[#F5C724]'
+                          ? 'bg-[#F4B829] text-[#16141A]'
+                          : 'bg-[#2C2733] text-[#FBF8F0] hover:bg-[#3A3442]'
                       }`}
                     >
                       {sh.label}
@@ -780,11 +780,11 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
             </div>
 
             {/* Row 2: Independent Size & Opacity */}
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
                 <div className="flex items-center justify-between font-mono text-[10px] font-black tracking-widest">
-                  <span className="text-[#A8B3C5]">SIZE</span>
-                  <span className="text-[#F5C724] tabular-nums">
+                  <span className="text-[#B4AC96]">SIZE</span>
+                  <span className="text-[#F4B829] tabular-nums">
                     {Math.round(selectedCfg.scale * 100)}%
                   </span>
                 </div>
@@ -794,10 +794,10 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
                       key={sz}
                       type="button"
                       onClick={() => handleSizePresetClick(sz)}
-                      className={`h-7 w-7 [@media(max-height:460px)]:h-6 [@media(max-height:460px)]:w-6 shrink-0 rounded border font-mono text-[10px] font-black uppercase ${
+                      className={`h-9 w-9 [@media(max-height:460px)]:h-7 [@media(max-height:460px)]:w-7 shrink-0 rounded-md border-2 border-[#16141A] font-mono text-[11px] font-black uppercase ${
                         selectedCfg.size_preset === sz
-                          ? 'border-[#F5C724] bg-[#F5C724] text-[#0B0D11]'
-                          : 'border-[#465168] bg-[#1C222E] text-[#F7F5EE] hover:border-[#F5C724]'
+                          ? 'bg-[#F4B829] text-[#16141A]'
+                          : 'bg-[#2C2733] text-[#FBF8F0] hover:bg-[#3A3442]'
                       }`}
                     >
                       {sz[0]}
@@ -826,19 +826,19 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
                         false
                       );
                     }}
-                    className="w-full h-5 accent-[#F5C724]"
+                    className="w-full h-6 cursor-pointer accent-[#F4B829]"
                   />
                 </div>
               </div>
 
               <div className="space-y-1">
                 <div className="flex items-center justify-between font-mono text-[10px] font-black tracking-widest">
-                  <span className="text-[#A8B3C5]">OPACITY</span>
-                  <span className="text-[#F5C724] tabular-nums">
+                  <span className="text-[#B4AC96]">OPACITY</span>
+                  <span className="text-[#F4B829] tabular-nums">
                     {Math.round(selectedCfg.opacity * 100)}%
                   </span>
                 </div>
-                <div className="flex h-7 [@media(max-height:460px)]:h-6 items-center">
+                <div className="flex h-9 [@media(max-height:460px)]:h-7 items-center">
                   <input
                     type="range"
                     aria-label="Button Opacity"
@@ -858,14 +858,14 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
                     onChange={(e) =>
                       updateSelectedButton({ opacity: Number(e.target.value) }, false)
                     }
-                    className="w-full h-5 accent-[#F5C724]"
+                    className="w-full h-6 cursor-pointer accent-[#F4B829]"
                   />
                 </div>
               </div>
             </div>
 
             {/* Row 3: Handedness Presets + Reset */}
-            <div className="flex items-center gap-1.5 border-t border-[#2D3546] pt-2">
+            <div className="flex items-center gap-2 border-t-2 border-[#16141A] pt-2">
               {(
                 [
                   { id: 'standard', label: 'STANDARD' },
@@ -877,10 +877,10 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
                   key={p.id}
                   type="button"
                   onClick={() => applyPreset(p.id)}
-                  className={`h-8 [@media(max-height:460px)]:h-7 flex-1 rounded-md border font-mono text-[10px] font-black transition-colors ${
+                  className={`h-10 [@media(max-height:460px)]:h-8 flex-1 rounded-lg border-2 border-[#16141A] font-mono text-[11px] [@media(max-height:460px)]:text-[10px] font-black transition-colors ${
                     draft.control_layout === p.id
-                      ? 'border-[#F5C724] bg-[#F5C724] text-[#0B0D11]'
-                      : 'border-[#2D3546] bg-[#1C222E] text-[#A8B3C5] hover:border-[#F5C724] hover:text-[#F7F5EE]'
+                      ? 'bg-[#F4B829] text-[#16141A]'
+                      : 'bg-[#2C2733] text-[#B4AC96] hover:text-[#FBF8F0]'
                   }`}
                 >
                   {p.label}
@@ -889,7 +889,7 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
               <button
                 type="button"
                 onClick={resetAllDefaults}
-                className="h-8 [@media(max-height:460px)]:h-7 shrink-0 rounded-md border border-[#465168] bg-[#1C222E] px-3 font-mono text-[10px] font-black text-[#A8B3C5] hover:border-[#F5C724] hover:text-[#F7F5EE]"
+                className="h-10 [@media(max-height:460px)]:h-8 shrink-0 rounded-lg border-2 border-[#16141A] bg-[#2C2733] px-3.5 font-mono text-[11px] [@media(max-height:460px)]:text-[10px] font-black text-[#B4AC96] hover:text-[#FBF8F0]"
               >
                 RESET
               </button>
@@ -899,7 +899,7 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
       </div>
 
       {/* ====================================================================
-          3. 1:1 FLOATING TOUCH PADS (Direct Drag + Enlarged Corner Resize Grip)
+          3. 1:1 FLOATING TOUCH PADS (Warm Cream Left/Right, Signal Crimson Jump)
           ==================================================================== */}
       {BUTTON_IDS.map((id) => {
         const cfg = draft.controls[id];
@@ -970,18 +970,20 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
               borderRadius: rect.borderRadius,
               opacity: isActiveTest ? 1 : rect.opacity,
               transform: isActiveTest ? 'scale(0.94)' : 'scale(1)',
-              boxShadow: isActiveTest ? 'none' : '0 4px 0 rgba(11,13,17,0.72)',
+              boxShadow: isActiveTest ? 'none' : '0 4px 0 #16141A',
             }}
-            className={`absolute z-20 flex items-center justify-center border-2 transition-colors ${
+            className={`absolute z-20 flex items-center justify-center border-[3px] border-[#16141A] transition-colors ${
               testMode ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'
             } ${
               isActiveTest
-                ? 'border-[#0B0D11] bg-[#F5C724] text-[#0B0D11]'
+                ? 'bg-[#F4B829] text-[#16141A]'
                 : isSelected
-                ? 'border-[#F5C724] bg-[#141821]/90 text-[#F5C724] ring-2 ring-[#F7F5EE]/90 ring-offset-2 ring-offset-transparent'
+                ? id === 'jump'
+                  ? 'bg-[#DF4A3E] text-[#FBF8F0] ring-2 ring-[#F4B829] ring-offset-2 ring-offset-transparent'
+                  : 'bg-[#FBF8F0] text-[#16141A] ring-2 ring-[#F4B829] ring-offset-2 ring-offset-transparent'
                 : id === 'jump'
-                ? 'border-[#F5C724]/92 bg-[#141821]/84 text-[#F5C724]'
-                : 'border-[#A8B3C5]/80 bg-[#141821]/84 text-[#F7F5EE]'
+                ? 'bg-[#DF4A3E] text-[#FBF8F0]'
+                : 'bg-[#FBF8F0] text-[#16141A]'
             }`}
           >
             <TouchButtonGlyph
@@ -992,10 +994,10 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
             {/* Floating Label Badge */}
             {!testMode && (
               <span
-                className={`pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded border px-1.5 py-0.5 font-mono text-[9px] font-black ${
+                className={`pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded border-2 border-[#16141A] px-1.5 py-0.5 font-mono text-[9px] font-black ${
                   isSelected
-                    ? 'border-[#0B0D11] bg-[#F5C724] text-[#0B0D11]'
-                    : 'border-[#465168] bg-[#141821] text-[#F7F5EE]'
+                    ? 'bg-[#F4B829] text-[#16141A]'
+                    : 'bg-[#232029] text-[#FBF8F0]'
                 }`}
               >
                 {BUTTON_LABELS[id]}
@@ -1006,7 +1008,7 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
             {isSelected && (
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute -inset-2 rounded-lg border border-dashed border-[#F5C724]/90"
+                className="pointer-events-none absolute -inset-2 rounded-lg border-2 border-dashed border-[#DF4A3E]"
               />
             )}
 
@@ -1037,9 +1039,9 @@ export const TouchControlStudioModal: React.FC<TouchControlStudioModalProps> = (
                     startScale: cfg.scale,
                   };
                 }}
-                className="absolute -bottom-5 -right-5 flex h-12 w-12 cursor-nwse-resize items-center justify-center bg-transparent"
+                className="absolute -bottom-6 -right-6 flex h-14 w-14 cursor-nwse-resize items-center justify-center bg-transparent"
               >
-                <span className="flex h-6 w-6 items-center justify-center rounded-md border-2 border-[#0B0D11] bg-[#F5C724] text-[11px] font-black text-[#0B0D11] shadow-[0_2px_0_#0B0D11]">
+                <span className="flex h-8 w-8 [@media(max-height:460px)]:h-6 [@media(max-height:460px)]:w-6 items-center justify-center rounded-lg border-2 border-[#16141A] bg-[#F4B829] text-xs [@media(max-height:460px)]:text-[10px] font-black text-[#16141A] shadow-[0_3px_0_#16141A]">
                   ◢
                 </span>
               </button>

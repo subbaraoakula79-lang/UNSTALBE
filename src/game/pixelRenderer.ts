@@ -23,26 +23,27 @@ interface PooledParticle {
   maxLife: number;
   size: number;
   color: string;
+  gravity: number;
 }
 
-const MAX_PARTICLES = 160;
+const MAX_PARTICLES = 180;
 
-// Sun-Baked Vault palette constants matching Godot DoorVisual / BladeBehaviorSystem / SurpriseTrapHelper
-const COL_DANGER = '#E53935';
-const COL_DANGER_DARK = '#A31F1D';
-const COL_DANGER_TIP = '#FACC15';
-const COL_DANGER_HIGHLIGHT = '#FF6B5A';
-const COL_STEEL = '#C9B491';
-const COL_STEEL_BRIGHT = '#FFF4D9';
-const COL_HUB = '#23150C';
-const COL_FRAME_GOLD = '#FACC15';
-const COL_FRAME_LIGHT = '#FFF4D9';
-const COL_FRAME_DARK = '#B88B14';
-const COL_WOOD_OUTER = '#4A2F1D';
-const COL_WOOD_INNER = '#23150C';
-const COL_WOOD_SEAM = '#362013';
-const COL_INTERIOR_DARK = '#120905';
-const COL_INTERIOR_GLOW = '#422814';
+// Level Devil flat-tactile palette constants matching Godot DoorVisual / BladeBehaviorSystem / GameRoomController
+const COL_DANGER = '#DF4A3E';
+const COL_DANGER_DARK = '#A82F25';
+const COL_DANGER_TIP = '#F4B829';
+const COL_DANGER_HIGHLIGHT = '#EC5B4F';
+const COL_STEEL = '#B4AC96';
+const COL_STEEL_BRIGHT = '#FBF8F0';
+const COL_HUB = '#16141A';
+const COL_FRAME_GOLD = '#F4B829';
+const COL_FRAME_LIGHT = '#FBF8F0';
+const COL_FRAME_DARK = '#B88412';
+const COL_WOOD_OUTER = '#2C2733';
+const COL_WOOD_INNER = '#232029';
+const COL_WOOD_SEAM = '#16141A';
+const COL_INTERIOR_DARK = '#16141A';
+const COL_INTERIOR_GLOW = '#3A3442';
 
 export class PixelRoomRenderer {
   private particles: PooledParticle[] = [];
@@ -60,6 +61,7 @@ export class PixelRoomRenderer {
         maxLife: 1,
         size: 2,
         color: '#ffffff',
+        gravity: 180,
       });
     }
   }
@@ -86,7 +88,32 @@ export class PixelRoomRenderer {
       p.life = p.maxLife;
       p.size = size;
       p.color = color;
+      p.gravity = 180;
     }
+  }
+
+  public spawnTrailParticle(
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    color: string,
+    size = 3.2,
+    life = 0.26,
+    gravity = 24
+  ): void {
+    const p = this.particles[this.ringCursor];
+    this.ringCursor = (this.ringCursor + 1) % MAX_PARTICLES;
+    p.active = true;
+    p.x = x;
+    p.y = y;
+    p.vx = vx;
+    p.vy = vy;
+    p.maxLife = life;
+    p.life = life;
+    p.size = size;
+    p.color = color;
+    p.gravity = gravity;
   }
 
   public updateParticles(dt: number): void {
@@ -100,7 +127,7 @@ export class PixelRoomRenderer {
       }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.vy += 180 * dt;
+      p.vy += p.gravity * dt;
     }
   }
 
@@ -267,10 +294,10 @@ export class PixelRoomRenderer {
           ctx.fillRect(sx, y + 1, 8, 2);
         }
       } else {
-        ctx.fillStyle = '#1A1E26';
+        ctx.fillStyle = '#16141A';
         ctx.fillRect(x, y, w, h);
 
-        // Flush obsidian-charcoal masonry terrain edges matching GameRoomController.gd
+        // Flush Deep Ink terrain edges matching Godot GameRoomController.gd
         const canSkipEdges =
           plat.crumbleState === 'STABLE' &&
           !plat.def.moveAxis &&
@@ -281,10 +308,10 @@ export class PixelRoomRenderer {
         const joinR = canSkipEdges && this.hasNormalNeighbor(state, plat, 'right');
 
         if (!joinTop && y > 18) {
-          ctx.fillStyle = '#364052';
+          ctx.fillStyle = '#2C2733';
           ctx.fillRect(x, y, w, 2);
         }
-        ctx.fillStyle = '#0B0D11';
+        ctx.fillStyle = '#0D0B10';
         if (!joinBot && y + h < state.roomHeight - 10) ctx.fillRect(x, y + h - 2, w, 2);
         if (!joinL && x > 2) ctx.fillRect(x, y, 2, h);
         if (!joinR && x + w < state.roomWidth - 2) ctx.fillRect(x + w - 2, y, 2, h);

@@ -23,10 +23,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -245.0
-offset_top = -245.0
-offset_right = 245.0
-offset_bottom = 245.0
+offset_left = -280.0
+offset_top = -230.0
+offset_right = 280.0
+offset_bottom = 230.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -50,46 +50,79 @@ text = "LEVEL 01 · FIRST MISTAKE"
 horizontal_alignment = 1
 
 [node name="ResumeButton" type="Button" parent="OverlayLayer/PauseOverlay/VBox"]
+custom_minimum_size = Vector2(260, 62)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 22
+text = "RESUME"
+
+[node name="ActionGrid" type="GridContainer" parent="OverlayLayer/PauseOverlay/VBox"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 12
+columns = 2
+
+[node name="RestartButton" type="Button" parent="OverlayLayer/PauseOverlay/VBox/ActionGrid"]
+custom_minimum_size = Vector2(140, 72)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "RESTART"
+
+[node name="EditControlsButton" type="Button" parent="OverlayLayer/PauseOverlay/VBox/ActionGrid"]
+custom_minimum_size = Vector2(140, 72)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "EDIT CONTROLS"
+
+[node name="SettingsButton" type="Button" parent="OverlayLayer/PauseOverlay/VBox/ActionGrid"]
+custom_minimum_size = Vector2(140, 72)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "SETTINGS"
+
+[node name="MenuButton" type="Button" parent="OverlayLayer/PauseOverlay/VBox/ActionGrid"]
+custom_minimum_size = Vector2(140, 72)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 15
+text = "MAIN MENU"
+
+[node name="ExitDivider" type="ColorRect" parent="OverlayLayer/PauseOverlay/VBox"]
+custom_minimum_size = Vector2(0, 2)
+layout_mode = 2
+size_flags_horizontal = 3
+color = Color(0.28, 0.25, 0.32, 0.85)
+
+[node name="ExitButton" type="Button" parent="OverlayLayer/PauseOverlay/VBox"]
 custom_minimum_size = Vector2(260, 52)
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 20
-text = "RESUME"
+theme_override_font_sizes/font_size = 16
+text = "EXIT GAME"
 
-[node name="RestartButton" type="Button" parent="OverlayLayer/PauseOverlay/VBox"]
-custom_minimum_size = Vector2(260, 48)
+[node name="ConfirmExitRow" type="HBoxContainer" parent="OverlayLayer/PauseOverlay/VBox"]
+visible = false
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 18
-text = "RESTART STAGE"
+theme_override_constants/separation = 12
 
-[node name="EditControlsButton" type="Button" parent="OverlayLayer/PauseOverlay/VBox"]
-custom_minimum_size = Vector2(260, 48)
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 18
-text = "EDIT CONTROLS"
-
-[node name="SettingsButton" type="Button" parent="OverlayLayer/PauseOverlay/VBox"]
-custom_minimum_size = Vector2(260, 48)
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 18
-text = "SETTINGS"
-
-[node name="MenuButton" type="Button" parent="OverlayLayer/PauseOverlay/VBox"]
-custom_minimum_size = Vector2(260, 44)
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 17
-text = "MAIN MENU"
-
-[node name="ExitButton" type="Button" parent="OverlayLayer/PauseOverlay/VBox"]
-custom_minimum_size = Vector2(260, 42)
+[node name="ConfirmExitButton" type="Button" parent="OverlayLayer/PauseOverlay/VBox/ConfirmExitRow"]
+custom_minimum_size = Vector2(120, 52)
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 16
-text = "EXIT"
+text = "CONFIRM EXIT"
+
+[node name="CancelExitButton" type="Button" parent="OverlayLayer/PauseOverlay/VBox/ConfirmExitRow"]
+custom_minimum_size = Vector2(120, 52)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 16
+text = "CANCEL"
 
 [node name="SettingsOverlay" type="PanelContainer" parent="OverlayLayer"]
 visible = false
@@ -98,10 +131,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -560.0
-offset_top = -320.0
-offset_right = 560.0
-offset_bottom = 320.0
+offset_left = -430.0
+offset_top = -230.0
+offset_right = 430.0
+offset_bottom = 230.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -114,7 +147,7 @@ layout_mode = 2
 theme_override_constants/separation = 14
 
 [node name="BackButton" type="Button" parent="OverlayLayer/SettingsOverlay/VBox/Header"]
-custom_minimum_size = Vector2(46, 46)
+custom_minimum_size = Vector2(52, 52)
 layout_mode = 2
 theme_override_font_sizes/font_size = 19
 text = ""
@@ -127,6 +160,12 @@ theme_override_font_sizes/font_size = 28
 text = "SETTINGS"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="DoneButton" type="Button" parent="OverlayLayer/SettingsOverlay/VBox/Header"]
+custom_minimum_size = Vector2(116, 52)
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "DONE"
 
 [node name="Scroll" type="ScrollContainer" parent="OverlayLayer/SettingsOverlay/VBox"]
 layout_mode = 2
@@ -248,12 +287,15 @@ theme_override_font_sizes/font_size = 18
 text = "MAIN MENU"
 
 [connection signal="pressed" from="OverlayLayer/PauseOverlay/VBox/ResumeButton" to="." method="_on_resume_pressed"]
-[connection signal="pressed" from="OverlayLayer/PauseOverlay/VBox/RestartButton" to="." method="_on_restart_pressed"]
-[connection signal="pressed" from="OverlayLayer/PauseOverlay/VBox/EditControlsButton" to="." method="_on_pause_edit_controls_pressed"]
-[connection signal="pressed" from="OverlayLayer/PauseOverlay/VBox/SettingsButton" to="." method="_on_pause_settings_pressed"]
-[connection signal="pressed" from="OverlayLayer/PauseOverlay/VBox/MenuButton" to="." method="_on_menu_pressed"]
+[connection signal="pressed" from="OverlayLayer/PauseOverlay/VBox/ActionGrid/RestartButton" to="." method="_on_restart_pressed"]
+[connection signal="pressed" from="OverlayLayer/PauseOverlay/VBox/ActionGrid/EditControlsButton" to="." method="_on_pause_edit_controls_pressed"]
+[connection signal="pressed" from="OverlayLayer/PauseOverlay/VBox/ActionGrid/SettingsButton" to="." method="_on_pause_settings_pressed"]
+[connection signal="pressed" from="OverlayLayer/PauseOverlay/VBox/ActionGrid/MenuButton" to="." method="_on_menu_pressed"]
 [connection signal="pressed" from="OverlayLayer/PauseOverlay/VBox/ExitButton" to="." method="_on_pause_exit_pressed"]
+[connection signal="pressed" from="OverlayLayer/PauseOverlay/VBox/ConfirmExitRow/ConfirmExitButton" to="." method="_on_pause_exit_confirmed"]
+[connection signal="pressed" from="OverlayLayer/PauseOverlay/VBox/ConfirmExitRow/CancelExitButton" to="." method="_on_pause_exit_cancelled"]
 [connection signal="pressed" from="OverlayLayer/SettingsOverlay/VBox/Header/BackButton" to="." method="_on_close_pause_settings_pressed"]
+[connection signal="pressed" from="OverlayLayer/SettingsOverlay/VBox/Header/DoneButton" to="." method="_on_close_pause_settings_pressed"]
 [connection signal="pressed" from="OverlayLayer/ClearOverlay/VBox/NextButton" to="." method="_on_next_level_pressed"]
 [connection signal="pressed" from="OverlayLayer/ClearOverlay/VBox/SecondaryRow/ReplayButton" to="." method="_on_restart_pressed"]
 [connection signal="pressed" from="OverlayLayer/ClearOverlay/VBox/SecondaryRow/MenuButton" to="." method="_on_menu_pressed"]

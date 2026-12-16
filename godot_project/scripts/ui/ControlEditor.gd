@@ -30,6 +30,8 @@ var _slider_snapshot_pushed: bool = false
 var _panel_collapsed: bool = false
 var _pre_test_collapsed: bool = false
 var _anim_time: float = 0.0
+var _active_touch_ids: Dictionary = {}
+var _last_touch_ms: int = -10000
 
 # Live Test Mode sandbox (real multitouch movement & jump directly on 1:1 gameplay preview)
 var _test_mode: bool = false
@@ -73,6 +75,7 @@ var _undo_btn: Button = null
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_draft = SettingsManager.to_dictionary()
@@ -132,15 +135,15 @@ func _layout_floating_panel() -> void:
 	# Leave clearance on left/right so top-left LEVEL 01 & top-right PAUSE stay fully unobstructed
 	var v_ratio: float = vp.y / 1080.0
 	var side_hud_clear: float = clampf(152.0 * v_ratio, 86.0, 176.0)
-	var max_w_between_hud: float = vp.x - pad_l - pad_r - side_hud_clear * 1.45
-	var desired_w: float = 680.0 if not _panel_collapsed else 540.0
-	var target_w: float = clampf(desired_w, 340.0, maxf(340.0, minf(vp.x - pad_l - pad_r - 16.0, maxf(500.0, max_w_between_hud))))
+	var max_w_between_hud: float = vp.x - pad_l - pad_r - side_hud_clear * 1.35
+	var desired_w: float = 780.0 if not _panel_collapsed else 620.0
+	var target_w: float = clampf(desired_w, 360.0, maxf(360.0, minf(vp.x - pad_l - pad_r - 16.0, maxf(540.0, max_w_between_hud))))
 	var panel_x: float = (vp.x - target_w) * 0.5
 	var panel_y: float = pad_t + (4.0 if compact else 8.0)
 
-	# Snug, zero-wasted-space height so the inspector fits tightly around its 3 rows
-	var max_panel_h: float = maxf(52.0, (vp.y - panel_y - pad_b) * (0.56 if compact else 0.48))
-	var panel_h: float = (52.0 if compact else 56.0) if _panel_collapsed else minf(226.0 if compact else 244.0, max_panel_h)
+	# Thumb-friendly inspector height that stays clear of lower touch pads
+	var max_panel_h: float = maxf(60.0, (vp.y - panel_y - pad_b) * (0.60 if compact else 0.54))
+	var panel_h: float = (58.0 if compact else 64.0) if _panel_collapsed else minf(264.0 if compact else 296.0, max_panel_h)
 
 	_floating_panel.anchor_left = 0.0
 	_floating_panel.anchor_top = 0.0
@@ -162,6 +165,7 @@ func open_with_current_settings() -> void:
 	_dragging_kind = ""
 	_resizing_kind = ""
 	_drag_pointer_id = -1
+	_active_touch_ids.clear()
 	_slider_snapshot_pushed = false
 	_panel_collapsed = false
 	_set_test_mode(false)
@@ -307,7 +311,7 @@ func get_live_rects() -> Dictionary:
 
 
 func _get_resize_handle_rect(btn_rect: Rect2) -> Rect2:
-	var hs: float = 28.0
+	var hs: float = 34.0
 	return Rect2(btn_rect.end.x - hs * 0.5, btn_rect.end.y - hs * 0.5, hs, hs)
 
 
@@ -480,12 +484,12 @@ func _make_section_header(text: String) -> Label:
 
 
 func _build_studio_chrome() -> void:
-	# Single Collapsible Floating Neo-Retro Console Inspector anchored at top-center
+	# Single Collapsible Floating Level Devil Charcoal Inspector anchored at top-center
 	_floating_panel = PanelContainer.new()
 	_left_panel = _floating_panel
 	_top_bar = _floating_panel
 	_bottom_bar = _floating_panel
-	UITheme.style_panel(_floating_panel, Color(0.075, 0.090, 0.125, 0.95), UITheme.ACCENT_YELLOW, 2, 14, 8, 12)
+	UITheme.style_panel(_floating_panel, Color(0.137, 0.125, 0.161, 0.96), UITheme.BG_DARKEST, 3, 14, 8, 4)
 	add_child(_floating_panel)
 
 	var root_v := VBoxContainer.new()
@@ -497,13 +501,13 @@ func _build_studio_chrome() -> void:
 	# 1. ALWAYS-VISIBLE FLOATING TOP BAR: Collapse | Badge | Live Test | Undo | Cancel | Save
 	var top_row := HBoxContainer.new()
 	top_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top_row.add_theme_constant_override("separation", 7)
+	top_row.add_theme_constant_override("separation", 8)
 	root_v.add_child(top_row)
 
 	_collapse_btn = Button.new()
 	_collapse_btn.text = "▴ HIDE"
-	_collapse_btn.custom_minimum_size = Vector2(78, 36)
-	UITheme.style_ghost_button(_collapse_btn, 12)
+	_collapse_btn.custom_minimum_size = Vector2(90, 44)
+	UITheme.style_ghost_button(_collapse_btn, 13)
 	_collapse_btn.pressed.connect(func():
 		AudioManager.play_sfx("ui_click")
 		set_panel_collapsed(not _panel_collapsed)
@@ -515,12 +519,12 @@ func _build_studio_chrome() -> void:
 	_editing_badge_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_editing_badge_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_editing_badge_lbl.clip_text = true
-	UITheme.apply_label(_editing_badge_lbl, 12, UITheme.ACCENT_YELLOW, 900, 1)
+	UITheme.apply_label(_editing_badge_lbl, 13, UITheme.ACCENT_YELLOW, 900, 1)
 	top_row.add_child(_editing_badge_lbl)
 
 	_test_btn = Button.new()
 	_test_btn.text = "TEST"
-	_test_btn.custom_minimum_size = Vector2(74, 36)
+	_test_btn.custom_minimum_size = Vector2(86, 44)
 	_test_btn.pressed.connect(func():
 		AudioManager.play_sfx("ui_click")
 		_set_test_mode(not _test_mode)
@@ -529,8 +533,8 @@ func _build_studio_chrome() -> void:
 
 	_undo_btn = Button.new()
 	_undo_btn.text = "UNDO"
-	_undo_btn.custom_minimum_size = Vector2(64, 36)
-	UITheme.style_ghost_button(_undo_btn, 12)
+	_undo_btn.custom_minimum_size = Vector2(76, 44)
+	UITheme.style_ghost_button(_undo_btn, 13)
 	_undo_btn.pressed.connect(func():
 		if undo_last_change():
 			AudioManager.play_sfx("ui_back")
@@ -539,15 +543,15 @@ func _build_studio_chrome() -> void:
 
 	var cancel_btn := Button.new()
 	cancel_btn.text = "CANCEL"
-	cancel_btn.custom_minimum_size = Vector2(74, 36)
-	UITheme.style_ghost_button(cancel_btn, 12)
+	cancel_btn.custom_minimum_size = Vector2(88, 44)
+	UITheme.style_ghost_button(cancel_btn, 13)
 	cancel_btn.pressed.connect(cancel_and_close)
 	top_row.add_child(cancel_btn)
 
 	var save_btn := Button.new()
 	save_btn.text = "SAVE"
-	save_btn.custom_minimum_size = Vector2(76, 36)
-	UITheme.style_primary_button(save_btn, 12)
+	save_btn.custom_minimum_size = Vector2(90, 44)
+	UITheme.style_primary_button(save_btn, 14)
 	save_btn.pressed.connect(save_and_close)
 	top_row.add_child(save_btn)
 
@@ -587,7 +591,7 @@ func _build_studio_chrome() -> void:
 		var tbtn := Button.new()
 		tbtn.text = t_item[1]
 		tbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tbtn.custom_minimum_size = Vector2(0, 32)
+		tbtn.custom_minimum_size = Vector2(0, 40)
 		var cap_t: String = t_item[0]
 		tbtn.pressed.connect(func():
 			AudioManager.play_sfx("ui_click")
@@ -598,18 +602,18 @@ func _build_studio_chrome() -> void:
 
 	var shape_col := VBoxContainer.new()
 	shape_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	shape_col.add_theme_constant_override("separation", 3)
+	shape_col.add_theme_constant_override("separation", 4)
 	row1.add_child(shape_col)
 	shape_col.add_child(_make_section_header("SHAPE"))
 	var shape_row := HBoxContainer.new()
 	shape_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	shape_row.add_theme_constant_override("separation", 5)
+	shape_row.add_theme_constant_override("separation", 6)
 	shape_col.add_child(shape_row)
 	for sh_item in [["circle", "CIRCLE"], ["rounded_square", "SQUARE"], ["pill", "PILL"]]:
 		var shbtn := Button.new()
 		shbtn.text = sh_item[1]
 		shbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		shbtn.custom_minimum_size = Vector2(0, 32)
+		shbtn.custom_minimum_size = Vector2(0, 40)
 		var cap_sh: String = sh_item[0]
 		shbtn.pressed.connect(func():
 			AudioManager.play_sfx("ui_click")
@@ -621,12 +625,12 @@ func _build_studio_chrome() -> void:
 	# Row 2: SIZE (S/M/L + slider) + OPACITY slider side-by-side
 	var row2 := HBoxContainer.new()
 	row2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row2.add_theme_constant_override("separation", 12)
+	row2.add_theme_constant_override("separation", 14)
 	body.add_child(row2)
 
 	var sz_col := VBoxContainer.new()
 	sz_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sz_col.add_theme_constant_override("separation", 3)
+	sz_col.add_theme_constant_override("separation", 4)
 	row2.add_child(sz_col)
 	var sz_hdr := HBoxContainer.new()
 	sz_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -636,17 +640,17 @@ func _build_studio_chrome() -> void:
 	sz_hdr.add_child(sz_title)
 	_scale_lbl = Label.new()
 	_scale_lbl.text = "100%"
-	UITheme.apply_label(_scale_lbl, 11, UITheme.ACCENT_YELLOW, 900, 1)
+	UITheme.apply_label(_scale_lbl, 12, UITheme.ACCENT_YELLOW, 900, 1)
 	sz_hdr.add_child(_scale_lbl)
 
 	var sz_ctrl_row := HBoxContainer.new()
 	sz_ctrl_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sz_ctrl_row.add_theme_constant_override("separation", 5)
+	sz_ctrl_row.add_theme_constant_override("separation", 6)
 	sz_col.add_child(sz_ctrl_row)
 	for s_item in [["small", "S"], ["medium", "M"], ["large", "L"]]:
 		var sbtn := Button.new()
 		sbtn.text = s_item[1]
-		sbtn.custom_minimum_size = Vector2(30, 30)
+		sbtn.custom_minimum_size = Vector2(38, 38)
 		var cap_s: String = s_item[0]
 		sbtn.pressed.connect(func():
 			AudioManager.play_sfx("ui_click")
@@ -659,7 +663,7 @@ func _build_studio_chrome() -> void:
 	_scale_slider.min_value = 72.0
 	_scale_slider.max_value = 145.0
 	_scale_slider.step = 2.0
-	_scale_slider.custom_minimum_size = Vector2(82, 26)
+	_scale_slider.custom_minimum_size = Vector2(88, 34)
 	_scale_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scale_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	UITheme.style_slider(_scale_slider)
@@ -678,7 +682,7 @@ func _build_studio_chrome() -> void:
 
 	var op_col := VBoxContainer.new()
 	op_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	op_col.add_theme_constant_override("separation", 3)
+	op_col.add_theme_constant_override("separation", 4)
 	row2.add_child(op_col)
 	var op_hdr := HBoxContainer.new()
 	op_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -688,14 +692,14 @@ func _build_studio_chrome() -> void:
 	op_hdr.add_child(op_title)
 	_opacity_lbl = Label.new()
 	_opacity_lbl.text = "80%"
-	UITheme.apply_label(_opacity_lbl, 11, UITheme.ACCENT_YELLOW, 900, 1)
+	UITheme.apply_label(_opacity_lbl, 12, UITheme.ACCENT_YELLOW, 900, 1)
 	op_hdr.add_child(_opacity_lbl)
 
 	_opacity_slider = HSlider.new()
 	_opacity_slider.min_value = 30.0
 	_opacity_slider.max_value = 100.0
 	_opacity_slider.step = 5.0
-	_opacity_slider.custom_minimum_size = Vector2(0, 30)
+	_opacity_slider.custom_minimum_size = Vector2(0, 38)
 	_opacity_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_opacity_slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	UITheme.style_slider(_opacity_slider)
@@ -720,7 +724,7 @@ func _build_studio_chrome() -> void:
 		var pbtn := Button.new()
 		pbtn.text = p_item[1]
 		pbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		pbtn.custom_minimum_size = Vector2(0, 32)
+		pbtn.custom_minimum_size = Vector2(0, 40)
 		var cap_p: String = p_item[0]
 		pbtn.pressed.connect(func():
 			AudioManager.play_sfx("ui_click")
@@ -731,8 +735,8 @@ func _build_studio_chrome() -> void:
 
 	var reset_btn := Button.new()
 	reset_btn.text = "RESET"
-	reset_btn.custom_minimum_size = Vector2(76, 32)
-	UITheme.style_ghost_button(reset_btn, 11)
+	reset_btn.custom_minimum_size = Vector2(88, 40)
+	UITheme.style_ghost_button(reset_btn, 12)
 	reset_btn.pressed.connect(func():
 		AudioManager.play_sfx("ui_click")
 		reset_to_defaults()
@@ -810,7 +814,7 @@ func _hit_button_at(pos: Vector2) -> String:
 	var rects: Dictionary = get_live_rects()
 	var shapes: Dictionary = rects["shapes"]
 	for k in ["jump", "right", "left"]:
-		if SettingsManager.hit_test_touch_pad(pos, rects[k], str(shapes[k]), 10.0):
+		if SettingsManager.hit_test_touch_pad(pos, rects[k], str(shapes[k]), 14.0):
 			return k
 	return ""
 
@@ -818,8 +822,8 @@ func _hit_button_at(pos: Vector2) -> String:
 func _hit_resize_handle(pos: Vector2) -> String:
 	var rects: Dictionary = get_live_rects()
 	var hr: Rect2 = _get_resize_handle_rect(rects[_selected_kind])
-	# Generous >= 48x48px touch zone on Android
-	if hr.grow(14.0).has_point(pos):
+	# Generous >= 62x62px touch zone on Android
+	if hr.grow(16.0).has_point(pos):
 		return _selected_kind
 	return ""
 
@@ -834,47 +838,134 @@ func _recompute_test_flags() -> void:
 		elif act == "jump": _test_jump = true
 
 
-func _gui_input(event: InputEvent) -> void:
+func _is_point_over_toolbar(local_pos: Vector2) -> bool:
+	if _floating_panel == null or not _floating_panel.visible:
+		return false
+	var panel_rect := Rect2(_floating_panel.position, _floating_panel.size)
+	return panel_rect.has_point(local_pos)
+
+
+func _to_local_pos(screen_pos: Vector2) -> Vector2:
+	return get_global_transform_with_canvas().affine_inverse() * screen_pos
+
+
+## Native Android touch & drag handler: Godot 4 delivers InputEventScreenTouch and
+## InputEventScreenDrag to _input() rather than Control._gui_input().
+func _input(event: InputEvent) -> void:
 	if not visible:
 		return
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		var local_pos: Vector2 = _to_local_pos(event.position)
+		if _handle_screen_touch_event(event, local_pos):
+			var vp_node := get_viewport()
+			if vp_node != null:
+				vp_node.set_input_as_handled()
+
+
+func _handle_screen_touch_event(event: InputEvent, pos: Vector2) -> bool:
+	_last_touch_ms = Time.get_ticks_msec()
 
 	# LIVE TEST MODE: Real multitouch testing of LEFT/RIGHT + JUMP + continuous D-pad thumb-slide
 	if _test_mode:
 		if event is InputEventScreenTouch:
 			var ev_t: InputEventScreenTouch = event
 			if ev_t.pressed and not ev_t.canceled:
-				var hit_t: String = _hit_button_at(ev_t.position)
+				if _is_point_over_toolbar(pos):
+					return false
+				_active_touch_ids[ev_t.index] = true
+				var hit_t: String = _hit_button_at(pos)
 				if hit_t != "":
 					_test_fingers[ev_t.index] = hit_t
-					accept_event()
+					_recompute_test_flags()
+					return true
 			else:
+				_active_touch_ids.erase(ev_t.index)
+				var had_t: bool = _test_fingers.has(ev_t.index)
 				_test_fingers.erase(ev_t.index)
-			_recompute_test_flags()
+				_recompute_test_flags()
+				return had_t
 		elif event is InputEventScreenDrag:
 			var ev_d: InputEventScreenDrag = event
-			var hit_d: String = _hit_button_at(ev_d.position)
+			if not _test_fingers.has(ev_d.index) and _is_point_over_toolbar(pos):
+				return false
+			var hit_d: String = _hit_button_at(pos)
 			if hit_d != "":
 				_test_fingers[ev_d.index] = hit_d
-			else:
-				var prev_act: String = str(_test_fingers.get(ev_d.index, ""))
-				if prev_act == "left" or prev_act == "right":
-					var rects_d: Dictionary = get_live_rects()
-					var rl: Rect2 = rects_d["left"]
-					var rr: Rect2 = rects_d["right"]
-					var min_y: float = minf(rl.position.y, rr.position.y) - 44.0
-					var max_y: float = maxf(rl.end.y, rr.end.y) + 44.0
-					var min_x: float = minf(rl.position.x, rr.position.x) - 36.0
-					var max_x: float = maxf(rl.end.x, rr.end.x) + 36.0
-					if ev_d.position.y >= min_y and ev_d.position.y <= max_y and ev_d.position.x >= min_x and ev_d.position.x <= max_x:
-						var dl: float = absf(ev_d.position.x - rl.get_center().x)
-						var dr: float = absf(ev_d.position.x - rr.get_center().x)
-						_test_fingers[ev_d.index] = "left" if dl <= dr else "right"
-					else:
-						_test_fingers.erase(ev_d.index)
+				_recompute_test_flags()
+				return true
+			var prev_act: String = str(_test_fingers.get(ev_d.index, ""))
+			if prev_act == "left" or prev_act == "right":
+				var rects_d: Dictionary = get_live_rects()
+				var rl: Rect2 = rects_d["left"]
+				var rr: Rect2 = rects_d["right"]
+				var min_y: float = minf(rl.position.y, rr.position.y) - 44.0
+				var max_y: float = maxf(rl.end.y, rr.end.y) + 44.0
+				var min_x: float = minf(rl.position.x, rr.position.x) - 36.0
+				var max_x: float = maxf(rl.end.x, rr.end.x) + 36.0
+				if pos.y >= min_y and pos.y <= max_y and pos.x >= min_x and pos.x <= max_x:
+					var dl: float = absf(pos.x - rl.get_center().x)
+					var dr: float = absf(pos.x - rr.get_center().x)
+					_test_fingers[ev_d.index] = "left" if dl <= dr else "right"
 				else:
 					_test_fingers.erase(ev_d.index)
-			_recompute_test_flags()
-		elif event is InputEventMouseButton:
+				_recompute_test_flags()
+				return true
+			elif prev_act != "":
+				_test_fingers.erase(ev_d.index)
+				_recompute_test_flags()
+				return true
+		return false
+
+	# EDIT MODE: Select, drag directly in 1:1 viewport space, or pull enlarged corner resize handle
+	if event is InputEventScreenTouch:
+		var ev: InputEventScreenTouch = event
+		if ev.pressed and not ev.canceled:
+			if _is_point_over_toolbar(pos):
+				return false
+			_active_touch_ids[ev.index] = true
+			if _dragging_kind == "" and _resizing_kind == "":
+				var r_hit: String = _hit_resize_handle(pos)
+				if r_hit != "":
+					_begin_resize(r_hit, ev.index, pos)
+					return true
+				var hit: String = _hit_button_at(pos)
+				if hit != "":
+					_begin_drag(hit, ev.index, pos)
+					return true
+		else:
+			_active_touch_ids.erase(ev.index)
+			if ev.index == _drag_pointer_id:
+				_finish_drag_or_resize()
+				return true
+	elif event is InputEventScreenDrag:
+		var evd: InputEventScreenDrag = event
+		if evd.index == _drag_pointer_id:
+			if _resizing_kind != "":
+				_apply_resize_drag(pos)
+				return true
+			elif _dragging_kind != "":
+				_apply_drag_position(pos + _drag_offset)
+				return true
+	return false
+
+
+func _gui_input(event: InputEvent) -> void:
+	if not visible:
+		return
+
+	# Support direct calls to _gui_input(InputEventScreenTouch/Drag) (e.g. headless verification tests)
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		if _handle_screen_touch_event(event, event.position):
+			accept_event()
+		return
+
+	# Ignore Android's emulated mouse events while a real touchscreen gesture is active or just ended
+	if not _active_touch_ids.is_empty() or (Time.get_ticks_msec() - _last_touch_ms) < 280:
+		return
+
+	# LIVE TEST MODE (Desktop mouse fallback)
+	if _test_mode:
+		if event is InputEventMouseButton:
 			var mb_t: InputEventMouseButton = event
 			if mb_t.button_index == MOUSE_BUTTON_LEFT:
 				if mb_t.pressed:
@@ -907,33 +998,8 @@ func _gui_input(event: InputEvent) -> void:
 			_recompute_test_flags()
 		return
 
-	# EDIT MODE: Select, drag directly in 1:1 viewport space, or pull enlarged corner resize handle
-	if event is InputEventScreenTouch:
-		var ev: InputEventScreenTouch = event
-		if ev.pressed and not ev.canceled:
-			if _dragging_kind == "" and _resizing_kind == "":
-				var r_hit: String = _hit_resize_handle(ev.position)
-				if r_hit != "":
-					_begin_resize(r_hit, ev.index, ev.position)
-					accept_event()
-					return
-				var hit: String = _hit_button_at(ev.position)
-				if hit != "":
-					_begin_drag(hit, ev.index, ev.position)
-					accept_event()
-		elif ev.index == _drag_pointer_id:
-			_finish_drag_or_resize()
-			accept_event()
-	elif event is InputEventScreenDrag:
-		var evd: InputEventScreenDrag = event
-		if evd.index == _drag_pointer_id:
-			if _resizing_kind != "":
-				_apply_resize_drag(evd.position)
-				accept_event()
-			elif _dragging_kind != "":
-				_apply_drag_position(evd.position + _drag_offset)
-				accept_event()
-	elif event is InputEventMouseButton:
+	# EDIT MODE (Desktop mouse fallback)
+	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
@@ -1059,20 +1125,13 @@ func _draw() -> void:
 	var drawn_h: float = ROOM_H * room_scale
 	var room_origin := Vector2((vp.x - drawn_w) * 0.5, (vp.y - drawn_h) * 0.5)
 
-	# Clean solid obsidian-charcoal masonry floor & floating ledge inside 1:1 chamber
+	# Flat Level Devil Deep Ink floor & floating ledge inside 1:1 parchment chamber
 	var floor_y: float = room_origin.y + drawn_h * 0.72
-	var terrain_fill := Color("#1A1E26")
-	var terrain_cap := Color("#364052")
-	var terrain_border := Color("#0B0D11")
+	var terrain_fill := UITheme.BG_DARKEST
+	var terrain_cap := Color("#2C2733")
+	var terrain_border := UITheme.BG_DARKEST
 	draw_rect(Rect2(room_origin.x, floor_y, drawn_w, room_origin.y + drawn_h - floor_y), terrain_fill)
 	draw_rect(Rect2(room_origin.x, floor_y, drawn_w, maxf(2.0, 2.5 * room_scale)), terrain_cap)
-	# Subtle stone block seams on preview floor
-	var joint_col := Color(0.04, 0.05, 0.07, 0.35)
-	var step_bx: float = 36.0 * room_scale
-	var bx_p: float = room_origin.x + step_bx
-	while bx_p < room_origin.x + drawn_w - 4.0:
-		draw_line(Vector2(bx_p, floor_y + 2.5 * room_scale), Vector2(bx_p, room_origin.y + drawn_h), joint_col, 1.0)
-		bx_p += step_bx
 
 	var plat_r := Rect2(room_origin.x + drawn_w * 0.42, floor_y - 64.0 * room_scale, drawn_w * 0.22, 18.0 * room_scale)
 	draw_rect(plat_r, terrain_fill)
@@ -1107,8 +1166,8 @@ func _draw() -> void:
 	)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# Framed Neo-Retro slate bezels on ultra-wide screens (identical to GameRoomController)
-	var bezel_col := Color("#0E1117")
+	# Framed Deep Ink bezels on ultra-wide screens (identical to GameRoomController)
+	var bezel_col := UITheme.BG_DARKEST
 	if room_origin.x > 0.5:
 		draw_rect(Rect2(0.0, 0.0, room_origin.x, vp.y), bezel_col)
 		draw_rect(Rect2(room_origin.x + drawn_w, 0.0, vp.x - (room_origin.x + drawn_w), vp.y), bezel_col)
@@ -1116,13 +1175,13 @@ func _draw() -> void:
 		draw_rect(Rect2(0.0, 0.0, vp.x, room_origin.y), bezel_col)
 		draw_rect(Rect2(0.0, room_origin.y + drawn_h, vp.x, vp.y - (room_origin.y + drawn_h)), bezel_col)
 	if room_origin.x > 0.5 or room_origin.y > 0.5:
-		draw_rect(Rect2(room_origin, Vector2(drawn_w, drawn_h)), Color("#364052"), false, 2.0)
+		draw_rect(Rect2(room_origin, Vector2(drawn_w, drawn_h)), UITheme.BG_DARKEST, false, 3.0)
 
-	# 2. Exact Minimal Gameplay HUD Reference (top-left LEVEL 01 obsidian/gold badge + top-right PAUSE icon)
+	# 2. Exact Minimal Level Devil Gameplay HUD Reference (top-left LEVEL 01 Ink/Amber badge + top-right Cream PAUSE square)
 	var hud_h: float = clampf(56.0 * v_ratio, 42.0, 62.0)
 	var badge_w: float = maxf(120.0, 152.0 * v_ratio)
 	var badge_r := Rect2(float(pads["l"]), float(pads["t"]), badge_w, hud_h)
-	var sb_lvl_prev := UITheme.make_stylebox(Color(0.067, 0.082, 0.114, 0.90), UITheme.ACCENT_YELLOW, 2, 0, 0, 10, 2)
+	var sb_lvl_prev := UITheme.make_stylebox(UITheme.BG_DARKEST, UITheme.BG_DARKEST, 3, 0, 0, 4, 3)
 	draw_style_box(sb_lvl_prev, badge_r)
 	var fsize: int = maxi(15, int(round(21.0 * v_ratio)))
 	var hud_font: Font = UITheme.get_font(900, 1)
@@ -1131,21 +1190,20 @@ func _draw() -> void:
 
 	var pause_r := Rect2(vp.x - float(pads["r"]) - hud_h, float(pads["t"]), hud_h, hud_h)
 	if _sb_pause_preview == null:
-		_sb_pause_preview = UITheme.make_stylebox(Color(0.067, 0.082, 0.114, 0.90), UITheme.HAIRLINE_LIGHT, 2, 0, 0, 10, 2)
+		_sb_pause_preview = UITheme.make_stylebox(UITheme.ESPRESSO_BTN, UITheme.BG_DARKEST, 3, 0, 0, 4, 3)
 	draw_style_box(_sb_pause_preview, pause_r)
-	var bar_w: float = maxf(4.0, pause_r.size.x * 0.10)
+	var bar_w: float = maxf(4.0, pause_r.size.x * 0.11)
 	var bar_h: float = pause_r.size.y * 0.36
 	var pcy: float = pause_r.position.y + (pause_r.size.y - bar_h) * 0.5
 	var pcx: float = pause_r.position.x + pause_r.size.x * 0.5
-	var pause_ic := Color(UITheme.TEXT_MAIN.r, UITheme.TEXT_MAIN.g, UITheme.TEXT_MAIN.b, 0.88)
-	draw_rect(Rect2(pcx - bar_w * 1.45, pcy, bar_w, bar_h), pause_ic)
-	draw_rect(Rect2(pcx + bar_w * 0.45, pcy, bar_w, bar_h), pause_ic)
+	draw_rect(Rect2(pcx - bar_w * 1.45, pcy, bar_w, bar_h), UITheme.TEXT_INK)
+	draw_rect(Rect2(pcx + bar_w * 0.45, pcy, bar_w, bar_h), UITheme.TEXT_INK)
 
 	# 3. Safe-Area Usable Touch Boundary Guide
 	var rects: Dictionary = get_live_rects()
 	var safe_r: Rect2 = rects.get("safe_rect", Rect2(float(pads["l"]), float(pads["t"]) + hud_h + 12.0, vp.x - float(pads["l"]) - float(pads["r"]), vp.y - float(pads["t"]) - float(pads["b"]) - hud_h - 12.0))
-	draw_rect(safe_r, Color(0.96, 0.78, 0.14, 0.22), false, 1.5)
-	UITheme.draw_cyan_corner_accents(self, safe_r, UITheme.ACCENT_LIME if _test_mode else UITheme.ACCENT_YELLOW, maxf(14.0, 20.0 * v_ratio), 2.5)
+	draw_rect(safe_r, Color(0.086, 0.078, 0.102, 0.25), false, 1.5)
+	UITheme.draw_cyan_corner_accents(self, safe_r, UITheme.ACCENT_LIME if _test_mode else UITheme.BG_DARKEST, maxf(14.0, 20.0 * v_ratio), 2.5)
 
 	# 4. Render 1:1 Draggable / Resizable Floating Touch Pads (LEFT, RIGHT, JUMP)
 	var shapes: Dictionary = rects["shapes"]

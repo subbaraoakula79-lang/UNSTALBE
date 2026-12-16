@@ -42,6 +42,8 @@ export interface GameSettings {
   button_opacity: number;
   swap_controls: boolean;
   controls: TouchControlsMap;
+  dash_fx_color: string;
+  jump_fx_color: string;
 }
 
 export interface SaveDataV1 {
